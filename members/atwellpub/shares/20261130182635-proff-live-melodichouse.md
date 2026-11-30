@@ -12,7 +12,8 @@ tags:
   - melodic-house
   - electronic-music
   - dj-set
-image: https://i.ytimg.com/vi/gvId8_qeTMs/maxresdefault.jpg
+image: https://gbti.network/media/shares/atwellpub/20261130182635-proff-live-melodichouse-6f5e7c98.webp
+imageSource: https://i.ytimg.com/vi/gvId8_qeTMs/maxresdefault.jpg
 creatorUrl: https://www.youtube.com/@anjunadeep
 creatorName: Anjunadeep
 sourceName: YouTube
