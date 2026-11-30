@@ -248,6 +248,11 @@ covers:
     lookup: https://sshhole.com/
     failed: no-preview
     triedAt: '2026-11-06'
+  atwellpub/20261130182635-proff-live-melodichouse:
+    source: https://i.ytimg.com/vi/gvId8_qeTMs/maxresdefault.jpg
+    file: 20261130182635-proff-live-melodichouse-6f5e7c98.webp
+    sha256: 6f5e7c987451eb8c1b59786ac170d8f3ff05b63d0b1f31df37c9f14fe830bea4
+    copiedAt: '2026-11-30'
   bomsn/20260928191738-chatgpt-no-longer-reads-your-page-before-recomme:
     source: https://blog.surfacedby.com/wp-content/uploads/2026/09/chatgpt-no-longer-reads-your-page-scaled.png
     file: 20260928191738-chatgpt-no-longer-reads-your-page-before-recomme-60d9158d.webp
