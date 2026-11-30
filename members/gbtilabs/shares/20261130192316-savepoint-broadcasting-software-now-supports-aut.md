@@ -12,7 +12,8 @@ tags:
   - chat-automation
   - twitch
   - discord
-image: https://savepoint.fm/blog-images/new-feature-automated-chat-messages-for-live-streams/hero.jpg
+image: https://gbti.network/media/shares/gbtilabs/20261130192316-savepoint-broadcasting-software-now-supports-aut-f17ac8fc.webp
+imageSource: https://savepoint.fm/blog-images/new-feature-automated-chat-messages-for-live-streams/hero.jpg
 id: 20261130192316-savepoint-broadcasting-software-now-supports-aut
 createdAt: '2026-11-30T19:23:16.163Z'
 type: share
