@@ -274,7 +274,7 @@ test('sow-161: /membership/admin/statuses reflects an allow-listed Origin with c
   assert.equal(blocked.headers.get('Access-Control-Allow-Origin'), null, 'a foreign origin is blocked');
 });
 
-// sow-158 in-app browse reader: the content-open engagement beacon is cookie-enabled so the website /browse reader
+// sow-158 in-app browse reader: the content-open engagement beacon is cookie-enabled so a website reader (first the /browse page, removed in sow-502)
 // fires it over the session cookie (credentialed reflected-origin CORS), reflecting only an allow-listed origin.
 test('sow-158 Phase 2: safeReturnTo allows a same-site path and rejects open-redirect attempts', () => {
   assert.equal(safeReturnTo('/account/'), '/account/');

@@ -47,7 +47,7 @@ catch { skip('playwright is not installed'); }
 // one, which made the sampling flaw a security finding. A present shape with no sampled page FAILS below.
 const sample = samplePages(DIST);
 const pages = [
-  '/', '/articles/', '/projects/', '/prompts/', '/members/', '/membership/', '/login/', '/account/', '/workbench/', '/admin/', '/news/', '/browse/', '/revenue-model/', '/feeds/',
+  '/', '/articles/', '/projects/', '/prompts/', '/members/', '/membership/', '/login/', '/account/', '/workbench/', '/admin/', '/news/', '/revenue-model/', '/feeds/',
   '/utilities/', '/utilities/email-signature-generator/', '/tools/email-signature-generator/', '/utilities/js-animate-hue/',
   '/embed/', // SOW-092 relay: its own tighter policy (removed + reset in one _headers block), not the global one
   ...sample.pages,

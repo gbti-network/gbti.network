@@ -153,8 +153,8 @@ test('parseMemberHash: requires BOTH tab=member and a valid member=<u>', () => {
 });
 
 test('parseBrowseHash: a member hash is INERT to the feed/browse consumers (all-null)', () => {
-  // The single anti-regression guard: because `member` is kept out of TAB_IDS, the existing deep-read path and
-  // <gbti-browse> cannot be triggered by a member hash.
+  // The single anti-regression guard: because `member` is kept out of TAB_IDS, the existing deep-read path cannot
+  // be triggered by a member hash.
   assert.deepEqual(parseBrowseHash('#tab=member&member=alice'), { tab: null, read: null, action: null });
 });
 

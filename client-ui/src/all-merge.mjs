@@ -1,5 +1,5 @@
 // SOW-042: the ONE "All" merge shared by both surfaces that combine every content type — the Browse "All" tab (the
-// UNCAPPED directory in <gbti-browse>) and the new-tab Activity "All" filter (the CAPPED river). Both pass a list
+// UNCAPPED directory in <gbti-browse>, removed in sow-502) and the new-tab Activity "All" filter (the CAPPED river). Both pass a list
 // of already-projected content items ({type,title,author,visibility,thumb,createdAt|publishedAt,...}) plus the raw
 // shares from client.listShares(), and get back ONE newest-first list under ONE visitor/Locked policy: Shares are
 // omitted unless the caller's effective status can see them (paid or trialing; a Locked/unknown account sees none).

@@ -68,7 +68,6 @@ test('mergeAll hands the vocabulary to every share it projects', () => {
 test('every surface that lists shares passes the vocabulary to the projection', () => {
   const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
   assert.match(read('extension/src/newtab.mjs'), /mergeAll\(\{[^}]*topicLabels: TOPIC_LABELS[^}]*\}\)/);
-  assert.match(read('client-ui/src/elements/gbti-browse.mjs'), /mergeAll\(\{[^}]*topicLabels: this\._topicLabels[^}]*\}\)/);
   assert.match(read('client-ui/src/elements/gbti-shares-feed.mjs'), /shareToItem\(it, \{ topicLabels: this\._topicLabels \}\)/);
 });
 

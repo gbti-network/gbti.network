@@ -1,7 +1,7 @@
 // <gbti-saved> (SOW-037): the member's saved-items management surface (favorites + collections), shown in the
 // workspace "Saved" tab. Reads the deletable edge store via client.getActivity() ({ favorites, collections }) and
 // resolves each saved { type, slug } to a title via the per-type content index JSONs (the same indexes
-// gbti-browse fetches). Manage actions write through the existing SOW-024 ops: toggleFavorite (remove),
+// the feeds fetch). Manage actions write through the existing SOW-024 ops: toggleFavorite (remove),
 // addToCollection (remove item), createCollection / renameCollection / deleteCollection. Host-agnostic + inert in
 // public (no client -> a sign-in nudge). The GitHub token never reaches the page (the host holds it).
 import { GbtiElement, define, esc } from '../base.mjs';

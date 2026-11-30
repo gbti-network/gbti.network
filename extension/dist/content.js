@@ -8121,38 +8121,6 @@ ${listStyleProseCss(".doc-blocks")}
     return Number.isFinite(cap) && cap > 0 ? merged.slice(0, cap) : merged;
   }
 
-  // client-ui/src/browse-filter-core.mjs
-  function segChips(items, depth, underPrimary) {
-    const map = /* @__PURE__ */ new Map();
-    for (const it2 of Array.isArray(items) ? items : []) {
-      const cats = Array.isArray(it2 && it2.categories) ? it2.categories : [];
-      if (depth === 1 && cats[0] !== underPrimary) continue;
-      const key = cats[depth];
-      if (typeof key !== "string" || !key) continue;
-      const labels = Array.isArray(it2 && it2.categoryLabels) ? it2.categoryLabels : [];
-      const label = typeof labels[depth] === "string" && labels[depth] || key;
-      const cur = map.get(key) || { key, label, count: 0 };
-      cur.count += 1;
-      map.set(key, cur);
-    }
-    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
-  }
-  function primaryChips(items) {
-    return segChips(items, 0);
-  }
-  function subChips(items, primaryKey) {
-    return primaryKey ? segChips(items, 1, primaryKey) : [];
-  }
-  function filterByCategoryPath(items, path) {
-    const p = (Array.isArray(path) ? path : []).filter((s) => typeof s === "string" && s);
-    const list = Array.isArray(items) ? items : [];
-    if (!p.length) return list;
-    return list.filter((it2) => {
-      const cats = Array.isArray(it2 && it2.categories) ? it2.categories : [];
-      return p.every((seg2, i) => cats[i] === seg2);
-    });
-  }
-
   // client-ui/src/categories-core.mjs
   function flattenTree(tree, parentPath = []) {
     const out = [];
@@ -25026,17 +24994,6 @@ ${BLOCKED_PILL_CSS}
       ...topic ? { categoryLabels: [topic] } : {}
     };
   }
-  function mergeAll({ items = [], shares = null, membership = "unknown", topicLabels } = {}) {
-    const out = Array.isArray(items) ? items.slice() : [];
-    if (Array.isArray(shares)) {
-      const memberOk = canSeeShares(membership);
-      for (const s of shares) {
-        const isPublic = String(s.visibility || "members").toLowerCase() === "public";
-        if (isPublic || memberOk) out.push(shareToItem(s, { topicLabels }));
-      }
-    }
-    return out.sort((a, b) => toMs(b.createdAt ?? b.publishedAt) - toMs(a.createdAt ?? a.publishedAt));
-  }
 
   // membership/news-source-name.mjs
   var str5 = (v2) => typeof v2 === "string" ? v2.trim() : "";
@@ -25320,10 +25277,6 @@ ${link}` : ""}`;
     }
     const action = doM && DO_ACTIONS.has(doM[1]) ? doM[1] : null;
     return { tab, read: read2, action };
-  }
-  function stripDoParam(hash) {
-    const s = String(hash || "").replace(/^#/, "");
-    return s.split("&").filter((p) => !/^do=/.test(p)).join("&");
   }
 
   // client/src/link-kind.mjs
@@ -32319,242 +32272,9 @@ ${BLOCKED_PILL_CSS}
   };
   define("gbti-member-view", GbtiMemberView);
 
-  // client-ui/src/elements/gbti-browse.mjs
-  init_base();
-  var SITE24 = "https://gbti.network";
-  var TABS2 = [
-    { id: "all", label: "All" },
-    { id: "post", label: "Articles", json: "blog-index.json" },
-    { id: "project", label: "Projects", json: "projects-index.json" },
-    { id: "prompt", label: "Prompts", json: "prompts-index.json" },
-    { id: "share", label: "Shares" },
-    { id: "news", label: "News" }
-    // SOW-043: a self-loading members-only feed (not a per-type index)
-  ];
-  var CONTENT_TYPES = ["post", "project", "prompt"];
-  function consumeDo() {
-    if (typeof location === "undefined" || typeof history === "undefined") return;
-    const rest = stripDoParam(location.hash);
-    try {
-      history.replaceState(null, "", location.pathname + location.search + (rest ? "#" + rest : ""));
-    } catch {
-    }
-  }
-  var CSS48 = `
-  :host { display:block; font-family:var(--font-body); color:var(--fg); }
-  .tabs { display:flex; gap:4px; background:var(--panel); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border:1px solid var(--line); border-radius:999px; padding:4px; margin:0 0 16px; flex-wrap:wrap; }
-  .tab { border:0; background:transparent; color:var(--muted); font:inherit; font-weight:700; font-size:13px; padding:7px 15px; border-radius:999px; cursor:pointer; }
-  .tab.on { background:var(--hover); color:var(--accent); }
-  ul.rows { list-style:none; margin:0; padding:0; }
-  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 2px; border-top:1px solid var(--line); cursor:pointer; }
-  .row:first-child { border-top:0; }
-  .row:hover { background:var(--hover); }
-  .row .thumb { flex:none; width:46px; height:46px; object-fit:cover; border-radius:8px; background:var(--hover); border:1px solid var(--line); }
-  /* Category-glyph fallback (no image): a rounded square with the category accent gradient + a white glyph,
-     matching the main app's PromptCard .kglyph. --ka is set inline per row from cat-glyph.mjs. */
-  .row .thumb.glyph { display:flex; align-items:center; justify-content:center; border:0; color:#fff;
-    background:linear-gradient(145deg, color-mix(in srgb, var(--ka) 66%, white), var(--ka)); }
-  .row .thumb.glyph svg { width:24px; height:24px; }
-  .row .t { min-width:0; flex:1; }
-  .row .t b { display:block; font-size:15px; }
-  .row .t .ex { display:block; color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .row .t .meta { color:var(--muted); font-size:12px; margin-top:2px; }
-  .row .go { flex:none; color:var(--accent); font-size:13px; font-weight:700; }
-  .empty { color:var(--muted); padding:18px 2px; }
-  .btn { border:1px solid var(--line); background:var(--panel); color:var(--fg); border-radius:8px; font:inherit; font-weight:600; font-size:13px; padding:6px 13px; cursor:pointer; margin:0 0 14px; }
-  .btn:hover { border-color:var(--accent); color:var(--accent); }
-  /* SOW-054: the category drill-down chip rows (primary, then subcategory when a primary is selected). */
-  .cchips { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
-  .cchips.sub { margin-top:-4px; }
-  .cchip { font:inherit; font-size:12.5px; font-weight:600; color:var(--muted); background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:5px 12px; cursor:pointer; }
-  .cchip:hover { color:var(--fg); border-color:var(--accent); }
-  .cchip.on { color:#fff; background:var(--accent); border-color:var(--accent); }
-  .cchip .n { opacity:.7; font-variant-numeric:tabular-nums; margin-left:4px; }
-`;
-  var GbtiBrowse = class extends GbtiElement {
-    connectedCallback() {
-      const { tab, read: read2, action } = parseBrowseHash(typeof location !== "undefined" ? location.hash : "");
-      this._tab = tab && TABS2.some((t) => t.id === tab) ? tab : "all";
-      this._openPath = this._tab !== "share" && this._tab !== "all" && this._tab !== "news" ? read2 : null;
-      this._openDo = this._openPath ? action : null;
-      if (this._openDo) consumeDo();
-      this._cache = {};
-      this._cat = [];
-      this._shares = null;
-      this._membership = null;
-      this._topicLabels = rememberedTopicLabels();
-      this._reading = null;
-      super.connectedCallback?.();
-      this.root?.addEventListener("error", (e) => {
-        const t = e.target;
-        if (t && t.tagName === "IMG" && t.classList?.contains("thumb")) t.style.display = "none";
-      }, true);
-      this._onHash = () => {
-        const { tab: tab2, read: read3, action: action2 } = parseBrowseHash(typeof location !== "undefined" ? location.hash : "");
-        const t = tab2 && TABS2.some((x) => x.id === tab2) ? tab2 : this._tab;
-        if (read3 && t !== "share" && t !== "all" && t !== "news") {
-          this._tab = t;
-          const found = (this._cache[t] || []).find((x) => x.path === read3);
-          this._reading = { ...found || { type: t, path: read3 }, doAction: action2 || null };
-          if (action2) consumeDo();
-          this.render();
-          this._ensure(t);
-          return;
-        }
-        if (t !== this._tab || this._reading) {
-          this._tab = t;
-          this._cat = [];
-          this._reading = null;
-          this.render();
-          this._ensureTab(t);
-        }
-      };
-      if (typeof window !== "undefined") window.addEventListener("hashchange", this._onHash);
-      loadTopicLabels().then((map) => {
-        if (!map || sameTopicLabels(map, this._topicLabels)) return;
-        this._topicLabels = map;
-        if (this.isConnected && this._tab === "all" && !this._reading && !this._openPath && this._shares?.length) this.render();
-      });
-      this._init();
-    }
-    disconnectedCallback() {
-      if (this._onHash && typeof window !== "undefined") window.removeEventListener("hashchange", this._onHash);
-      super.disconnectedCallback?.();
-    }
-    // Load the active tab's index, then (if deep-linked via read=<path>) open that item in the reader.
-    async _init() {
-      await this._ensureTab(this._tab);
-      if (this._openPath) {
-        const found = (this._cache[this._tab] || []).find((x) => x.path === this._openPath);
-        this._reading = { ...found || { type: this._tab, path: this._openPath }, doAction: this._openDo };
-        this._openPath = null;
-        this._openDo = null;
-        this.render();
-      }
-    }
-    // Route a tab to its loader: 'all' fans out across the per-type indexes + Shares, every other tab loads its index.
-    _ensureTab(id) {
-      return id === "all" ? this._ensureAll() : this._ensure(id);
-    }
-    async _ensure(id) {
-      const tab = TABS2.find((t) => t.id === id);
-      if (!tab?.json || this._cache[id]) return;
-      try {
-        const res = await fetch(`${SITE24}/${tab.json}`, { cache: "no-cache" });
-        this._cache[id] = res.ok ? (await res.json()).items || [] : [];
-      } catch {
-        this._cache[id] = [];
-      }
-      if (this._tab === id && !this._reading && !this._openPath) this.render();
-    }
-    // SOW-042: the All directory. Load the three per-type indexes IN PARALLEL, then (once) the member's Shares —
-    // gated by effective status so a Locked/unknown account never sees Shares. Each source fails soft to [].
-    async _ensureAll() {
-      await Promise.all(CONTENT_TYPES.map((t) => this._ensure(t)));
-      if (this._shares === null) {
-        try {
-          const st2 = await this.client?.status?.();
-          this._membership = st2?.membership ?? "unknown";
-        } catch {
-          this._membership = "unknown";
-        }
-        if (canSeeShares(this._membership)) {
-          try {
-            this._shares = (await this.client.listShares())?.items ?? [];
-          } catch {
-            this._shares = [];
-          }
-        } else {
-          this._shares = [];
-        }
-      }
-      if (this._tab === "all" && !this._reading && !this._openPath) this.render();
-    }
-    // The merged, newest-first directory items, or null while any per-type index / the Shares read is still pending.
-    _allItems() {
-      const ready = CONTENT_TYPES.every((t) => this._cache[t]);
-      if (!ready || this._shares === null) return null;
-      const items = CONTENT_TYPES.flatMap((t) => this._cache[t] || []);
-      return mergeAll({ items, shares: this._shares, membership: this._membership, topicLabels: this._topicLabels });
-    }
-    render() {
-      if (this._reading) {
-        const label = TABS2.find((t) => t.id === this._reading.type)?.label || "list";
-        this.set(this.css(CSS48) + `<button class="btn" data-back type="button">&larr; Back to ${esc2(label)}</button><div data-reader></div>`);
-        this.on("[data-back]", "click", () => {
-          this._reading = null;
-          this.render();
-          this._ensureTab(this._tab);
-        });
-        const host = this.$("[data-reader]");
-        const r = document.createElement("gbti-reader");
-        host.replaceChildren(r);
-        r.open(this._reading);
-        return;
-      }
-      const tabs = TABS2.map((t) => `<button class="tab ${t.id === this._tab ? "on" : ""}" data-tab="${t.id}" type="button">${esc2(t.label)}</button>`).join("");
-      this.set(this.css(CSS48) + `<div class="tabs" role="tablist">${tabs}</div><div data-body></div>`);
-      this.$$("[data-tab]").forEach((b) => b.addEventListener("click", () => {
-        this._tab = b.dataset.tab;
-        this._cat = [];
-        this.render();
-        this._ensureTab(this._tab);
-      }));
-      this._renderBody();
-    }
-    // SOW-041/042: the content tabs (incl. the All directory) render through the shared <gbti-card-list>; clicking a
-    // card opens it IN PLACE in the reader (the card has no openHref, so it emits card-open). The Shares tab keeps its
-    // existing authenticated feed. All == the per-type indexes + Shares merged newest-first (SOW-042).
-    _renderBody() {
-      const host = this.$("[data-body]");
-      if (!host) return;
-      if (this._tab === "share") {
-        host.replaceChildren(document.createElement("gbti-shares-feed"));
-        return;
-      }
-      if (this._tab === "news") {
-        host.replaceChildren(document.createElement("gbti-news"));
-        return;
-      }
-      const items = this._tab === "all" ? this._allItems() : this._cache?.[this._tab];
-      if (!items) {
-        host.innerHTML = `<p class="empty">Loading...</p>`;
-        return;
-      }
-      const cat = this._cat || [];
-      const primaries = primaryChips(items);
-      const primaryLabel = (primaries.find((p) => p.key === cat[0]) || {}).label || cat[0] || "";
-      const chipRow = (chips, depth, allLabel) => `<div class="cchips${depth ? " sub" : ""}"><button class="cchip ${cat.length === depth ? "on" : ""}" data-cat="${depth}" type="button">${esc2(allLabel)}</button>` + chips.map((c) => `<button class="cchip ${cat[depth] === c.key ? "on" : ""}" data-cat="${depth}" data-key="${esc2(c.key)}" type="button">${esc2(c.label)}<span class="n">${c.count}</span></button>`).join("") + `</div>`;
-      let chrome2 = "";
-      if (primaries.length) {
-        chrome2 += chipRow(primaries, 0, "All");
-        const subs = cat.length ? subChips(items, cat[0]) : [];
-        if (subs.length) chrome2 += chipRow(subs, 1, `All ${primaryLabel}`);
-      }
-      host.innerHTML = chrome2 + `<div data-list></div>`;
-      host.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => {
-        const depth = Number(b.dataset.cat);
-        this._cat = "key" in b.dataset ? cat.slice(0, depth).concat(b.dataset.key) : cat.slice(0, depth);
-        this._renderBody();
-      }));
-      const list = document.createElement("gbti-card-list");
-      list.mode = "detailed";
-      list.items = filterByCategoryPath(items, cat);
-      list.addEventListener("card-open", (e) => {
-        const it2 = e.detail?.item;
-        if (it2) {
-          this._reading = it2;
-          this.render();
-        }
-      });
-      (host.querySelector("[data-list]") || host).replaceChildren(list);
-    }
-  };
-  define("gbti-browse", GbtiBrowse);
-
   // client-ui/src/elements/gbti-app.mjs
   init_base();
-  var TABS3 = [
+  var TABS2 = [
     { id: "author", label: "Author", tag: "gbti-content-editor" },
     { id: "shares", label: "Shares", tag: "gbti-shares" },
     // SOW-018: composer + co-op reading feed (extension/client-only)
@@ -32581,7 +32301,7 @@ ${BLOCKED_PILL_CSS}
       } catch {
         this.role = "member";
       }
-      const tabs = TABS3.filter((t) => !t.minRole || RANK5[this.role] >= RANK5[t.minRole]);
+      const tabs = TABS2.filter((t) => !t.minRole || RANK5[this.role] >= RANK5[t.minRole]);
       const active = tabs.find((t) => t.id === this.active) ? this.active : "author";
       this.set(
         this.css(`

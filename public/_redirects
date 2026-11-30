@@ -81,3 +81,7 @@
 # The two SOW-022 applet URLs keep their existing /products/ lines above; these are their /projects/ twins.
 /projects/js-animate-hue/ /utilities/js-animate-hue/ 301
 /projects/email-signature-generator/ /utilities/email-signature-generator/ 301
+
+# sow-502 (2026-11-29): the signed-in Browse page was removed at the owner's request; the feed views are the reading surface.
+/browse /feeds/ 301
+/browse/ /feeds/ 301

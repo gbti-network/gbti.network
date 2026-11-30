@@ -1,12 +1,12 @@
 // <gbti-card-list> (SOW-041): the ONE canonical content-item presentation for the extension — the Browse `.row` +
 // cat-glyph vocabulary, in three density modes (compact / detailed / card) lifted from the new-tab feed and
-// restyled onto the client-ui shadow tokens. Both gbti-browse (SOW-031) and the new-tab Activity feed (SOW-042)
+// restyled onto the client-ui shadow tokens. Both gbti-browse (SOW-031, removed in sow-502) and the new-tab Activity feed (SOW-042)
 // consume it, so there is one source of truth for the card/row look (the owner's "two stylings" complaint).
 //
 // Consumed imperatively: set `el.items` (a uniform projection {type,title,author,visibility,thumb,excerpt,
 // category,createdAt,openHref?}) and `el.mode`. An item WITH `openHref` renders as an <a> (navigation, e.g. the
 // activity feed deep-linking into the reader); an item WITHOUT it renders as a button that emits `card-open`
-// (detail:{item}) so the host opens it in place (e.g. gbti-browse's detail pane). Inert in public (no markup
+// (detail:{item}) so the host opens it in place (e.g. a detail pane). Inert in public (no markup
 // until a host sets items). The body/discussion engine stays in gbti-reader; this is presentation only.
 import { GbtiElement, define, esc } from '../base.mjs';
 import { glyphFor, typeAccent } from '../cat-glyph.mjs';

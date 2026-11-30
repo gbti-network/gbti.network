@@ -1,6 +1,6 @@
 // SOW-037: pure helpers for the member "Saved" view (favorites + collections). A favorite / collection item is a
 // bare { type, slug } in the deletable edge store (SOW-024); to show titles we resolve each against the per-type
-// content index JSONs (the same indexes gbti-browse fetches). Node-free so it unit-tests without a DOM/network.
+// content index JSONs (the same indexes the feeds fetch). Node-free so it unit-tests without a DOM/network.
 
 // A favorite's type is the content type ('post' for an article). Map it to its build-time index file + label.
 // SOW-050 P3: 'share' is a first-class saved type. Shares have no public page/index, so there is no index file

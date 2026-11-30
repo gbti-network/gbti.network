@@ -53,7 +53,7 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
   connectedCallback() {
     // Initialize state BEFORE super.connectedCallback(), which synchronously calls render() (base.mjs) -> _body()
     // dereferences this._cache/_tab, so they must exist first; otherwise a TypeError aborts the whole mount and
-    // the workspace renders nothing. (Same fix as gbti-browse.)
+    // the workspace renders nothing. (The same fix gbti-browse had before sow-502 removed it.)
     // SOW-036 P4: open on the tab named by the deep-link hash (workspace.html#tab=prompt), falling back to 'post'.
     // Lets the avatar menu route the member straight to "My prompts" / "My projects" / "My pull requests".
     this._tab = (typeof location !== 'undefined' && parseWorkspaceTab(location.hash)) || 'overview'; // SOW-052 default

@@ -1,5 +1,5 @@
 // The node-testable core of the website's gated-page session resolver (member-gate.ts is the thin browser
-// wrapper). Fixes the frequent re-login: the gated pages (workbench/account/admin/browse/news) used to treat
+// wrapper). Fixes the frequent re-login: the gated pages (workbench/account/admin/news) used to treat
 // ANY non-OK /membership/status as signed-out and redirect to /login, so a TRANSIENT failure (a Stripe blip, a
 // Worker deploy window, a network hiccup) forced a needless re-login even though the 30-day session cookie was
 // still valid. The oracle distinguishes the cases: 401 = genuinely signed out; 200 { ok, login } = signed in;

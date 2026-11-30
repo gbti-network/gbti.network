@@ -36,7 +36,7 @@ test('the WorkBench is the site\'s own on gbti.network, and the website\'s in a 
   const site = { base: '/workbench/', newTab: false };
   const away = { base: 'https://gbti.network/workbench/', newTab: true };
   assert.deepEqual(workbenchTarget(new URL('https://gbti.network/blog/x/')), site);
-  assert.deepEqual(workbenchTarget(new URL('https://preview.gbti.network/browse/')), site);
+  assert.deepEqual(workbenchTarget(new URL('https://preview.gbti.network/feeds/')), site);
   assert.deepEqual(workbenchTarget({ protocol: 'chrome-extension:', hostname: 'iffjdmifgnjgkdjoodapjciddibmifka' }), away);
   assert.deepEqual(workbenchTarget(new URL('http://127.0.0.1:4567/')), away, 'the agent server serves no /workbench/');
   assert.deepEqual(workbenchTarget(new URL('https://evilgbti.network/')), away, 'a lookalike host is not the site');
@@ -88,7 +88,7 @@ function element({ type = 'post', author = 'alice', slug = 'hello', id = '', rol
 }
 const acts = (html) => [...html.matchAll(/data-act="([a-z]+)"/g)].map((m) => m[1]);
 
-test('the owner who is not a superadmin gets the "..." button with Edit alone', () => at('https://gbti.network/browse/', () => {
+test('the owner who is not a superadmin gets the "..." button with Edit alone', () => at('https://gbti.network/feeds/', () => {
   const { el, html } = element({ viewer: 'alice' });
   el.render();
   const out = html();

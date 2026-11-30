@@ -539,8 +539,8 @@ class GbtiReader extends GbtiElement {
     let follow = '';
     // SOW-067 (decision 11): the author viewing their OWN post/product/prompt gets an Edit control that opens the
     // WorkBench on that type tab. sow-158 host-awareness: the WorkBench is `workspace.html` in the extension but
-    // `/workbench/` on the website (gbti.network), so pick the base by host or a website /browse reader links to
-    // /browse/workspace.html -> 404. npm-CMS hosts have no WorkBench page; the link is inert there as before.
+    // `/workbench/` on the website (gbti.network), so pick the base by host or a reader on a website page links to
+    // <page>/workspace.html -> 404. npm-CMS hosts have no WorkBench page; the link is inert there as before.
     // sow-406: the extension has no WorkBench any more, so there the link opens the website's, in a new tab.
     // 2026-10-08: it opens the item itself in the editor (editHrefFor, as the "..." menu's Edit does), not only the
     // WorkBench tab, and a host with no WorkBench of its own (the agent server's local page) also gets the website's.

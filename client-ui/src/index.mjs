@@ -65,7 +65,6 @@ import './elements/gbti-news-admin.mjs'; // sow-420: the superadmin card on a ne
 import './elements/gbti-discussion.mjs';
 import './elements/gbti-reader.mjs';
 import './elements/gbti-member-view.mjs'; // SOW-143: the in-extension member profile detail view
-import './elements/gbti-browse.mjs';
 import './elements/gbti-app.mjs';
 
 export { setClient, getClient, getIdentity } from './base.mjs';
