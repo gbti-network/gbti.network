@@ -18,6 +18,7 @@ tags:
 layout: journal
 featured: false
 publishedAt: '2026-11-30T00:00:00.000Z'
+coverImage: images/obs-rust-remake-cover.webp
 type: post
 author: gbtilabs
 ---
@@ -164,4 +165,6 @@ A third user, who supported "getting some motion on long-standing bugs in OBS," 
 
 ## OBS-Studio-Rust downloads and release status
 
-OBS-Studio-Rust has Windows, macOS and Linux downloads on its [GitHub releases page](https://github.com/obs-rust/obs-studio/releases). Its site lists a stable 1.0 release, while the install section of its README still calls the project "a beta." The project says it installs separately from OBS and copies OBS's settings without changing the originals; GBTI has not tested that.
+OBS-Studio-Rust has Windows, macOS and Linux downloads on its [GitHub releases page](https://github.com/obs-rust/obs-studio/releases). Its site lists a stable 1.0 release, while the install section of its README still calls the project "a beta." The project says it installs separately from OBS and copies OBS's settings without changing the originals; GBTI has not tested that.[^cover]
+
+[^cover]: Cover photo: "Dirt Roads Junction in Countryside" by Alexey Chudin on [Pexels](https://www.pexels.com/photo/dirt-roads-junction-in-countryside-17342282/), with the two signs added. The logos on the signs are the projects' own: the OBS Studio app icon and the OBS-Studio-Rust badge.
