@@ -8,6 +8,10 @@ categories:
   - devops
   - frameworks
   - wordpress
+status: published
+visibility: public
+pricing: freemium
+pricingUrl: https://cartnudge.co/
 tags:
   - woocommerce
   - upsell
@@ -17,8 +21,19 @@ tags:
   - wordpress-plugin
 platforms:
   - WordPress
-pricing: freemium
-pricingUrl: https://cartnudge.co/
+icon: ./images/cartnudge-icon.png
+featuredImage: ./images/cartnudge-cart-offers.png
+bannerPreset: wordpress
+gallery:
+  - src: ./images/cartnudge-global-offers.png
+    caption: Global cart offers, each with an optional discount.
+  - src: ./images/cartnudge-edit-offer.png
+    caption: 'Editing an offer: a default variation, a discount and a live preview.'
+  - src: ./images/cartnudge-display-settings.png
+    caption: 'How many offers to show, and where: the cart page and the mini or side cart.'
+  - src: ./images/cartnudge-appearance.png
+    caption: Appearance settings with a live preview of the cart widget.
+sidebarPosition: right
 links:
   - type: download
     url: https://wordpress.org/plugins/cartnudge/
@@ -33,20 +48,8 @@ links:
     url: https://wordpress.org/support/plugin/cartnudge/
     label: Support forum
     visibility: public
-icon: ./images/cartnudge-icon.png
-featuredImage: ./images/cartnudge-cart-offers.png
-gallery:
-  - src: ./images/cartnudge-global-offers.png
-    caption: Global cart offers, each with an optional discount.
-  - src: ./images/cartnudge-edit-offer.png
-    caption: 'Editing an offer: a default variation, a discount and a live preview.'
-  - src: ./images/cartnudge-display-settings.png
-    caption: 'How many offers to show, and where: the cart page and the mini or side cart.'
-  - src: ./images/cartnudge-appearance.png
-    caption: Appearance settings with a live preview of the cart widget.
-status: published
-visibility: public
 publishedAt: '2026-12-01T21:33:03.043Z'
+updatedAt: '2026-12-01T22:04:26.755Z'
 type: project
 author: tadejf84
 ---
