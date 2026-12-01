@@ -2,7 +2,7 @@
 id: intro-cartnudge
 targetType: project
 targetSlug: cartnudge
-createdAt: '2026-12-01T21:33:03.043Z'
+createdAt: '2026-12-01T22:04:26.953Z'
 status: published
 visibility: public
 authorNote: true
