@@ -10,7 +10,8 @@ tags:
   - eternal-wind
   - video-game-music
   - migratory-birds-mix
-image: https://i.ytimg.com/vi/nv0ey1hvC9Y/maxresdefault.jpg
+image: https://gbti.network/media/shares/gbtilabs/20261202185231-square-enix-music-love-sq-eternal-wind-migratory-5d56020b.webp
+imageSource: https://i.ytimg.com/vi/nv0ey1hvC9Y/maxresdefault.jpg
 creatorUrl: https://www.youtube.com/@tavern-ost
 creatorName: ☨ ᴀ ᴠ ᴇ ʀ ɴ
 sourceName: YouTube
