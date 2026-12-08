@@ -12,7 +12,8 @@ tags:
   - gutenberg
   - wordpress
   - page-speed
-image: https://ajrwebdesign.com/wp-content/uploads/2026/12/elementor-vs-gutenberg-share.jpg
+image: https://gbti.network/media/shares/gbtilabs/20261203020850-how-much-faster-is-a-wordpress-block-theme-than--7a1b6979.webp
+imageSource: https://ajrwebdesign.com/wp-content/uploads/2026/12/elementor-vs-gutenberg-share.jpg
 sourceName: AJR Web Design
 id: 20261203020850-how-much-faster-is-a-wordpress-block-theme-than-
 createdAt: '2026-12-03T02:08:50.105Z'
