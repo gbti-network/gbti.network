@@ -70,8 +70,8 @@ The tool takes any image you upload and creates smooth animations by cycling thr
 
 What started as a simple hue-shifting experiment evolved into a pretty robust image processing tool. Under the hood, it uses:
 
-- **[Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)** for real-time image manipulation and frame generation**  
-  Web Workers** with [gif.js](https://github.com/jnordberg/gif.js) and [gifenc](https://github.com/skyra-project/gifenc) libraries for smooth GIF encoding without freezing the browser
+- **[Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)** for real-time image manipulation and frame generation
+- **Web Workers** with [gif.js](https://github.com/jnordberg/gif.js) and [gifenc](https://github.com/skyra-project/gifenc) libraries for smooth GIF encoding without freezing the browser
 - **[MediaRecorder API](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder)** for high-quality WebM and MP4 video output with configurable bitrates
 - **SVG-based controls** for that smooth, interactive color wheel
 

@@ -30,7 +30,7 @@ For the uploaded picture, generate an image of:
 
 **Facial shadows:** Face evenly lit with minimal shadows
 
-**Background:**White/light gray background (neutral/cool tone), evenly lit
+**Background:** White/light gray background (neutral/cool tone), evenly lit
 
 **Background shadows:** Soft shadow visible behind subject on background
 

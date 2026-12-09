@@ -34,7 +34,7 @@ Bezos’ resemblance to other famous turtles has been a playful topic on <a href
 
 ![](./images/image-1024x512-1.webp "Dana Carvey from the movie The Master of Disguise")
 
-Listening to Jeff Bezos on the <a href="https://www.youtube.com/watch?v=DcWqzZ3I2cY" rel="nofollow noopener" target="_blank">Lex Fridman podcast</a> you get a sense of how *tutrly *Bezos really can be as you can easily imagine this highly interesting conversation being held with the famous turtle from the Pixar movie Finding Nemo:
+Listening to Jeff Bezos on the <a href="https://www.youtube.com/watch?v=DcWqzZ3I2cY" rel="nofollow noopener" target="_blank">Lex Fridman podcast</a> you get a sense of how *turtly* Bezos really can be as you can easily imagine this highly interesting conversation being held with the famous turtle from the Pixar movie Finding Nemo:
 
 “Righteous! Righteous!” – Crush rides the East Aulstrailian Current, Finding Nemo
 
@@ -60,7 +60,7 @@ In July of 2021, <a href="https://twitter.com/TrungTPhan" rel="nofollow noopener
 
 Mackenzie Bezos, Jeff’s ex-wife, reportedly had <a href="https://www.nationalenquirer.com/celebrity/jeff-bezos-shared-wifes-pillow-talk-with-mistress-lauren-sanchez/" rel="nofollow noopener" target="_blank">turtle-themed dreams</a> before their split, adding a surreal layer to the turtle motif in Bezos’ life.
 
-> “MacKenzie dreamt I redecorated the bedroom.”  “I kept doing it and it got weirder and weirder and weirder. Until I was sewing stuffed turtles into the comforter.”  <a href="https://www.nationalenquirer.com/celebrity/jeff-bezos-shared-wifes-pillow-talk-with-mistress-lauren-sanchez/" rel="nofollow noopener" target="_blank">https://www.nationalenquirer.com/celebrity/jeff-bezos-shared-wifes-pillow-talk-with-mistress-lauren-sanchez/</a>
+> “MacKenzie dreamt I redecorated the bedroom.”  “I kept doing it and it got weirder and weirder and weirder. Until I was sewing stuffed turtles into the comforter.”  [https://www.nationalenquirer.com/celebrity/jeff-bezos-shared-wifes-pillow-talk-with-mistress-lauren-sanchez/](https://www.nationalenquirer.com/celebrity/jeff-bezos-shared-wifes-pillow-talk-with-mistress-lauren-sanchez/)
 
 Jeff Bezos, intentional or coincidental, seems to lean into the appeal of the long-living turtle. And Jeff, in case you are reading this. This isn’t a bad thing at all. We absolutely love turtles. We can only hope that we get even more turtle related content in the future.  
 

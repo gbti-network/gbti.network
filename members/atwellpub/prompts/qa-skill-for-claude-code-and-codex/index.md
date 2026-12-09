@@ -26,7 +26,7 @@ type: prompt
 author: atwellpub
 ---
 
-The QA in the `/qa` Claude code still stands for *Questions and Answers, *and this is probably the skill I use the most across CLI sessions when working with Claude. 
+The QA in the `/qa` Claude code still stands for *Questions and Answers,* and this is probably the skill I use the most across CLI sessions when working with Claude. 
 
 What it does is, after a progress report from Claude Code, there are often open-ended questions and unknowns that Claude seeks to learn from the user, and it does not automatically enter plan mode to ask them. Instead, it tends to ask several questions in paragraph format. Sometimes the questions are buried at the top of a long summary.   
   
