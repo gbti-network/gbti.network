@@ -45,18 +45,15 @@ A serverless GPU worker that has been idle has to start, load the model and then
 
 ## No tiers, no subscription
 
-Credits are bought once and stay valid for 12 months.   
-  
-  
-**There are three packs: **  
-  
-  
-- €5 for 500 credits,   
-- €10 for 1,200 and   
--  20 for 3,000, so a Z-Image image works out at between €0.0133 and €0.0200 depending on the pack.   
-  
-  
-** Prices are in euros for the EU, including VAT. New accounts get 20 free credits, enough to try every model.*
+Credits are bought once and stay valid for 12 months.
+
+**There are three packs:**
+
+- €5 for 500 credits,
+- €10 for 1,200 and
+- €20 for 3,000, so a Z-Image image works out at between €0.0133 and €0.0200 depending on the pack.
+
+*Prices are in euros for the EU, including VAT. New accounts get 20 free credits, enough to try every model.*
 
 ## What we would tell anyone pricing a GPU product
 
@@ -67,6 +64,6 @@ Credits are bought once and stay valid for 12 months.
 
 ## Try it
 
-New accounts get 20 free credits at: <a href="https://cloud.havemint.com/?utm_source=gbti&amp;utm_medium=listing and the full price table is at https://havemint.com/mintui/cloud/?utm_source=gbti&amp;utm_medium=listing" rel="noopener" target="_blank">https://cloud.havemint.com/?utm_source=gbti&amp;utm_medium=listing and the full price table is at https://havemint.com/mintui/cloud/?utm_source=gbti&amp;utm_medium=listing</a>
+New accounts get 20 free credits at: [https://cloud.havemint.com/](https://cloud.havemint.com/?utm_source=gbti&utm_medium=listing) and the full price table is at [https://havemint.com/mintui/cloud/](https://havemint.com/mintui/cloud/?utm_source=gbti&utm_medium=listing)
 
-The same models also run on your own machine with the free, MIT-licensed MintUI: <a href="https://github.com/havemint/MintUI" rel="noopener" target="_blank">https://github.com/havemint/MintUI</a>
+The same models also run on your own machine with the free, MIT-licensed MintUI: [https://github.com/havemint/MintUI](https://github.com/havemint/MintUI)
