@@ -12,7 +12,8 @@ tags:
   - artificial-intelligence
   - ai-infrastructure
   - sequoia-capital
-image: https://framerusercontent.com/images/7ulibwSF2nroHmu2UumlAeCaDQ.webp
+image: https://gbti.network/media/shares/gbtilabs/20261209172632-own-your-intelligence-a-how-to-guide-for-soverei-2bb35122.webp
+imageSource: https://framerusercontent.com/images/7ulibwSF2nroHmu2UumlAeCaDQ.webp
 id: 20261209172632-own-your-intelligence-a-how-to-guide-for-soverei
 createdAt: '2026-12-09T17:26:32.454Z'
 type: share
