@@ -501,3 +501,35 @@ test('sow-475: a prompt listing takes its hero from `image`, and a project is un
   const bare = listingModel({ type: 'prompt', slug: 'mp', frontmatter: { title: 'T' } }, { images });
   assert.deepEqual(bare.hero, { image: '', preset: 'ink' }, 'a prompt with no image gets the band, not a hole');
 });
+
+// Owner, 2026-12-08: a tied claim link is posted in public, so "we need to be prepared for strangers to view the claim
+// link; but only the owner of that github can claim it". A stranger must read that BEFORE signing in. The lock itself
+// is the Worker's (test/invite-redemption.test.mjs, test/prepared-claim-decision.test.mjs); this is what the page says.
+test('a tied invitation names the account it is for, signed out and signed in as anyone else', () => {
+  const out = claimView('signin', { reservedFor: 'djgene01' });
+  assert.match(out.text, /^This listing is reserved for @djgene01 on GitHub, and only that account can claim it\./);
+  assert.equal(out.signin.label, 'Sign in as @djgene01 to claim this listing');
+  const wrong = claimView('wrong_account', { reservedFor: 'djgene01' });
+  assert.equal(wrong.title, 'This listing is reserved for @djgene01');
+  assert.match(wrong.text, /^Only that GitHub account can claim it/);
+  assert.deepEqual(wrong.actions.map((a) => a.kind), ['signout'], 'the way to switch accounts stays, and nothing else is offered');
+  for (const v of [out, wrong]) {
+    const words = `${v.title} ${v.text} ${v.signin?.label ?? ''}`;
+    assert.doesNotMatch(words, /[—–]|\b\w+n't\b/, 'the page copy rules hold for these words too');
+  }
+});
+
+test('an untied invitation, or a value that is not a login, keeps the plain words', () => {
+  for (const state of ['signin', 'wrong_account']) {
+    const plain = claimView(state);
+    assert.doesNotMatch(`${plain.title} ${plain.text} ${plain.signin?.label ?? ''}`, /reserved|@/);
+    for (const bad of ['', null, undefined, 42, 'not a login', '<b>x</b>', 'https://evil.example', '-x', 'a'.repeat(40)]) {
+      assert.deepEqual(claimView(state, { reservedFor: bad }), plain, `${state} with ${String(bad).slice(0, 20)}`);
+    }
+  }
+});
+
+test('the page hands the view the account the listing is tied to', () => {
+  const src = readFileSync(new URL('../src/lib/claim-page.ts', import.meta.url), 'utf8');
+  assert.match(src, /claimView\(next, \{[^}]*\breservedFor: listing\?\.githubLogin \}\)/);
+});

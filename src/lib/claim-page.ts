@@ -270,7 +270,7 @@ export function startClaimPage(doc: Document): void {
   function render(next: string): void {
     const changed = next !== state;
     state = next;
-    const v = claimView(next, { welcome, waitedMs: waitStart ? Date.now() - waitStart : 0, projectUrl, gaveUp });
+    const v = claimView(next, { welcome, waitedMs: waitStart ? Date.now() - waitStart : 0, projectUrl, gaveUp, reservedFor: listing?.githubLogin });
     onPanel = v.surface === 'panel' || !listing;
     window.clearTimeout(redirectTimer);
 

@@ -640,13 +640,19 @@ const HOME = { kind: 'link', label: 'Visit GBTI Network', href: '/', primary: fa
  * a failed read). `waitedMs` is how long the page has been waiting on a polling state; past SETUP_PATIENCE_MS the
  * words change to say the link keeps working. `welcome` adds the hand-off to the welcome steps to every state
  * that ends the visit. Unknown states fall back to the failed-read view, never to a claim.
+ *
+ * `reservedFor` is the GitHub login a TIED invitation is for (the public read's `githubLogin`). A tied link can be
+ * posted in public, so a stranger has to learn it is not theirs BEFORE signing in, not from the refusal afterwards
+ * (owner, 2026-12-08). These are words only: the Worker decides who may claim, by account number. An untied
+ * invitation, or a value that is not a login, keeps the plain words.
  */
 /**
  * @param {string} state
- * @param {{ welcome?: boolean, waitedMs?: number, projectUrl?: string|null, gaveUp?: boolean }} [opts]
+ * @param {{ welcome?: boolean, waitedMs?: number, projectUrl?: string|null, gaveUp?: boolean, reservedFor?: string|null }} [opts]
  * @returns {ClaimView}
  */
-export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = null, gaveUp = false } = {}) {
+export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = null, gaveUp = false, reservedFor = null } = {}) {
+  const owner = isGithubLogin(reservedFor) ? `@${reservedFor}` : '';
   const s = SERVER_STATES.includes(state) || PAGE_STATES.includes(state) ? state : 'error';
   const patient = Number.isFinite(waitedMs) && waitedMs >= SETUP_PATIENCE_MS;
   /** @type {ClaimView} */
@@ -664,8 +670,10 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
     case 'signin':
       Object.assign(v, {
         title: 'Claim this listing',
-        text: 'Sign in with GitHub to accept the invitation. Then add a short note in your own words, and the listing goes live under your name.',
-        tier: true, signin: { label: 'Sign in with GitHub to claim this listing' },
+        text: owner
+          ? `This listing is reserved for ${owner} on GitHub, and only that account can claim it. If that is you, sign in to accept the invitation. Then add a short note in your own words, and the listing goes live under your name.`
+          : 'Sign in with GitHub to accept the invitation. Then add a short note in your own words, and the listing goes live under your name.',
+        tier: true, signin: { label: owner ? `Sign in as ${owner} to claim this listing` : 'Sign in with GitHub to claim this listing' },
       });
       break;
     case 'redeem':
@@ -722,8 +730,10 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
       break;
     case 'wrong_account':
       Object.assign(v, {
-        title: 'This invitation is for another account',
-        text: 'It was prepared for a different GitHub account than the one you are signed in with. Sign out, switch GitHub to the account it was sent to, and open this link again.',
+        title: owner ? `This listing is reserved for ${owner}` : 'This invitation is for another account',
+        text: owner
+          ? 'Only that GitHub account can claim it, and you are signed in with a different one. If that account is yours, sign out, switch GitHub to it, and open this link again.'
+          : 'It was prepared for a different GitHub account than the one you are signed in with. Sign out, switch GitHub to the account it was sent to, and open this link again.',
       });
       v.actions.push({ kind: 'signout', label: 'Sign out', primary: !welcome });
       break;

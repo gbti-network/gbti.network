@@ -31,6 +31,10 @@ campaigns:
     tier: member
     active: true
     lander: /member-invite/
+  - id: PUBLICPOST
+    tier: member
+    active: true
+    lander: /member-invite/
   - id: XDMINTAKE
     tier: member
     active: true
