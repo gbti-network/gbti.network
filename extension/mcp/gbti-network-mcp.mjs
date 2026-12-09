@@ -3869,14 +3869,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error51) {
-  const lines2 = [];
+  const lines3 = [];
   const issues = [...error51.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue2 of issues) {
-    lines2.push(`✖ ${issue2.message}`);
+    lines3.push(`✖ ${issue2.message}`);
     if (issue2.path?.length)
-      lines2.push(`  → at ${toDotPath(issue2.path)}`);
+      lines3.push(`  → at ${toDotPath(issue2.path)}`);
   }
-  return lines2.join("\n");
+  return lines3.join("\n");
 }
 
 // node_modules/zod/v4/core/parse.js
@@ -4694,9 +4694,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines2 = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines2.map((x) => x.length - x.trimStart().length));
-    const dedented = lines2.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines3 = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines3.map((x) => x.length - x.trimStart().length));
+    const dedented = lines3.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -4705,8 +4705,8 @@ var Doc = class {
     const F2 = Function;
     const args = this?.args;
     const content = this?.content ?? [``];
-    const lines2 = [...content.map((x) => `  ${x}`)];
-    return new F2(...args, lines2.join("\n"));
+    const lines3 = [...content.map((x) => `  ${x}`)];
+    return new F2(...args, lines3.join("\n"));
   }
 };
 
@@ -17401,17 +17401,17 @@ function cleanUrlsInProse(text) {
 function stripTrackingParamsInText(input) {
   const src = String(input ?? "");
   if (!src || !/https?:\/\//i.test(src)) return src;
-  const lines2 = src.split("\n");
+  const lines3 = src.split("\n");
   let fence = 0;
-  for (let i = 0; i < lines2.length; i++) {
-    const f = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines2[i]);
+  for (let i = 0; i < lines3.length; i++) {
+    const f = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines3[i]);
     if (f) {
       if (!fence) fence = f[1].length;
       else if (f[1].length >= fence && !f[2].trim()) fence = 0;
       continue;
     }
     if (fence) continue;
-    const line = lines2[i];
+    const line = lines3[i];
     if (!/https?:\/\//i.test(line)) continue;
     let out = "";
     let last = 0;
@@ -17422,9 +17422,9 @@ function stripTrackingParamsInText(input) {
       last = m.index + m[0].length;
     }
     out += cleanUrlsInProse(line.slice(last));
-    lines2[i] = out;
+    lines3[i] = out;
   }
-  return lines2.join("\n");
+  return lines3.join("\n");
 }
 
 // membership/share-category.mjs
@@ -18772,9 +18772,103 @@ function cardsWarnings(text, meta3 = "") {
   return out;
 }
 
-// client/src/content-blocks.mjs
-var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards"];
+// client/src/specimen-fonts.mjs
+var SPECIMEN_FONTS = Object.freeze([
+  { name: "Roboto", file: "roboto", family: "Roboto" },
+  { name: "Inter", file: "inter", family: "Inter" },
+  { name: "Open Sans", file: "open-sans", family: "Open Sans" },
+  { name: "Poppins", file: "poppins", family: "Poppins" },
+  { name: "Montserrat", file: "montserrat", family: "Montserrat" },
+  { name: "Google Sans", file: "google-sans", family: "Google Sans" },
+  { name: "Geist", file: "geist", family: "Geist" },
+  { name: "Lato", file: "lato", family: "Lato" },
+  { name: "Source Sans", file: "source-sans-3", family: "Source Sans 3" },
+  { name: "Source Sans 3", file: "source-sans-3", family: "Source Sans 3" },
+  { name: "Source Sans Pro", file: "source-sans-3", family: "Source Sans 3" },
+  { name: "Noto Sans SC", file: "noto-sans-sc", family: "Noto Sans SC" },
+  { name: "Liberation Sans", file: "liberation-sans", family: "Liberation Sans" },
+  { name: "Liberation Serif", file: "liberation-serif", family: "Liberation Serif" },
+  { name: "Nimbus Sans", file: "nimbus-sans", family: "Nimbus Sans" },
+  { name: "Arial", file: "liberation-sans", family: "Liberation Sans", lookalike: true },
+  { name: "Helvetica", file: "nimbus-sans", family: "Nimbus Sans", lookalike: true },
+  { name: "Helvetica Neue", file: "nimbus-sans", family: "Nimbus Sans", lookalike: true },
+  { name: "Times New Roman", file: "liberation-serif", family: "Liberation Serif", lookalike: true },
+  { name: "PingFang SC", file: "noto-sans-sc", family: "Noto Sans SC", lookalike: true },
+  { name: "Proxima Nova", file: "montserrat", family: "Montserrat", lookalike: true }
+].map((f) => Object.freeze(f)));
+var SPECIMEN_FILES = Object.freeze([...new Set(SPECIMEN_FONTS.map((f) => f.file))].map((file2) => Object.freeze({
+  file: file2,
+  family: SPECIMEN_FONTS.find((f) => f.file === file2).family,
+  serif: file2 === "liberation-serif"
+})));
+var BY_NAME = new Map(SPECIMEN_FONTS.map((f) => [f.name.toLowerCase(), f]));
+function specimenFont(label) {
+  const key = String(label ?? "").replace(/\*+\s*$/, "").trim().replace(/\s+/g, " ").toLowerCase();
+  return BY_NAME.get(key) || null;
+}
+function specimenClass(label) {
+  const f = specimenFont(label);
+  return f ? `gbti-font-${f.file}` : "";
+}
+
+// client/src/content-bars.mjs
 var lines = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+var BARS_KEYS = ["caption", "note", "max", "fonts"];
+var BARS_FONT_MODES = ["names"];
+var NUMBER = /^(\d+(?:\.\d+)?)\s*%?$/;
+function barsNumber(v) {
+  const m = String(v ?? "").trim().match(NUMBER);
+  return m ? Number(m[1]) : null;
+}
+function parseBars(body) {
+  const out = { caption: "", note: "", max: null, maxRaw: "", fonts: "", rows: [], bad: [] };
+  for (const l of lines(body)) {
+    const first = l.indexOf(":");
+    const key = first > 0 ? l.slice(0, first).trim().toLowerCase() : "";
+    if (BARS_KEYS.includes(key)) {
+      const v = l.slice(first + 1).trim();
+      if (key === "caption") out.caption = v;
+      else if (key === "note") out.note = v;
+      else if (key === "max") {
+        out.maxRaw = v;
+        out.max = barsNumber(v);
+      } else out.fonts = v;
+      continue;
+    }
+    const last = l.lastIndexOf(":");
+    const label = last > 0 ? l.slice(0, last).trim() : "";
+    const raw = last > 0 ? l.slice(last + 1).trim() : "";
+    const value = barsNumber(raw);
+    if (!label || value == null) {
+      out.bad.push(l);
+      continue;
+    }
+    out.rows.push({ label, raw, value, w: 0 });
+  }
+  const top = out.max != null && out.max > 0 ? out.max : Math.max(0, ...out.rows.map((r) => r.value));
+  for (const r of out.rows) r.w = top > 0 ? Math.max(0, Math.min(100, Math.round(100 * r.value / top))) : 0;
+  return out;
+}
+function barsWarnings(text, meta3 = "") {
+  const out = [];
+  const b = parseBars(text);
+  if (meta3) out.push(`bars takes no options after its name (got "${meta3}")`);
+  if (!b.rows.length) out.push('bars needs at least one row: a line like "Roboto: 100"');
+  for (const l of b.bad) out.push(`bars line "${l}" is not a "label: number" row or one of ${BARS_KEYS.join(", ")}; it is left out`);
+  if (b.maxRaw && (b.max == null || b.max <= 0)) out.push(`bars max "${b.maxRaw}" is not a number above zero; bars are scaled to the largest row`);
+  if (b.max != null && b.max > 0) {
+    for (const r of b.rows) if (r.value > b.max) out.push(`bars row "${r.label}" (${r.raw}) is larger than max ${b.maxRaw}; its bar is drawn full`);
+  }
+  if (b.fonts && !BARS_FONT_MODES.includes(b.fonts)) out.push(`bars fonts "${b.fonts}" is not known; only "names" is`);
+  if (b.fonts === "names") {
+    for (const r of b.rows) if (!specimenClass(r.label)) out.push(`bars font "${r.label}" is not in the specimen font list, so its name shows in the body font`);
+  }
+  return out;
+}
+
+// client/src/content-blocks.mjs
+var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars"];
+var lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 function parsePercent(v) {
   const m = String(v ?? "").trim().match(/^(\d{1,3})\s*%$/);
   if (!m) return null;
@@ -18789,7 +18883,7 @@ function keyValue(line) {
 }
 function parseBar(body) {
   const out = { label: "", value: null, raw: "", note: "", unknown: [] };
-  for (const l of lines(body)) {
+  for (const l of lines2(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "label") out.label = v;
@@ -18804,7 +18898,7 @@ function parseBar(body) {
 function parseFacts(body) {
   const rows = [];
   const bad = [];
-  for (const l of lines(body)) {
+  for (const l of lines2(body)) {
     const { k, v } = keyValue(l);
     if (!k) {
       bad.push(l);
@@ -18820,7 +18914,7 @@ function parseStats(body) {
   let caption = "";
   const stats = [];
   const bad = [];
-  for (const l of lines(body)) {
+  for (const l of lines2(body)) {
     const { k, v } = keyValue(l);
     if (k && k.toLowerCase() === "caption") {
       caption = v;
@@ -18835,7 +18929,7 @@ function parseStats(body) {
   return { caption, stats, bad };
 }
 function parseButton(body) {
-  const ls = lines(body);
+  const ls = lines2(body);
   let label = ls[0] ?? "";
   let url2 = ls[1] ?? "";
   if (ls.length === 1 && label.includes("|")) [label, url2] = label.split("|").map((s) => s.trim());
@@ -18906,7 +19000,7 @@ function parseAudio(body, meta3 = "") {
     linkBad: "",
     linkLabel: ""
   };
-  for (const l of lines(body)) {
+  for (const l of lines2(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "length") out.length = v;
@@ -18959,7 +19053,7 @@ function checkComponentBlocks(md) {
       if (meta3 && meta3 !== "lightbox") warn(`embed option "${meta3}" is not known; only "lightbox" is`);
       if (!/^https?:\/\//.test(text.trim())) warn("embed needs one video URL on its own line");
     }
-    if (name === "tags" && !lines(text).length) warn("tags is empty; put one tag per line");
+    if (name === "tags" && !lines2(text).length) warn("tags is empty; put one tag per line");
     if (name === "bar") {
       const b = parseBar(text);
       if (b.value == null) warn(`bar needs "value:" as a whole percentage from 0% to 100% (got "${b.raw}")`);
@@ -19020,6 +19114,7 @@ function checkComponentBlocks(md) {
       }
     }
     if (name === "cards") for (const m of cardsWarnings(text, meta3)) warn(m);
+    if (name === "bars") for (const m of barsWarnings(text, meta3)) warn(m);
     i = j;
   }
   return out;
@@ -19545,14 +19640,14 @@ function describeContentPublish(built, { hasIntro } = {}) {
   const title = `Publish ${label}: ${name}`;
   const blurb = built?.frontmatter?.shortDescription || built?.frontmatter?.excerpt || "";
   const cats = Array.isArray(built?.frontmatter?.categories) ? built.frontmatter.categories.join(" > ") : "";
-  const lines2 = [`## ${name}`, ""];
-  if (blurb) lines2.push(blurb, "");
-  lines2.push(`- Type: ${label}`);
-  if (cats) lines2.push(`- Category: ${cats}`);
-  lines2.push(`- Path: \`${built?.path ?? ""}\``);
-  if (hasIntro) lines2.push("- Includes the from-the-author intro comment.");
-  lines2.push("", "_Published through the GBTI Network client._");
-  return { title, message: title, body: lines2.join("\n") };
+  const lines3 = [`## ${name}`, ""];
+  if (blurb) lines3.push(blurb, "");
+  lines3.push(`- Type: ${label}`);
+  if (cats) lines3.push(`- Category: ${cats}`);
+  lines3.push(`- Path: \`${built?.path ?? ""}\``);
+  if (hasIntro) lines3.push("- Includes the from-the-author intro comment.");
+  lines3.push("", "_Published through the GBTI Network client._");
+  return { title, message: title, body: lines3.join("\n") };
 }
 function buildIntroCommentFile({ username, built, authorNote, now } = {}) {
   const note = String(authorNote ?? "").trim();
@@ -20850,7 +20945,7 @@ function logout(ctx2) {
 }
 
 // client/src/image-attrs.mjs
-var IMAGE_LAYOUT_WORDS = Object.freeze(["full", "left", "center", "right", "wrap"]);
+var IMAGE_LAYOUT_WORDS = Object.freeze(["full", "left", "center", "right", "wrap", "desktop"]);
 
 // client/src/list-attrs.mjs
 var BULLET_WORDS = Object.freeze(["disc", "circle", "square"]);
@@ -21072,9 +21167,32 @@ ${F}`,
     renders: "Site, preview and reader: the cards in a grid that steps down to one column as the page narrows; on the site the pictures are resized like any article image. Cross-posts: each card as its picture, its name in bold linking to its page with its line, and its meta in italics."
   },
   {
+    name: "bars",
+    kind: "fence",
+    purpose: "A ranked bar chart drawn as text the reader can select: each row is a name and its number on one line with a full-width bar under it, scaled to the largest number (or to max:). Rows keep the order they are written in. caption: (above the rows), note: (below them), max: and fonts: are optional. With fonts: names, each name is set in the font it names (Roboto, Inter, Open Sans, Poppins, Montserrat, Google Sans, Geist, Lato, Source Sans, Noto Sans SC, and Arial, Helvetica, Helvetica Neue, Times New Roman, PingFang SC and Proxima Nova in open-source look-alikes), so a font ranking shows each font. A trailing * on a name is kept as a footnote mark. A number may end in %.",
+    syntax: `${F}bars
+caption: <one line above the rows>
+max: <number>
+fonts: names
+<name>: <number>
+<name>: <number>
+note: <one line below the rows>
+${F}`,
+    example: `${F}bars
+caption: Relative usage index, Roboto = 100.
+fonts: names
+Roboto: 100
+Inter: 97
+Open Sans: 64
+Arial*: 48
+note: * A system font, drawn in an open-source look-alike.
+${F}`,
+    renders: "Site and preview: the chart in a bordered card, names in their own fonts when fonts: names is set. Extension reader: the same chart with the names in the body font. Cross-posts: the caption and note in italics and each row as a bullet with its number in bold."
+  },
+  {
     name: "image layout",
     kind: "suffix",
-    purpose: `Place an image. Add words in braces after the image line: ${IMAGE_LAYOUT_WORDS.join(", ")} (wrap goes with left or right).`,
+    purpose: `Place an image. Add words in braces after the image line: ${IMAGE_LAYOUT_WORDS.join(", ")} (wrap goes with left or right; desktop hides the image on a phone, with its caption).`,
     syntax: "![alt text](./images/name.webp){<words>}",
     example: "![A dashboard screenshot](./images/dashboard.webp){full}",
     renders: "Site, preview and reader: the layout. Cross-posts: the image, with the brace words shown as text after it."
@@ -21161,7 +21279,7 @@ var TOOLS = [
   // sow-453 (owner, 2026-10-13): writers' agents list the article component library instead of guessing at it.
   {
     name: "list_components",
-    description: "List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, facts, button, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.",
+    description: "List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.",
     inputSchema: obj({}),
     handler: () => listComponents()
   },

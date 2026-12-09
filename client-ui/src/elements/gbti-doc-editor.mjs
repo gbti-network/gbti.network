@@ -16,7 +16,7 @@ import { resolveContentAsset } from '../assets.mjs';
 import { MEDIA_INDEX_URL, mediaFor, filterMedia, reusePlan, authorFromItemPath } from '../media-picker.mjs'; // sow-165 Q36: reuse an image from the member's own published items // sow-165: repo-relative body images need the item folder to resolve
 import { loadStagedImages } from '../../../src/lib/staged-images.mjs'; // a body image staged but not yet published reads back from the Worker store, not from the CDN
 import { EDITOR_SURFACE } from '../tokens.mjs'; // SOW-062 P6: the solid --s-* editor palette (decoupled from glass)
-import { imageLayoutButtonsHtml } from '../image-layout-ui.mjs'; // Natural | Full width, Left | Center | Right, Wrap text
+import { imageLayoutButtonsHtml } from '../image-layout-ui.mjs'; // Natural | Full width, Left | Center | Right, Wrap text, Desktop only
 import { DOC_EDITOR_CSS as CSS } from '../doc-editor-css.mjs'; // sow-327: the stylesheet, split out at the 900-line cap
 import { applyImageLayoutAction, normalizeImageLayout } from '../../../client/src/image-attrs.mjs'; // what one of those clicks means
 import { audioBlockHtml, wireAudioBlocks, AUDIO_ICON_PATHS } from '../audio-block-ui.mjs'; // sow-483: the podcast block's form
@@ -446,7 +446,7 @@ class GbtiDocEditor extends GbtiElement {
         const b = this._byId(btn.closest('[data-imglay]')?.dataset.imglay);
         if (!b || btn.disabled) return;
         const next = applyImageLayoutAction(b, btn.dataset.il);
-        delete b.width; delete b.align; delete b.wrap;
+        delete b.width; delete b.align; delete b.wrap; delete b.desktop;
         Object.assign(b, normalizeImageLayout(next));
         this._render(); this._change();
       });

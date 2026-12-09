@@ -1,16 +1,17 @@
-// The image layout controls (Natural | Full width, Left | Center | Right, Wrap text) as ONE set of buttons and ONE
+// The image layout controls (Natural | Full width, Left | Center | Right, Wrap text, Desktop only) as ONE set of buttons and ONE
 // set of prose rules, shared by the WorkBench Preview's image bar (selection-toolbar.mjs), the doc editor's image
 // card (gbti-doc-editor.mjs) and the two client renderers of a body (gbti-reader.mjs, gbti-locked-content.mjs).
 // The words themselves, and what a click means, live in client/src/image-attrs.mjs; this module only draws them.
 // The published page carries the same prose rules by hand in src/components/blog/Prose.astro (an Astro style
-// block cannot import a JS string), and test/image-layout.test.mjs pins the five class names in all three.
+// block cannot import a JS string), and test/image-layout.test.mjs pins the six class names in all three.
 import { normalizeImageLayout } from '../../client/src/image-attrs.mjs';
 
-/** The three button groups, in display order. `action` is what applyImageLayoutAction receives. */
+/** The four button groups, in display order. `action` is what applyImageLayoutAction receives. */
 export const IMAGE_LAYOUT_GROUPS = Object.freeze([
   Object.freeze([{ action: 'natural', label: 'Natural', title: 'Natural size' }, { action: 'full', label: 'Full width', title: 'Span the column' }]),
   Object.freeze([{ action: 'left', label: 'Left', title: 'Align left' }, { action: 'center', label: 'Center', title: 'Center' }, { action: 'right', label: 'Right', title: 'Align right' }]),
   Object.freeze([{ action: 'wrap', label: 'Wrap text', title: 'Let the text flow beside the image (left or right only)' }]),
+  Object.freeze([{ action: 'desktop', label: 'Desktop only', title: 'Hide this image on phones (screens under 640 px wide)' }]), // sow-505
 ]);
 
 /** Whether a button reads as the current state. Natural is pressed when no width is set; wrap only beside a side. */
@@ -21,6 +22,7 @@ export function imageLayoutPressed(layout, action) {
     case 'full': return n.width === 'full';
     case 'left': case 'center': case 'right': return n.align === action;
     case 'wrap': return !!n.wrap && (n.align === 'left' || n.align === 'right');
+    case 'desktop': return !!n.desktop;
     default: return false;
   }
 }
@@ -55,10 +57,10 @@ export const IMAGE_LAYOUT_ROW_CSS = `
 `;
 
 /**
- * How the five classes render inside a body, scoped to the container that holds the prose. {full} spans the
+ * How the six classes render inside a body, scoped to the container that holds the prose. {full} spans the
  * column; {left} / {center} / {right} place the image on its own line; {left wrap} / {right wrap} float it at up to
  * half the column so the following text flows beside it. Full width wins over a float. A phone column is too
- * narrow to share, so a float falls back to a block there. The container is a flow root so a trailing float
+ * narrow to share, so a float falls back to a block there, and {desktop} (sow-505) hides the image. The container is a flow root so a trailing float
  * never spills past the body.
  */
 export function imageLayoutProseCss(scope) {
@@ -86,6 +88,7 @@ export function imageLayoutProseCss(scope) {
   @media (max-width: 640px) {
     ${s} img.img-wrap.img-left:not(.img-full), ${s} img.img-wrap.img-right:not(.img-full) { float: none; max-width: 100%; margin: 1.5em auto; }
     ${s} figure.img-wrap.img-left:not(.img-full), ${s} figure.img-wrap.img-right:not(.img-full) { float: none; max-width: 100%; margin: 1.5em auto; width: fit-content; }
+    ${s} img.img-desktop, ${s} figure.img-desktop { display: none; }
   }
 `;
 }

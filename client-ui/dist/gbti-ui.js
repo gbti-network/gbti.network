@@ -649,6 +649,7 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
       if (!IMAGE_LAYOUT_WORDS.includes(w2)) return null;
       if (w2 === "full") out.width = "full";
       else if (w2 === "wrap") out.wrap = true;
+      else if (w2 === "desktop") out.desktop = true;
       else if (ALIGNS.has(w2)) {
         if (out.align && out.align !== w2) return null;
         out.align = w2;
@@ -661,6 +662,7 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
     if (layout?.width === "full") out.width = "full";
     if (ALIGNS.has(layout?.align)) out.align = layout.align;
     if (layout?.wrap === true) out.wrap = true;
+    if (layout?.desktop === true) out.desktop = true;
     return out;
   }
   function imageLayoutSuffix(layout) {
@@ -669,6 +671,7 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
     if (n.width) words.push(n.width);
     if (n.align) words.push(n.align);
     if (n.wrap) words.push("wrap");
+    if (n.desktop) words.push("desktop");
     return words.length ? `{${words.join(" ")}}` : "";
   }
   function imageLayoutClasses(layout) {
@@ -677,6 +680,7 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
     if (n.width) out.push("img-full");
     if (n.align) out.push(`img-${n.align}`);
     if (n.wrap && (n.align === "left" || n.align === "right")) out.push("img-wrap");
+    if (n.desktop) out.push("img-desktop");
     return out;
   }
   function parseImageLine(line) {
@@ -709,6 +713,10 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
           else n.wrap = true;
         }
         break;
+      case "desktop":
+        if (n.desktop) delete n.desktop;
+        else n.desktop = true;
+        break;
       default:
         break;
     }
@@ -718,7 +726,7 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
   var init_image_attrs = __esm({
     "client/src/image-attrs.mjs"() {
       "use strict";
-      IMAGE_LAYOUT_WORDS = Object.freeze(["full", "left", "center", "right", "wrap"]);
+      IMAGE_LAYOUT_WORDS = Object.freeze(["full", "left", "center", "right", "wrap", "desktop"]);
       ALIGNS = /* @__PURE__ */ new Set(["left", "center", "right"]);
       IMAGE_LINE_RE = /^!\[([^\]]*)\]\(([^)\s]*)(?:\s+"([^"]*)")?\)(?:\{([^}]*)\})?\s*$/;
     }
@@ -819,15 +827,15 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
     const lead = /^[ \t]*/.exec(s)[0].replace(/\t/g, "    ").length;
     return lead > markerIndent && !BLOCK_OPENER_RE.test(s.trimStart());
   }
-  function takeListRun(lines2, from = 0) {
+  function takeListRun(lines3, from = 0) {
     const items = [];
     let start = 1;
     const stack = [0];
     let topOrdered = null;
     let i = from;
-    while (i < lines2.length) {
-      const m = LIST_ITEM_RE.exec(String(lines2[i] ?? ""));
-      if (!m || THEMATIC_BREAK_RE.test(String(lines2[i] ?? ""))) break;
+    while (i < lines3.length) {
+      const m = LIST_ITEM_RE.exec(String(lines3[i] ?? ""));
+      if (!m || THEMATIC_BREAK_RE.test(String(lines3[i] ?? ""))) break;
       const indent = m[1].replace(/\t/g, "    ").length;
       const ordered = /^\d/.test(m[2]);
       while (stack.length > 1 && indent < stack[stack.length - 1]) stack.pop();
@@ -841,9 +849,9 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
       if (!items.length && ordered && depth === 0) start = Number.parseInt(m[2], 10) || 1;
       items.push(item);
       i++;
-      while (i < lines2.length && continuesItem(lines2[i], indent)) {
+      while (i < lines3.length && continuesItem(lines3[i], indent)) {
         item.text += `
-${String(lines2[i]).trimStart()}`;
+${String(lines3[i]).trimStart()}`;
         i++;
       }
     }
@@ -886,7 +894,7 @@ ${String(lines2[i]).trimStart()}`;
   }
   function serializeListItems(items, ordered = false, { start = 1 } = {}) {
     const norm3 = normalizeListItems(items, ordered);
-    const lines2 = [];
+    const lines3 = [];
     const counters = [];
     const indents = [];
     const markerWidth = [];
@@ -910,11 +918,11 @@ ${String(lines2[i]).trimStart()}`;
       markerWidth[it2.depth] = marker.length;
       const suffix = it2.style && it2.text.trim() !== "" ? ` {${it2.style}}` : "";
       const [first, ...more] = it2.text.split("\n");
-      lines2.push(`${indents[it2.depth]}${marker}${first}${suffix}`);
-      for (const l of more) lines2.push(`${indents[it2.depth]}${" ".repeat(marker.length)}${l}`);
+      lines3.push(`${indents[it2.depth]}${marker}${first}${suffix}`);
+      for (const l of more) lines3.push(`${indents[it2.depth]}${" ".repeat(marker.length)}${l}`);
       prevDepth = it2.depth;
     }
-    return lines2;
+    return lines3;
   }
   function withClass(attrs, cls) {
     const a = String(attrs || "");
@@ -1213,12 +1221,12 @@ ${String(lines2[i]).trimStart()}`;
     }
   }
   function parseBlocks(md) {
-    const lines2 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
+    const lines3 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
     const blocks = [];
-    const n = lines2.length;
+    const n = lines3.length;
     let i = 0;
     while (i < n) {
-      const line = lines2[i];
+      const line = lines3[i];
       if (line.trim() === "") {
         i++;
         continue;
@@ -1236,9 +1244,9 @@ ${String(lines2[i]).trimStart()}`;
         const code = [];
         i++;
         while (i < n) {
-          const close = /^(`{3,})\s*$/.exec(lines2[i]);
+          const close = /^(`{3,})\s*$/.exec(lines3[i]);
           if (close && close[1].length >= fenceLen) break;
-          code.push(lines2[i]);
+          code.push(lines3[i]);
           i++;
         }
         i++;
@@ -1256,15 +1264,15 @@ ${String(lines2[i]).trimStart()}`;
       }
       if (isQuote(line)) {
         const q2 = [];
-        while (i < n && isQuote(lines2[i])) {
-          q2.push(lines2[i].replace(/^>\s?/, ""));
+        while (i < n && isQuote(lines3[i])) {
+          q2.push(lines3[i].replace(/^>\s?/, ""));
           i++;
         }
         blocks.push({ type: "quote", text: q2.join("\n") });
         continue;
       }
       if (isListItem(line)) {
-        const run = takeListRun(lines2, i);
+        const run = takeListRun(lines3, i);
         if (run.next <= i) {
           blocks.push({ type: "paragraph", text: line });
           i++;
@@ -1276,15 +1284,15 @@ ${String(lines2[i]).trimStart()}`;
         i = run.next;
         continue;
       }
-      if (isTableStart(lines2, i)) {
-        const head = splitTableRow(lines2[i]);
+      if (isTableStart(lines3, i)) {
+        const head = splitTableRow(lines3[i]);
         const cols = Math.max(1, head.length);
-        const aligns = splitTableRow(lines2[i + 1]).map(tableAlign).slice(0, cols);
+        const aligns = splitTableRow(lines3[i + 1]).map(tableAlign).slice(0, cols);
         while (aligns.length < cols) aligns.push("");
         i += 2;
         const rows = [];
-        while (i < n && lines2[i].trim() !== "" && lines2[i].includes("|") && !isMarker(lines2[i]) && !isFence(lines2[i]) && !isHeading(lines2[i]) && !isQuote(lines2[i])) {
-          const row = splitTableRow(lines2[i]).slice(0, cols);
+        while (i < n && lines3[i].trim() !== "" && lines3[i].includes("|") && !isMarker(lines3[i]) && !isFence(lines3[i]) && !isHeading(lines3[i]) && !isQuote(lines3[i])) {
+          const row = splitTableRow(lines3[i]).slice(0, cols);
           while (row.length < cols) row.push("");
           rows.push(row);
           i++;
@@ -1305,8 +1313,8 @@ ${String(lines2[i]).trimStart()}`;
       }
       const para = [];
       while (i < n) {
-        const l = lines2[i];
-        if (l.trim() === "" || isMarker(l) || isFence(l) || isHeading(l) || isQuote(l) || isListItem(l) || isImageOnly(l) || isBareUrl(l) && isVideoUrl(l) || isTableStart(lines2, i)) break;
+        const l = lines3[i];
+        if (l.trim() === "" || isMarker(l) || isFence(l) || isHeading(l) || isQuote(l) || isListItem(l) || isImageOnly(l) || isBareUrl(l) && isVideoUrl(l) || isTableStart(lines3, i)) break;
         para.push(l);
         i++;
       }
@@ -1461,7 +1469,7 @@ ${String(lines2[i]).trimStart()}`;
       init_underscore_emphasis();
       MEMBERS_MARKER = "<!-- members-only -->";
       isTableDelimLine = (l) => /^\s*\|?(\s*:?-{1,}:?\s*\|)+\s*:?-{1,}:?\s*\|?\s*$/.test(l) || /^\s*\|(\s*:?-{1,}:?\s*\|)+\s*$/.test(l);
-      isTableStart = (lines2, i) => i + 1 < lines2.length && lines2[i].includes("|") && isTableDelimLine(lines2[i + 1]);
+      isTableStart = (lines3, i) => i + 1 < lines3.length && lines3[i].includes("|") && isTableDelimLine(lines3[i + 1]);
       CALLOUT_VARIANTS = ["info", "note", "warning", "tip"];
       normalizeVariant = (v2) => CALLOUT_VARIANTS.includes(v2) ? v2 : "note";
       isMarker = (l) => l.trim() === MEMBERS_MARKER;
@@ -1525,6 +1533,8 @@ ${String(lines2[i]).trimStart()}`;
         return n.align === action;
       case "wrap":
         return !!n.wrap && (n.align === "left" || n.align === "right");
+      case "desktop":
+        return !!n.desktop;
       default:
         return false;
     }
@@ -1561,6 +1571,7 @@ ${String(lines2[i]).trimStart()}`;
   @media (max-width: 640px) {
     ${s} img.img-wrap.img-left:not(.img-full), ${s} img.img-wrap.img-right:not(.img-full) { float: none; max-width: 100%; margin: 1.5em auto; }
     ${s} figure.img-wrap.img-left:not(.img-full), ${s} figure.img-wrap.img-right:not(.img-full) { float: none; max-width: 100%; margin: 1.5em auto; width: fit-content; }
+    ${s} img.img-desktop, ${s} figure.img-desktop { display: none; }
   }
 `;
   }
@@ -1572,7 +1583,9 @@ ${String(lines2[i]).trimStart()}`;
       IMAGE_LAYOUT_GROUPS = Object.freeze([
         Object.freeze([{ action: "natural", label: "Natural", title: "Natural size" }, { action: "full", label: "Full width", title: "Span the column" }]),
         Object.freeze([{ action: "left", label: "Left", title: "Align left" }, { action: "center", label: "Center", title: "Center" }, { action: "right", label: "Right", title: "Align right" }]),
-        Object.freeze([{ action: "wrap", label: "Wrap text", title: "Let the text flow beside the image (left or right only)" }])
+        Object.freeze([{ action: "wrap", label: "Wrap text", title: "Let the text flow beside the image (left or right only)" }]),
+        Object.freeze([{ action: "desktop", label: "Desktop only", title: "Hide this image on phones (screens under 640 px wide)" }])
+        // sow-505
       ]);
       IMAGE_LAYOUT_ROW_CSS = `
   .imglay { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
@@ -2506,6 +2519,118 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
     }
   });
 
+  // client/src/specimen-fonts.mjs
+  function specimenFont(label) {
+    const key = String(label ?? "").replace(/\*+\s*$/, "").trim().replace(/\s+/g, " ").toLowerCase();
+    return BY_NAME.get(key) || null;
+  }
+  function specimenClass(label) {
+    const f = specimenFont(label);
+    return f ? `gbti-font-${f.file}` : "";
+  }
+  var SPECIMEN_FONTS, SPECIMEN_FILES, BY_NAME;
+  var init_specimen_fonts = __esm({
+    "client/src/specimen-fonts.mjs"() {
+      "use strict";
+      SPECIMEN_FONTS = Object.freeze([
+        { name: "Roboto", file: "roboto", family: "Roboto" },
+        { name: "Inter", file: "inter", family: "Inter" },
+        { name: "Open Sans", file: "open-sans", family: "Open Sans" },
+        { name: "Poppins", file: "poppins", family: "Poppins" },
+        { name: "Montserrat", file: "montserrat", family: "Montserrat" },
+        { name: "Google Sans", file: "google-sans", family: "Google Sans" },
+        { name: "Geist", file: "geist", family: "Geist" },
+        { name: "Lato", file: "lato", family: "Lato" },
+        { name: "Source Sans", file: "source-sans-3", family: "Source Sans 3" },
+        { name: "Source Sans 3", file: "source-sans-3", family: "Source Sans 3" },
+        { name: "Source Sans Pro", file: "source-sans-3", family: "Source Sans 3" },
+        { name: "Noto Sans SC", file: "noto-sans-sc", family: "Noto Sans SC" },
+        { name: "Liberation Sans", file: "liberation-sans", family: "Liberation Sans" },
+        { name: "Liberation Serif", file: "liberation-serif", family: "Liberation Serif" },
+        { name: "Nimbus Sans", file: "nimbus-sans", family: "Nimbus Sans" },
+        { name: "Arial", file: "liberation-sans", family: "Liberation Sans", lookalike: true },
+        { name: "Helvetica", file: "nimbus-sans", family: "Nimbus Sans", lookalike: true },
+        { name: "Helvetica Neue", file: "nimbus-sans", family: "Nimbus Sans", lookalike: true },
+        { name: "Times New Roman", file: "liberation-serif", family: "Liberation Serif", lookalike: true },
+        { name: "PingFang SC", file: "noto-sans-sc", family: "Noto Sans SC", lookalike: true },
+        { name: "Proxima Nova", file: "montserrat", family: "Montserrat", lookalike: true }
+      ].map((f) => Object.freeze(f)));
+      SPECIMEN_FILES = Object.freeze([...new Set(SPECIMEN_FONTS.map((f) => f.file))].map((file) => Object.freeze({
+        file,
+        family: SPECIMEN_FONTS.find((f) => f.file === file).family,
+        serif: file === "liberation-serif"
+      })));
+      BY_NAME = new Map(SPECIMEN_FONTS.map((f) => [f.name.toLowerCase(), f]));
+    }
+  });
+
+  // client/src/content-bars.mjs
+  function barsNumber(v2) {
+    const m = String(v2 ?? "").trim().match(NUMBER);
+    return m ? Number(m[1]) : null;
+  }
+  function parseBars(body) {
+    const out = { caption: "", note: "", max: null, maxRaw: "", fonts: "", rows: [], bad: [] };
+    for (const l of lines(body)) {
+      const first = l.indexOf(":");
+      const key = first > 0 ? l.slice(0, first).trim().toLowerCase() : "";
+      if (BARS_KEYS.includes(key)) {
+        const v2 = l.slice(first + 1).trim();
+        if (key === "caption") out.caption = v2;
+        else if (key === "note") out.note = v2;
+        else if (key === "max") {
+          out.maxRaw = v2;
+          out.max = barsNumber(v2);
+        } else out.fonts = v2;
+        continue;
+      }
+      const last = l.lastIndexOf(":");
+      const label = last > 0 ? l.slice(0, last).trim() : "";
+      const raw = last > 0 ? l.slice(last + 1).trim() : "";
+      const value = barsNumber(raw);
+      if (!label || value == null) {
+        out.bad.push(l);
+        continue;
+      }
+      out.rows.push({ label, raw, value, w: 0 });
+    }
+    const top = out.max != null && out.max > 0 ? out.max : Math.max(0, ...out.rows.map((r) => r.value));
+    for (const r of out.rows) r.w = top > 0 ? Math.max(0, Math.min(100, Math.round(100 * r.value / top))) : 0;
+    return out;
+  }
+  function renderBars(body) {
+    const b = parseBars(body);
+    if (!b.rows.length) return null;
+    const fonts = b.fonts === "names";
+    return '<div class="gbti-bars">' + (b.caption ? `<div class="gbti-bars-caption">${esc4(b.caption)}</div>` : "") + b.rows.map((r) => {
+      const font = fonts ? specimenClass(r.label) : "";
+      return `<div class="gbti-bars-row"><div class="gbti-bars-head"><span class="gbti-bars-label${font ? ` ${font}` : ""}">${esc4(r.label)}</span> <span class="gbti-bars-value">${esc4(r.raw)}</span></div><span class="gbti-bars-track"><span class="gbti-bars-fill gbti-bar-w-${r.w}"></span></span></div>`;
+    }).join("") + (b.note ? `<div class="gbti-bars-note">${esc4(b.note)}</div>` : "") + "</div>";
+  }
+  function barsCss(s, t) {
+    return `${s} .gbti-bars{margin:1.4em 0;padding:24px 24px 20px;border:1px solid ${t.line};border-radius:10px;background:${t.card}}
+${s} .gbti-bars-caption{margin:0 0 16px;font-family:${t.mono};font-size:13px;line-height:1.5;color:${t.mute}}
+${s} .gbti-bars-row + .gbti-bars-row{margin-top:12px}
+${s} .gbti-bars-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px;line-height:1.35;color:${t.fg}}
+${s} .gbti-bars-label{min-width:0;overflow-wrap:anywhere}
+${s} .gbti-bars-value{flex:none;font-family:${t.mono};font-size:13px;font-weight:600;color:${t.fg}}
+${s} .gbti-bars-track{display:block;height:20px;margin-top:5px;border-radius:4px;overflow:hidden;background:${t.rest}}
+${s} .gbti-bars-fill{display:block;height:100%;border-radius:0 4px 4px 0;background:${t.green}}
+${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line-height:1.5;color:${t.mute}}
+@media (max-width: 640px){${s} .gbti-bars{padding:20px 16px 16px}}`;
+  }
+  var esc4, lines, BARS_KEYS, NUMBER;
+  var init_content_bars = __esm({
+    "client/src/content-bars.mjs"() {
+      "use strict";
+      init_specimen_fonts();
+      esc4 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      lines = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+      BARS_KEYS = ["caption", "note", "max", "fonts"];
+      NUMBER = /^(\d+(?:\.\d+)?)\s*%?$/;
+    }
+  });
+
   // client/src/content-blocks.mjs
   function parsePercent(v2) {
     const m = String(v2 ?? "").trim().match(/^(\d{1,3})\s*%$/);
@@ -2519,11 +2644,11 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
     return { k: line.slice(0, i).trim(), v: line.slice(i + 1).trim() };
   }
   function parseTags(body) {
-    return { tags: lines(body) };
+    return { tags: lines2(body) };
   }
   function parseBar(body) {
     const out = { label: "", value: null, raw: "", note: "", unknown: [] };
-    for (const l of lines(body)) {
+    for (const l of lines2(body)) {
       const { k, v: v2 } = keyValue(l);
       const key = (k || "").toLowerCase();
       if (key === "label") out.label = v2;
@@ -2538,7 +2663,7 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
   function parseFacts(body) {
     const rows = [];
     const bad = [];
-    for (const l of lines(body)) {
+    for (const l of lines2(body)) {
       const { k, v: v2 } = keyValue(l);
       if (!k) {
         bad.push(l);
@@ -2554,7 +2679,7 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
     let caption = "";
     const stats = [];
     const bad = [];
-    for (const l of lines(body)) {
+    for (const l of lines2(body)) {
       const { k, v: v2 } = keyValue(l);
       if (k && k.toLowerCase() === "caption") {
         caption = v2;
@@ -2569,7 +2694,7 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
     return { caption, stats, bad };
   }
   function parseButton(body) {
-    const ls = lines(body);
+    const ls = lines2(body);
     let label = ls[0] ?? "";
     let url = ls[1] ?? "";
     if (ls.length === 1 && label.includes("|")) [label, url] = label.split("|").map((s) => s.trim());
@@ -2609,8 +2734,8 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
     let list = [];
     let blank2 = false;
     const flush = () => {
-      if (para.length) out.push(`<p>${para.map((l) => inlineMd(esc4(l))).join(" ")}</p>`);
-      if (list.length) out.push(`<ul>${list.map((it2) => `<li>${inlineMd(esc4(it2.text))}${it2.sub.some((s) => s.trim()) ? revealBodyHtml(it2.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
+      if (para.length) out.push(`<p>${para.map((l) => inlineMd(esc5(l))).join(" ")}</p>`);
+      if (list.length) out.push(`<ul>${list.map((it2) => `<li>${inlineMd(esc5(it2.text))}${it2.sub.some((s) => s.trim()) ? revealBodyHtml(it2.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
       para = [];
       list = [];
     };
@@ -2689,7 +2814,7 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
       linkBad: "",
       linkLabel: ""
     };
-    for (const l of lines(body)) {
+    for (const l of lines2(body)) {
       const { k, v: v2 } = keyValue(l);
       const key = (k || "").toLowerCase();
       if (key === "length") out.length = v2;
@@ -2732,12 +2857,12 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
   }
   function renderAudio(body, meta, { origin = "", audioBase = null, relativeAudio = false } = {}) {
     const a = parseAudio(body, meta);
-    const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc4(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc4(a.length)}</span>` : "") + "</div>";
-    const link = a.link ? `<a class="gbti-audio-link" href="${esc4(a.link)}" target="_blank" rel="noopener nofollow">${esc4(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
+    const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc5(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc5(a.length)}</span>` : "") + "</div>";
+    const link = a.link ? `<a class="gbti-audio-link" href="${esc5(a.link)}" target="_blank" rel="noopener nofollow">${esc5(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
     if (a.embed) {
       const e = a.embed;
       const size = e.height > 200 ? `gbti-audio-embed-${e.provider}-tall` : `gbti-audio-embed-${e.provider}`;
-      return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc4(e.src)}" title="${esc4(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
+      return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc5(e.src)}" title="${esc5(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
     }
     if (!a.sources.length) return null;
     const served = a.sources.map((x) => {
@@ -2745,7 +2870,7 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
       return { ...x, url: path ? origin + path : relativeAudio ? x.src : null };
     }).filter((x) => x.url);
     if (!served.length) return `<div class="gbti-audio">${head}${link}</div>`;
-    return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc4(a.label)}">` + served.map((x) => `<source src="${esc4(x.url)}" type="${esc4(x.type)}">`).join("") + `</audio>${link}</div>`;
+    return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc5(a.label)}">` + served.map((x) => `<source src="${esc5(x.url)}" type="${esc5(x.type)}">`).join("") + `</audio>${link}</div>`;
   }
   function weightWidths(weights) {
     const total = weights.reduce((a, w2) => a + w2.n, 0) || 1;
@@ -2760,42 +2885,43 @@ ${s} a.gbti-card:hover .gbti-card-cta{text-decoration:underline;text-underline-o
     let top = "";
     if (r.weights && r.weights.length <= REVEAL_MAX_PARTS) {
       const ws = weightWidths(r.weights);
-      top += '<div class="gbti-reveal-weights">' + r.weights.map((w2, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w2, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc4(w2.name)}</span> <span class="gbti-reveal-pct">${w2.n}%</span></span>`).join(" ") + "</div>";
-    } else if (r.weightsRaw) top += `<p>${esc4(r.weightsRaw)}</p>`;
-    if (r.note) top += `<div class="gbti-reveal-note">${inlineMd(esc4(r.note))}</div>`;
+      top += '<div class="gbti-reveal-weights">' + r.weights.map((w2, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w2, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc5(w2.name)}</span> <span class="gbti-reveal-pct">${w2.n}%</span></span>`).join(" ") + "</div>";
+    } else if (r.weightsRaw) top += `<p>${esc5(r.weightsRaw)}</p>`;
+    if (r.note) top += `<div class="gbti-reveal-note">${inlineMd(esc5(r.note))}</div>`;
     if (!r.body) return `<div class="gbti-reveal">${top}</div>`;
-    return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc4(r.label)}</span><span class="gbti-reveal-hide">${esc4(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
+    return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc5(r.label)}</span><span class="gbti-reveal-hide">${esc5(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
   }
   function renderDataBlock(name, body, meta = "", opts = {}) {
     if (name === "reveal") return renderReveal(body, meta);
     if (name === "faq") return renderFaq(body, opts.answerHtml);
     if (name === "audio") return renderAudio(body, meta, opts);
     if (name === "cards") return renderCards(body, meta);
+    if (name === "bars") return renderBars(body);
     if (name === "tags") {
       const { tags } = parseTags(body);
       if (!tags.length) return null;
-      return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc4(t)}</span>`).join("")}</div>`;
+      return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc5(t)}</span>`).join("")}</div>`;
     }
     if (name === "bar") {
       const b = parseBar(body);
-      if (b.value == null) return b.label || b.note ? `<p>${esc4([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
-      return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc4(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc4(b.note)}</div>` : "") + "</div>";
+      if (b.value == null) return b.label || b.note ? `<p>${esc5([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
+      return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc5(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc5(b.note)}</div>` : "") + "</div>";
     }
     if (name === "facts") {
       const { rows } = parseFacts(body);
       if (!rows.length) return null;
-      return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc4(r.k)}</dt><dd><span>${esc4(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
+      return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc5(r.k)}</dt><dd><span>${esc5(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
     }
     if (name === "button") {
       const b = parseButton(body);
       if (!b.label) return null;
       const cls = String(meta).trim() === "primary" ? "gbti-button gbti-button-primary" : "gbti-button";
-      return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc4(b.url)}">${esc4(b.label)}</a></div>` : `<p>${esc4(b.label)}</p>`;
+      return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc5(b.url)}">${esc5(b.label)}</a></div>` : `<p>${esc5(b.label)}</p>`;
     }
     if (name === "stats") {
       const s = parseStats(body);
       if (!s.stats.length) return null;
-      return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc4(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc4(x.value)}</span> <span class="gbti-stat-label">${esc4(x.label)}</span></div>`).join(" ")}</div></div>`;
+      return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc5(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc5(x.value)}</span> <span class="gbti-stat-label">${esc5(x.label)}</span></div>`).join(" ")}</div></div>`;
     }
     return null;
   }
@@ -2882,6 +3008,7 @@ ${s} .gbti-faq-a p{margin:0 0 10px}
 ${s} .gbti-faq-a ul{margin:0 0 10px}
 ${s} .gbti-faq-a > :last-child{margin-bottom:0}
 ${cardsCss(s, t)}
+${barsCss(s, t)}
 ${s} .gbti-audio{margin:1.2em 0}
 ${s} > .gbti-audio:first-child{margin-top:14px}
 ${s} .gbti-audio-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
@@ -2937,15 +3064,16 @@ ${s} .gbti-audio-row .gbti-audio-link{flex-basis:100%;margin-left:0}
 }
 ${barWidthCss(s)}`;
   }
-  var DATA_BLOCKS, esc4, lines, safeUrl2, REVEAL_MAX_PARTS, REVEAL_DEFAULT_LABEL, inlineMd, FAQ_Q, FAQ_OPEN, FAQ_ITEM_CLOSE, FAQ_CLOSE, faqItemOpen, AUDIO_SRC_RE, ITEM_FILE_RE, AUDIO_TYPES, AUDIO_STYLES, AUDIO_DEFAULT_LABEL, EMBED_ALLOW, APPLE_SANDBOX, DIRECTORY_STYLES, KNOWN_FENCES;
+  var DATA_BLOCKS, esc5, lines2, safeUrl2, REVEAL_MAX_PARTS, REVEAL_DEFAULT_LABEL, inlineMd, FAQ_Q, FAQ_OPEN, FAQ_ITEM_CLOSE, FAQ_CLOSE, faqItemOpen, AUDIO_SRC_RE, ITEM_FILE_RE, AUDIO_TYPES, AUDIO_STYLES, AUDIO_DEFAULT_LABEL, EMBED_ALLOW, APPLE_SANDBOX, DIRECTORY_STYLES, KNOWN_FENCES;
   var init_content_blocks = __esm({
     "client/src/content-blocks.mjs"() {
       "use strict";
       init_audio_embed();
       init_content_cards();
-      DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards"];
-      esc4 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-      lines = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+      init_content_bars();
+      DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars"];
+      esc5 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
       safeUrl2 = (u) => /^https?:\/\/[^\s<>"']+$/i.test(String(u ?? "").trim()) ? String(u).trim() : null;
       REVEAL_MAX_PARTS = 6;
       REVEAL_DEFAULT_LABEL = "Show more";
@@ -2954,7 +3082,7 @@ ${barWidthCss(s)}`;
       FAQ_OPEN = '<div class="gbti-faq">';
       FAQ_ITEM_CLOSE = "</div></details>";
       FAQ_CLOSE = "</div>";
-      faqItemOpen = (q2) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd(esc4(q2))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
+      faqItemOpen = (q2) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd(esc5(q2))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
       AUDIO_SRC_RE = /^(?:\/media\/podcasts\/|\.\/audio\/)[a-z0-9][a-z0-9_-]*\.(ogg|mp3)$/;
       ITEM_FILE_RE = /(?:^|[\\/])members[\\/]([a-z0-9][a-z0-9-]{0,63})[\\/](posts|projects|products|prompts)[\\/]([a-z0-9][a-z0-9-]{0,63})[\\/]index\.mdx?$/;
       AUDIO_TYPES = { ogg: "audio/ogg; codecs=opus", mp3: "audio/mpeg" };
@@ -3258,10 +3386,10 @@ ${barWidthCss(s)}`;
     });
     return escapeHtml(stripped);
   }
-  function collectFootnoteIds(lines2) {
+  function collectFootnoteIds(lines3) {
     const ids = /* @__PURE__ */ new Set();
     let fence = 0;
-    for (const line of lines2) {
+    for (const line of lines3) {
       const f = /^(`{3,})(.*)$/.exec(line);
       if (f) {
         if (!fence) fence = f[1].length;
@@ -3274,10 +3402,10 @@ ${barWidthCss(s)}`;
     }
     return ids;
   }
-  function collectLinkDefs(lines2) {
+  function collectLinkDefs(lines3) {
     const defs = /* @__PURE__ */ new Map();
     let fence = 0;
-    for (const line of lines2) {
+    for (const line of lines3) {
       const f = /^(`{3,})(.*)$/.exec(line);
       if (f) {
         if (!fence) fence = f[1].length;
@@ -3403,7 +3531,7 @@ ${barWidthCss(s)}`;
     const autoEmbed = !!opts.autoEmbed;
     const audioBase = audioBaseFor(opts.itemPath);
     const relativeAudio = !!opts.relativeAudio;
-    const lines2 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
+    const lines3 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
     const out = [];
     const ranges = [];
     const stamp = (html2, n) => ids ? String(html2).replace(/^(\s*<[a-zA-Z][a-zA-Z0-9-]*)/, `$1 data-blk="${n}"`) : html2;
@@ -3417,15 +3545,15 @@ ${barWidthCss(s)}`;
     let codeBuf = [];
     let codeLang2 = "";
     const footnotes = nest ? nest.footnotes : [];
-    const fn = nest ? nest.fn : { ids: collectFootnoteIds(lines2), counts: /* @__PURE__ */ new Map() };
+    const fn = nest ? nest.fn : { ids: collectFootnoteIds(lines3), counts: /* @__PURE__ */ new Map() };
     const linkKeep = nest ? nest.linkKeep : [];
-    const defs = nest ? nest.defs : collectLinkDefs(lines2);
+    const defs = nest ? nest.defs : collectLinkDefs(lines3);
     const flushList = () => {
     };
     const nested = (inner) => renderDoc(inner, false, { itemPath: opts.itemPath, relativeAudio: opts.relativeAudio }, { fn, linkKeep, footnotes, defs }).html;
     let i = 0;
-    while (i < lines2.length) {
-      const line = lines2[i];
+    while (i < lines3.length) {
+      const line = lines3[i];
       const fence = /^(`{3,})(.*)$/.exec(line);
       if (fence) {
         if (!inCode) {
@@ -3459,8 +3587,8 @@ ${barWidthCss(s)}`;
         flushList();
         const parts = [def[2].trim()];
         i++;
-        while (i < lines2.length && /^ {4,}\S/.test(lines2[i])) {
-          parts.push(lines2[i].trim());
+        while (i < lines3.length && /^ {4,}\S/.test(lines3[i])) {
+          parts.push(lines3[i].trim());
           i++;
         }
         footnotes.push({ id: def[1], html: parts.map((p) => inline(escapeHtml(p), fn, defs)).join("<br/>") });
@@ -3482,9 +3610,9 @@ ${barWidthCss(s)}`;
           continue;
         }
       }
-      const esc9 = escapeKeepingLinks(line, linkKeep);
+      const esc10 = escapeKeepingLinks(line, linkKeep);
       let m;
-      if (m = /^(#{1,6})\s+(.*)$/.exec(esc9)) {
+      if (m = /^(#{1,6})\s+(.*)$/.exec(esc10)) {
         flushList();
         emit(`<h${m[1].length}>${inline(m[2], fn, defs)}</h${m[1].length}>`, i, i);
         i++;
@@ -3497,7 +3625,7 @@ ${barWidthCss(s)}`;
         continue;
       }
       if (isListLine(line)) {
-        const run = takeListRun(lines2, i);
+        const run = takeListRun(lines3, i);
         const itemHtml = (t) => inline(escapeKeepingLinks(t, linkKeep).replace(/ {2,}\n/g, "\0BR\0 ").replace(/\s*\n\s*/g, " "), fn, defs).replace(/\u0000BR\u0000\s*/g, "<br />");
         const startAttr = run.items[0]?.ordered && run.start > 1 ? `start="${run.start}"` : "";
         emit(listHtml(run.items, itemHtml, { ordered: !!run.items[0]?.ordered, rootAttrs: startAttr }), i, run.next - 1);
@@ -3508,8 +3636,8 @@ ${barWidthCss(s)}`;
         flushList();
         const quoteStart = i;
         const inner = [];
-        while (i < lines2.length && QUOTE_LINE.test(lines2[i])) {
-          inner.push(lines2[i].replace(QUOTE_LINE, ""));
+        while (i < lines3.length && QUOTE_LINE.test(lines3[i])) {
+          inner.push(lines3[i].replace(QUOTE_LINE, ""));
           i++;
         }
         const body = renderDoc(inner.join("\n"), false, { itemPath: opts.itemPath, relativeAudio: opts.relativeAudio }, { fn, linkKeep, footnotes, defs }).html;
@@ -3522,7 +3650,7 @@ ${barWidthCss(s)}`;
         i++;
         continue;
       }
-      const aligns = i + 1 < lines2.length ? tableAlignments(lines2[i + 1]) : null;
+      const aligns = i + 1 < lines3.length ? tableAlignments(lines3[i + 1]) : null;
       if (aligns && line.includes("|")) {
         const tableStart = i;
         flushList();
@@ -3531,8 +3659,8 @@ ${barWidthCss(s)}`;
         const head = `<thead><tr>${cols(splitTableRow2(line), "th")}</tr></thead>`;
         i += 2;
         const rows = [];
-        while (i < lines2.length && lines2[i].includes("|") && !/^\s*$/.test(lines2[i])) {
-          rows.push(splitTableRow2(lines2[i]));
+        while (i < lines3.length && lines3[i].includes("|") && !/^\s*$/.test(lines3[i])) {
+          rows.push(splitTableRow2(lines3[i]));
           i++;
         }
         const body = rows.length ? `<tbody>${rows.map((r) => `<tr>${cols(r, "td")}</tr>`).join("")}</tbody>` : "";
@@ -3551,7 +3679,7 @@ ${barWidthCss(s)}`;
       }
       if (!ids && LINK_DEF_RE.test(line) && !/^ {0,3}\[\^/.test(line)) {
         flushList();
-        while (i < lines2.length && LINK_DEF_RE.test(lines2[i]) && !/^ {0,3}\[\^/.test(lines2[i])) i++;
+        while (i < lines3.length && LINK_DEF_RE.test(lines3[i]) && !/^ {0,3}\[\^/.test(lines3[i])) i++;
         continue;
       }
       const fig = parseImageLine(line);
@@ -3564,17 +3692,17 @@ ${barWidthCss(s)}`;
       }
       flushList();
       const paraStart = i;
-      const para = [hardBreak(esc9, line)];
+      const para = [hardBreak(esc10, line)];
       i++;
-      while (i < lines2.length && !/^\s*$/.test(lines2[i]) && !COMMENT_LINE.test(lines2[i]) && !new RegExp(`^(#{1,6})\\s|^\\s*[-*]\\s|^\\s*\\d+\\.\\s|^\`\`\`|^\\s*>|^\\[\\^${FN_ID}\\]:`).test(lines2[i]) && !(autoEmbed && (bareVideoLine(lines2[i]) || bareTweetLine(lines2[i])))) {
-        para.push(hardBreak(escapeKeepingLinks(lines2[i], linkKeep), lines2[i]));
+      while (i < lines3.length && !/^\s*$/.test(lines3[i]) && !COMMENT_LINE.test(lines3[i]) && !new RegExp(`^(#{1,6})\\s|^\\s*[-*]\\s|^\\s*\\d+\\.\\s|^\`\`\`|^\\s*>|^\\[\\^${FN_ID}\\]:`).test(lines3[i]) && !(autoEmbed && (bareVideoLine(lines3[i]) || bareTweetLine(lines3[i])))) {
+        para.push(hardBreak(escapeKeepingLinks(lines3[i], linkKeep), lines3[i]));
         i++;
       }
       const joined2 = para.join(" ").replace(/\u0000BR\u0000\s*$/, "").replace(/\s+$/, "");
       emit(`<p>${inline(joined2, fn, defs).replace(/\u0000BR\u0000\s*/g, "<br />")}</p>`, paraStart, i - 1);
     }
     flushList();
-    if (inCode) emit(renderFence(codeLang2, codeBuf, fn, { audioBase, relativeAudio, nested }), fenceStart, lines2.length - 1);
+    if (inCode) emit(renderFence(codeLang2, codeBuf, fn, { audioBase, relativeAudio, nested }), fenceStart, lines3.length - 1);
     if (nest) return { html: out.join("\n"), blocks: ranges };
     const referenced = footnotes.filter((f) => (fn.counts.get(f.id) ?? 0) > 0);
     if (referenced.length) {
@@ -5165,10 +5293,10 @@ ${String(body ?? "")}`;
   function setAudioLine(body, key, value) {
     const k = String(key).toLowerCase();
     const v2 = String(value ?? "").replace(/\s*\n\s*/g, " ").trim();
-    const lines2 = String(body ?? "") === "" ? [] : String(body).split("\n");
-    const first = lines2.findIndex((l) => keyOf(l) === k);
+    const lines3 = String(body ?? "") === "" ? [] : String(body).split("\n");
+    const first = lines3.findIndex((l) => keyOf(l) === k);
     const out = [];
-    lines2.forEach((l, i) => {
+    lines3.forEach((l, i) => {
       if (keyOf(l) !== k) out.push(l);
       else if (i === first && v2) out.push(valueOf(l) === v2 ? l : `${k}: ${v2}`);
     });
@@ -6399,6 +6527,7 @@ ${listStyleProseCss(".doc-blocks")}
           delete b.width;
           delete b.align;
           delete b.wrap;
+          delete b.desktop;
           Object.assign(b, normalizeImageLayout(next));
           this._render();
           this._change();
@@ -9099,7 +9228,7 @@ ${listStyleProseCss(".doc-blocks")}
   }
 
   // client-ui/src/prepared-editor.mjs
-  var esc5 = (v2) => String(v2 ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var esc6 = (v2) => String(v2 ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var PREP_KEYS = ["id", "recipientName", "message", "suggestedNote", "githubLogin", "campaign", "code", "link", "state", "inviteState"];
   function blankPrepared() {
     return { id: null, recipientName: "", message: "", suggestedNote: "", githubLogin: "", campaign: "", code: null, link: null, state: null, inviteState: null };
@@ -9234,27 +9363,27 @@ ${listStyleProseCss(".doc-blocks")}
     const revoked = s.state === "revoked";
     const locked = bindingLockedFor(s);
     const camps = Array.isArray(campaigns) ? campaigns : [];
-    const opt = (c, sel) => `<option value="${esc5(c.code)}"${sel ? " selected" : ""}>${esc5(c.code)}${c.freeDays ? ` (${esc5(String(c.freeDays))} free days)` : ""}</option>`;
+    const opt = (c, sel) => `<option value="${esc6(c.code)}"${sel ? " selected" : ""}>${esc6(c.code)}${c.freeDays ? ` (${esc6(String(c.freeDays))} free days)` : ""}</option>`;
     const chosen = s.campaign || camps[0]?.code || "";
     const campaignField = saved ? `<select id="prep-camp" data-prep="campaign" disabled>${opt({ code: s.campaign, freeDays: camps.find((c) => c.code === s.campaign)?.freeDays }, true)}</select>
        <p class="pnote">The campaign is fixed while this invitation is out. To change it, revoke the invitation and send it again with another campaign.</p>` : camps.length ? `<select id="prep-camp" data-prep="campaign">${camps.map((c) => opt(c, c.code === chosen)).join("")}</select>
          <p class="pnote">The free year the invitation carries. An account that is already a member is offered none.</p>` : `<select id="prep-camp" data-prep="campaign"><option value="">No active campaign</option></select>
          <p class="pnote warn">Activate a campaign in Admin, Coupons first. The invitation needs one for its free year.</p>`;
     const status = !saved ? '<p class="pnote">Nothing is sent. Save listing stores this project privately and gives you an invitation link to send yourself.</p>' : revoked ? '<p class="pnote warn">This invitation is revoked, so its link no longer works. Edits still save; Send again in the invite manager gives it a new link.</p>' : "";
-    const link = saved && !revoked && s.link ? `<div class="plink"><label for="prep-link">Invitation link</label><input id="prep-link" class="plinkval" readonly value="${esc5(s.link)}" />
+    const link = saved && !revoked && s.link ? `<div class="plink"><label for="prep-link">Invitation link</label><input id="prep-link" class="plinkval" readonly value="${esc6(s.link)}" />
         <div class="pbtns"><button type="button" class="prepbtn" data-prep-copy>Copy link</button><button type="button" class="prepbtn" data-prep-open>Open</button></div>
         <p class="pnote">Send it yourself; nothing is emailed. Opening it while signed in as you shows the page without a Publish button.</p></div>` : "";
     return `<section class="rcard prepcard" id="prepcard">
     <div class="rcard-h"><span class="rcard-t">Prepared for</span></div>
     <div class="rcard-b">
       ${status}
-      <div class="pfld"><label for="prep-name">Greeting name</label><input id="prep-name" data-prep="recipientName" type="text" maxlength="${MAX_RECIPIENT_NAME}" autocomplete="off" placeholder="Sam" value="${esc5(s.recipientName)}" /></div>
-      <div class="pfld"><label for="prep-login">GitHub account (optional)</label><input id="prep-login" data-prep="githubLogin" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="@their-login" value="${esc5(s.githubLogin)}"${locked ? " readonly" : ""} />
+      <div class="pfld"><label for="prep-name">Greeting name</label><input id="prep-name" data-prep="recipientName" type="text" maxlength="${MAX_RECIPIENT_NAME}" autocomplete="off" placeholder="Sam" value="${esc6(s.recipientName)}" /></div>
+      <div class="pfld"><label for="prep-login">GitHub account (optional)</label><input id="prep-login" data-prep="githubLogin" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="@their-login" value="${esc6(s.githubLogin)}"${locked ? " readonly" : ""} />
         <p class="pnote">${locked ? "The free year was already taken through this link, so the account it is tied to can no longer change." : "Ties the invitation to that one account. Leave it empty and whoever opens the link first can claim it."}</p></div>
-      <div class="pfld"><label for="prep-msg">Personal message</label><textarea id="prep-msg" data-prep="message" maxlength="${MAX_MESSAGE}" placeholder="Why you thought of them, in your own words.">${esc5(s.message)}</textarea>
+      <div class="pfld"><label for="prep-msg">Personal message</label><textarea id="prep-msg" data-prep="message" maxlength="${MAX_MESSAGE}" placeholder="Why you thought of them, in your own words.">${esc6(s.message)}</textarea>
         <p class="pnote">Shown to them as plain text above the listing, after a greeting the page adds on its own ("Hi Sam,"), so start after the greeting. Their author note is theirs to publish when they claim it.</p></div>
-      <div class="pfld"><label for="prep-note">Suggested note (optional)</label><textarea id="prep-note" data-prep="suggestedNote" maxlength="${MAX_SUGGESTED_NOTE}" placeholder="Pre-fills their author note when they claim it.">${esc5(s.suggestedNote)}</textarea>
-        <p class="pnote">${esc5(SUGGESTED_NOTE_HINT)}</p></div>
+      <div class="pfld"><label for="prep-note">Suggested note (optional)</label><textarea id="prep-note" data-prep="suggestedNote" maxlength="${MAX_SUGGESTED_NOTE}" placeholder="Pre-fills their author note when they claim it.">${esc6(s.suggestedNote)}</textarea>
+        <p class="pnote">${esc6(SUGGESTED_NOTE_HINT)}</p></div>
       <div class="pfld"><label for="prep-camp">Campaign</label>${campaignField}</div>
       ${link}
     </div>
@@ -9331,14 +9460,14 @@ ${listStyleProseCss(".doc-blocks")}
     }
     const problem = preparedTextProblem(p);
     if (problem) {
-      editor.out(esc5(problem), "danger");
+      editor.out(esc6(problem), "danger");
       return null;
     }
     let gathered;
     try {
       gathered = editor.gather();
     } catch (err) {
-      editor.out(esc5(failHint(err).text), "danger");
+      editor.out(esc6(failHint(err).text), "danger");
       return null;
     }
     const payload = buildPreparedPayload({ prepared: p, gathered });
@@ -9353,15 +9482,15 @@ ${listStyleProseCss(".doc-blocks")}
       const res = await client.preparedSave(payload);
       Object.assign(p, preparedAfterSave(p, res));
       editor._setChip?.("Saved", "ok");
-      editor.out(`<span class="tag ok">saved</span> ${esc5(res?.created ? "Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself." : "Saved. The invitation link has not changed.")}`);
+      editor.out(`<span class="tag ok">saved</span> ${esc6(res?.created ? "Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself." : "Saved. The invitation link has not changed.")}`);
       refreshPreparedCard(editor);
       editor.emit?.("gbti-prepared-change", { prepared: { ...p }, frontmatter: payload.draft.frontmatter, body: payload.draft.body });
       return res;
     } catch (err) {
       editor._setChip?.("");
       const text2 = failHint(err).text;
-      editor._banner?.(esc5(text2), "danger");
-      editor.out(esc5(text2), "danger");
+      editor._banner?.(esc6(text2), "danger");
+      editor.out(esc6(text2), "danger");
       return null;
     } finally {
       restore();
@@ -11509,13 +11638,13 @@ ${listStyleProseCss(".doc-blocks")}
     return `Your saved draft is behind. The ${noun} changed on ${f(pub)}, after the draft was saved on ${f(saved)}.`;
   }
   var CLOCK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
-  function rowDraftParts({ draft, item, index, esc: esc9, discardedPath = null }) {
+  function rowDraftParts({ draft, item, index, esc: esc10, discardedPath = null }) {
     const behind = rowDraftBehind(draft, item);
     const done = !draft && discardedPath && item?.path === discardedPath ? '<span class="tag ok">draft discarded</span>' : "";
     if (!draft) return { tag: done, line: "" };
     if (!behind) return { tag: '<span class="tag">staged edits</span>', line: "" };
     const msg = behindRowMessage({ ...behind, type: item.type });
-    return { tag: "", line: `<span class="behind">${CLOCK}<span>${esc9(msg)} <button class="lnk" data-behind-discard="${Number(index)}" type="button">Discard draft</button></span></span>` };
+    return { tag: "", line: `<span class="behind">${CLOCK}<span>${esc10(msg)} <button class="lnk" data-behind-discard="${Number(index)}" type="button">Discard draft</button></span></span>` };
   }
   var BEHIND_ROW_CSS = `
   :host { --behind-fg:#8a5500; }
@@ -19131,7 +19260,7 @@ ${listStyleProseCss(".doc-blocks")}
   });
 
   // src/lib/skill-page.mjs
-  function esc6(s) {
+  function esc7(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
   var SKILL_SHELL = Object.freeze({
@@ -19157,7 +19286,7 @@ ${listStyleProseCss(".doc-blocks")}
     "ico-download": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
   };
   var icon3 = (id, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICON_PATHS[id]}</svg>`;
-  var runsHtml = (runs) => (runs || []).map((r) => r.code ? `<code>${esc6(r.text)}</code>` : esc6(r.text)).join("");
+  var runsHtml = (runs) => (runs || []).map((r) => r.code ? `<code>${esc7(r.text)}</code>` : esc7(r.text)).join("");
   var andList = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
   function sharedFolderNote(tab, tabs, field2 = "folder") {
     const mine = tab?.[field2];
@@ -19177,16 +19306,16 @@ ${listStyleProseCss(".doc-blocks")}
     const many = tabs.length > 1;
     const tabId = (t) => `skill-tab-${t.key}`;
     const panelId = (t) => `skill-panel-${t.key}`;
-    const chooser = many ? `<div class="${s.toolsRow}"><span id="skill-tools-l" class="skill-tools-label">Your tool</span><div class="${s.tools}" role="tablist" aria-labelledby="skill-tools-l">` + tabs.map((t, i) => `<button type="button" role="tab" id="${tabId(t)}" aria-controls="${panelId(t)}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-skill-tool="${esc6(t.key)}">${esc6(t.label)}</button>`).join("") + `</div></div>` : `<p class="skill-tools-label">For ${esc6(tabs[0].label)}</p>`;
-    const download = fileHref ? `<a class="skill-btn" href="${esc6(fileHref)}" download="SKILL.md">${icon3("ico-download", 16)}<span>Download SKILL.md</span></a>` : "";
-    const makeFolder = (text2, cmd, shared, scope) => `<div class="skill-step"${scope ? ` data-scope-only="${scope}"` : ""}><p class="skill-step-t">${text2}</p><div class="${s.cmd}"><code>${esc6(cmd)}</code><button type="button" class="skill-btn skill-btn-sm" data-skill-copy-text="${esc6(cmd)}">${icon3("ico-copy", 14)}<span data-label>Copy</span></button></div>` + (shared ? `<p class="${s.note}">${esc6(shared)}</p>` : "") + `</div>`;
-    const scopeSwitch = (t) => `<div class="${s.toolsRow} ${s.scope}"><span id="skill-scope-l-${esc6(t.key)}" class="skill-tools-label">Install for</span><div class="${s.tools}" role="radiogroup" aria-labelledby="skill-scope-l-${esc6(t.key)}"><button type="button" role="radio" aria-checked="true" tabindex="0" data-skill-scope="all">All projects</button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-skill-scope="project">This project</button></div></div>`;
+    const chooser = many ? `<div class="${s.toolsRow}"><span id="skill-tools-l" class="skill-tools-label">Your tool</span><div class="${s.tools}" role="tablist" aria-labelledby="skill-tools-l">` + tabs.map((t, i) => `<button type="button" role="tab" id="${tabId(t)}" aria-controls="${panelId(t)}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-skill-tool="${esc7(t.key)}">${esc7(t.label)}</button>`).join("") + `</div></div>` : `<p class="skill-tools-label">For ${esc7(tabs[0].label)}</p>`;
+    const download = fileHref ? `<a class="skill-btn" href="${esc7(fileHref)}" download="SKILL.md">${icon3("ico-download", 16)}<span>Download SKILL.md</span></a>` : "";
+    const makeFolder = (text2, cmd, shared, scope) => `<div class="skill-step"${scope ? ` data-scope-only="${scope}"` : ""}><p class="skill-step-t">${text2}</p><div class="${s.cmd}"><code>${esc7(cmd)}</code><button type="button" class="skill-btn skill-btn-sm" data-skill-copy-text="${esc7(cmd)}">${icon3("ico-copy", 14)}<span data-label>Copy</span></button></div>` + (shared ? `<p class="${s.note}">${esc7(shared)}</p>` : "") + `</div>`;
+    const scopeSwitch = (t) => `<div class="${s.toolsRow} ${s.scope}"><span id="skill-scope-l-${esc7(t.key)}" class="skill-tools-label">Install for</span><div class="${s.tools}" role="radiogroup" aria-labelledby="skill-scope-l-${esc7(t.key)}"><button type="button" role="radio" aria-checked="true" tabindex="0" data-skill-scope="all">All projects</button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-skill-scope="project">This project</button></div></div>`;
     const panels = tabs.map((t, i) => {
       const project = typeof t.localFolder === "string" && t.localFolder && t.localMkdir;
-      return `<div class="${s.panel}" id="${panelId(t)}" data-skill-panel="${esc6(t.key)}"` + (many ? ` role="tabpanel" aria-labelledby="${tabId(t)}"` : "") + (i === 0 ? "" : " hidden") + `>` + (project ? scopeSwitch(t) : "") + `<ol class="${s.steps}"><li><span class="skill-step-n" aria-hidden="true">1</span>` + makeFolder("Make the skill's folder.", t.mkdir, sharedFolderNote(t, tabs), project ? "all" : "") + (project ? makeFolder("In your project's folder, make the skill's folder.", t.localMkdir, sharedFolderNote(t, tabs, "localFolder"), "project") : "") + `</li><li><span class="skill-step-n" aria-hidden="true">2</span><div class="skill-step"><p class="skill-step-t">Save the skill file into it as <code>SKILL.md</code>.</p><div class="skill-file-btns"><button type="button" class="skill-btn skill-btn-primary" data-skill-copy-file>${icon3("ico-copy", 16)}<span data-label>Copy SKILL.md</span></button>` + download + `</div></div></li><li><span class="skill-step-n" aria-hidden="true">3</span><div class="skill-step"><p class="skill-step-t">${runsHtml(t.run)}</p></div></li></ol></div>`;
+      return `<div class="${s.panel}" id="${panelId(t)}" data-skill-panel="${esc7(t.key)}"` + (many ? ` role="tabpanel" aria-labelledby="${tabId(t)}"` : "") + (i === 0 ? "" : " hidden") + `>` + (project ? scopeSwitch(t) : "") + `<ol class="${s.steps}"><li><span class="skill-step-n" aria-hidden="true">1</span>` + makeFolder("Make the skill's folder.", t.mkdir, sharedFolderNote(t, tabs), project ? "all" : "") + (project ? makeFolder("In your project's folder, make the skill's folder.", t.localMkdir, sharedFolderNote(t, tabs, "localFolder"), "project") : "") + `</li><li><span class="skill-step-n" aria-hidden="true">2</span><div class="skill-step"><p class="skill-step-t">Save the skill file into it as <code>SKILL.md</code>.</p><div class="skill-file-btns"><button type="button" class="skill-btn skill-btn-primary" data-skill-copy-file>${icon3("ico-copy", 16)}<span data-label>Copy SKILL.md</span></button>` + download + `</div></div></li><li><span class="skill-step-n" aria-hidden="true">3</span><div class="skill-step"><p class="skill-step-t">${runsHtml(t.run)}</p></div></li></ol></div>`;
     }).join("");
     const also = withoutNote(without);
-    return `<section class="${s.install}" data-skill-install data-scope="all" aria-labelledby="skill-install-h"><div class="${s.installHead}"><span class="skill-install-ico">${icon3("ico-kind-skill", 22)}</span><h2 id="skill-install-h">Install this skill</h2></div>` + chooser + panels + (also ? `<p class="${s.note} skill-without">${esc6(also)}</p>` : "") + `</section>`;
+    return `<section class="${s.install}" data-skill-install data-scope="all" aria-labelledby="skill-install-h"><div class="${s.installHead}"><span class="skill-install-ico">${icon3("ico-kind-skill", 22)}</span><h2 id="skill-install-h">Install this skill</h2></div>` + chooser + panels + (also ? `<p class="${s.note} skill-without">${esc7(also)}</p>` : "") + `</section>`;
   }
   function wireSkillPage(root = document, storage = globalThis.localStorage) {
     const box = root.querySelector("[data-skill-install]");
@@ -19980,7 +20109,7 @@ ${SKILL_BOX_CSS}`;
     const words = L2 === "below" || L2 === "first" || L2 === "compact" || L2 === "text";
     return { line: words, button: words, icon: words, link: L2 !== "html", image: L2 === "below" || L2 === "first" || L2 === "compact" || L2 === "image", html: L2 === "html" };
   }
-  var esc7 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  var esc8 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   var ARROW = '<svg class="pcta-ar" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function destinationHost(destination) {
     try {
@@ -19992,31 +20121,31 @@ ${SKILL_BOX_CSS}`;
   function renderCtaCard(cta, { image = null, preview = false, href: hrefOverride = null } = {}) {
     const L2 = ctaLayoutOf(cta);
     const uses = layoutUses(L2);
-    const href = esc7(hrefOverride || cta?.destination);
+    const href = esc8(hrefOverride || cta?.destination);
     const linkOpen = (cls, extra = "") => preview ? `<span class="${cls}" role="link"${extra}>` : `<a class="${cls}" href="${href}" target="_blank" rel="sponsored nofollow noopener"${extra}>`;
     const linkClose = preview ? "</span>" : "</a>";
     const dim = (k, v2) => Number.isInteger(v2) && v2 > 0 ? ` ${k}="${v2}"` : "";
-    const img = (alt) => image && image.url ? `<img src="${esc7(image.url)}" alt="${esc7(alt)}"${dim("width", image.width)}${dim("height", image.height)} loading="lazy" decoding="async">` : '<span class="pcta-ph">No image yet</span>';
+    const img = (alt) => image && image.url ? `<img src="${esc8(image.url)}" alt="${esc8(alt)}"${dim("width", image.width)}${dim("height", image.height)} loading="lazy" decoding="async">` : '<span class="pcta-ph">No image yet</span>';
     if (L2 === "image") {
-      return `${linkOpen("pcta-io", ` aria-label="${esc7(cta?.label)}"`)}<span class="pcta-io-img">${img(cta?.label)}</span><span class="pcta-io-foot"><span>${esc7(destinationHost(cta?.destination))}</span>${ARROW}</span>${linkClose}`;
+      return `${linkOpen("pcta-io", ` aria-label="${esc8(cta?.label)}"`)}<span class="pcta-io-img">${img(cta?.label)}</span><span class="pcta-io-foot"><span>${esc8(destinationHost(cta?.destination))}</span>${ARROW}</span>${linkClose}`;
     }
     const parts = [];
     if (L2 === "first") parts.push(`<div class="pcta-media pcta-top">${img("")}</div>`);
-    if (L2 === "compact") parts.push(`<div class="pcta-cmp"><div class="pcta-cmp-img">${img("")}</div><div><p class="pcta-eyebrow">${esc7(cta?.label)}</p><p class="pcta-line">${esc7(cta?.line)}</p></div></div>`);
+    if (L2 === "compact") parts.push(`<div class="pcta-cmp"><div class="pcta-cmp-img">${img("")}</div><div><p class="pcta-eyebrow">${esc8(cta?.label)}</p><p class="pcta-line">${esc8(cta?.line)}</p></div></div>`);
     const showTitle = L2 === "below" || L2 === "first" || L2 === "text" || L2 === "html" && cta?.showTitle !== false;
-    if (showTitle) parts.push(`<p class="pcta-eyebrow">${esc7(cta?.label)}</p>`);
-    if (L2 === "below" || L2 === "first" || L2 === "text") parts.push(`<p class="pcta-line">${esc7(cta?.line)}</p>`);
+    if (showTitle) parts.push(`<p class="pcta-eyebrow">${esc8(cta?.label)}</p>`);
+    if (L2 === "below" || L2 === "first" || L2 === "text") parts.push(`<p class="pcta-line">${esc8(cta?.line)}</p>`);
     if (L2 === "below") parts.push(`<div class="pcta-media">${img("")}</div>`);
     if (L2 === "html") {
       const cls = showTitle ? "pcta-html" : "pcta-html pcta-flush";
       if (preview) {
-        const hosts = (Array.isArray(cta?.hosts) ? cta.hosts : []).map((h) => `<span class="pcta-host">loads from ${esc7(h)}</span>`).join("");
+        const hosts = (Array.isArray(cta?.hosts) ? cta.hosts : []).map((h) => `<span class="pcta-host">loads from ${esc8(h)}</span>`).join("");
         parts.push(`<div class="${cls}"><div class="pcta-notice"><strong>Partner code runs on the live page</strong><span>Scripts do not run in this preview.</span>${hosts}</div></div>`);
       } else {
         parts.push(`<div class="${cls}">${String(cta?.html ?? "")}</div>`);
       }
     }
-    if (uses.button) parts.push(`${linkOpen("pcta-btn")}${cta?.icon ? iconSvg(cta.icon, "pcta-ic") : ""}<span>${esc7(cta?.button)}</span>${ARROW}${linkClose}`);
+    if (uses.button) parts.push(`${linkOpen("pcta-btn")}${cta?.icon ? iconSvg(cta.icon, "pcta-ic") : ""}<span>${esc8(cta?.button)}</span>${ARROW}${linkClose}`);
     return parts.join("");
   }
   var CTA_CARD_CSS = `
@@ -20453,7 +20582,7 @@ ${SKILL_BOX_CSS}`;
   }
 
   // client-ui/src/cta-manager-view.mjs
-  var esc8 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  var esc9 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   var SVG = {
     back: '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
     upload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
@@ -20476,23 +20605,23 @@ ${SKILL_BOX_CSS}`;
     return `<div class="${cls}" style="${dark ? CTA_TOKENS.dark : CTA_TOKENS.light}">${renderCtaCard(card, { image, preview: true })}</div>`;
   }
   var loadingView = () => '<div class="mgr"><p class="hint">Loading call-to-actions&hellip;</p></div>';
-  var failedView = (problem) => `<div class="mgr"><p class="msg bad">Could not load the call-to-actions (${esc8(problem)}).</p>
+  var failedView = (problem) => `<div class="mgr"><p class="msg bad">Could not load the call-to-actions (${esc9(problem)}).</p>
   <button class="lk" type="button" data-act="retry">Try again</button></div>`;
   function listView({ rows, msg = "", msgBad = false, dark = false }) {
     const items = rows.map(({ cta: c, image, busy, clicks = null }) => {
       const on = c.enabled === true;
       const n = Array.isArray(c.items) ? c.items.length : 0;
-      return `<li class="${on ? "c" : "c off"}" data-cta="${esc8(c.id)}">
+      return `<li class="${on ? "c" : "c off"}" data-cta="${esc9(c.id)}">
       <div class="thumb"><div class="thumb-in">${cardPreview(c, { image, dark })}</div></div>
       <div class="meta">
-        <div class="top"><span class="label">${esc8(c.label || c.id)}</span><span class="${on ? "badge on" : "badge"}">${on ? "Enabled" : "Disabled"}</span><span class="badge">${esc8(CTA_LAYOUT_NAMES[c.layout] || CTA_LAYOUT_NAMES.text)}</span></div>
-        <p class="line">${esc8(rowSummary(c))}</p>
-        <p class="sub mono">${esc8(c.partner || "no partner")} · on ${plural2(n)}</p>
-        ${clicks ? `<p class="sub mono tracked">${esc8(clicks)}</p>` : ""}
+        <div class="top"><span class="label">${esc9(c.label || c.id)}</span><span class="${on ? "badge on" : "badge"}">${on ? "Enabled" : "Disabled"}</span><span class="badge">${esc9(CTA_LAYOUT_NAMES[c.layout] || CTA_LAYOUT_NAMES.text)}</span></div>
+        <p class="line">${esc9(rowSummary(c))}</p>
+        <p class="sub mono">${esc9(c.partner || "no partner")} · on ${plural2(n)}</p>
+        ${clicks ? `<p class="sub mono tracked">${esc9(clicks)}</p>` : ""}
       </div>
       <div class="acts-r">
-        <button class="lk" type="button" data-act="edit" data-id="${esc8(c.id)}"${busy ? " disabled" : ""}>Edit</button>
-        <button class="lk" type="button" data-act="toggle" data-id="${esc8(c.id)}"${busy ? " disabled" : ""}>${busy ? "Saving…" : on ? "Disable" : "Enable"}</button>
+        <button class="lk" type="button" data-act="edit" data-id="${esc9(c.id)}"${busy ? " disabled" : ""}>Edit</button>
+        <button class="lk" type="button" data-act="toggle" data-id="${esc9(c.id)}"${busy ? " disabled" : ""}>${busy ? "Saving…" : on ? "Disable" : "Enable"}</button>
       </div>
     </li>`;
     }).join("");
@@ -20501,7 +20630,7 @@ ${SKILL_BOX_CSS}`;
       <p class="hint">Partner cards in the sidebar of articles, prompts, projects and shares. Each change opens a pull request that merges on its own. Disable a card to retire it.</p>
       <button class="btn" type="button" data-act="new">New call-to-action</button>
     </div>
-    ${msg ? `<p class="${msgBad ? "msg bad" : "msg"}">${esc8(msg)}</p>` : ""}
+    ${msg ? `<p class="${msgBad ? "msg bad" : "msg"}">${esc9(msg)}</p>` : ""}
     <ul class="list">${items || '<li class="empty">No call-to-actions yet.</li>'}</ul>
   </div>`;
   }
@@ -20510,13 +20639,13 @@ ${SKILL_BOX_CSS}`;
   function field(st2, k, label, { wide = false, area = false, placeholder = "" } = {}) {
     const err = shownError(st2, k);
     const cls = `fld${wide ? " wide" : ""}${err ? " err" : ""}`;
-    const control = area ? `<textarea data-f="${k}" placeholder="${esc8(placeholder)}">${esc8(st2.d[k])}</textarea>` : `<input type="text" data-f="${k}" value="${esc8(st2.d[k])}" placeholder="${esc8(placeholder)}">`;
-    return `<label class="${cls}" data-fld="${k}">${label}${control}<span class="et" data-err="${k}"${err ? "" : " hidden"}>${esc8(err)}</span></label>`;
+    const control = area ? `<textarea data-f="${k}" placeholder="${esc9(placeholder)}">${esc9(st2.d[k])}</textarea>` : `<input type="text" data-f="${k}" value="${esc9(st2.d[k])}" placeholder="${esc9(placeholder)}">`;
+    return `<label class="${cls}" data-fld="${k}">${label}${control}<span class="et" data-err="${k}"${err ? "" : " hidden"}>${esc9(err)}</span></label>`;
   }
   function layoutSection(st2) {
     const tiles = CTA_LAYOUTS.map((k) => `<button class="${st2.d.layout === k ? "tile on" : "tile"}" type="button" data-act="layout" data-layout="${k}" aria-pressed="${st2.d.layout === k}">
-    ${SKETCH[k]}<div><p class="tile-n">${esc8(CTA_LAYOUT_NAMES[k])}</p><p class="tile-d">${esc8(LAYOUT_TILE_TEXT[k])}</p></div></button>`).join("");
-    return `<div class="sec"><div class="sec-h"><h4>Layout</h4><span class="hint">${esc8(LAYOUT_HINT[st2.d.layout])}</span></div><div class="tiles">${tiles}</div></div>`;
+    ${SKETCH[k]}<div><p class="tile-n">${esc9(CTA_LAYOUT_NAMES[k])}</p><p class="tile-d">${esc9(LAYOUT_TILE_TEXT[k])}</p></div></button>`).join("");
+    return `<div class="sec"><div class="sec-h"><h4>Layout</h4><span class="hint">${esc9(LAYOUT_HINT[st2.d.layout])}</span></div><div class="tiles">${tiles}</div></div>`;
   }
   function wordsSection(st2) {
     const u = layoutUses(st2.d.layout);
@@ -20527,7 +20656,7 @@ ${SKILL_BOX_CSS}`;
     ${u.line ? field(st2, "line", "Sentence", { wide: true, area: true, placeholder: "The one sentence the card shows" }) : ""}
     ${u.button ? field(st2, "button", "Button text", { placeholder: "Get the book on Amazon" }) : ""}
     ${u.link ? field(st2, "destination", "Link", { placeholder: "https://www.amazon.com/dp/...?tag=..." }) : ""}
-    <label class="fld wide">Note<textarea data-f="note" placeholder="Where the link came from, whose referral tag it carries">${esc8(st2.d.note)}</textarea></label>
+    <label class="fld wide">Note<textarea data-f="note" placeholder="Where the link came from, whose referral tag it carries">${esc9(st2.d.note)}</textarea></label>
     <label class="check fld wide"><input type="checkbox" data-f="enabled"${st2.d.enabled ? " checked" : ""}> Enabled: show this card on its pages</label>
   </div></div>`;
   }
@@ -20547,8 +20676,8 @@ ${SKILL_BOX_CSS}`;
       const dims = img.width && img.height ? ` · ${img.width} × ${img.height}` : "";
       const size = img.bytes ? ` · ${Math.max(1, Math.round(img.bytes / 1024))} KB` : "";
       body = `<div class="imgrow">
-      ${img.url ? `<img src="${esc8(img.url)}" alt="" data-stored-img>` : ""}
-      <div class="imgmeta"><p class="imgname">${esc8(name)}</p>
+      ${img.url ? `<img src="${esc9(img.url)}" alt="" data-stored-img>` : ""}
+      <div class="imgmeta"><p class="imgname">${esc9(name)}</p>
         <p class="imginfo"><span data-region="imginfo">WebP${dims}${size}</span></p>
         <p class="imginfo"><span class="shield">${SVG.shield}Camera and location data removed</span></p></div>
       <div class="acts-r"><label class="lk pick-file">Replace<input type="file" accept="${ACCEPT}" data-file></label>
@@ -20556,24 +20685,24 @@ ${SKILL_BOX_CSS}`;
     </div>`;
     }
     return `${body}${st2.imageWork ? '<p class="imgwork">Preparing the image…</p>' : ""}
-    <p class="et" style="margin-top: 6px" data-err="image"${err ? "" : " hidden"}>${esc8(err)}</p>
-    ${st2.imageMsg ? `<p class="et" style="margin-top: 6px">${esc8(st2.imageMsg)}</p>` : ""}`;
+    <p class="et" style="margin-top: 6px" data-err="image"${err ? "" : " hidden"}>${esc9(err)}</p>
+    ${st2.imageMsg ? `<p class="et" style="margin-top: 6px">${esc9(st2.imageMsg)}</p>` : ""}`;
   }
   function iconResults(st2) {
     const ic3 = st2.icons;
-    if (ic3.status === "failed") return `<p class="ip-count">Could not load the icon library (${esc8(ic3.problem)}).</p><button class="lk" type="button" data-act="icons-retry">Try again</button>`;
+    if (ic3.status === "failed") return `<p class="ip-count">Could not load the icon library (${esc9(ic3.problem)}).</p><button class="lk" type="button" data-act="icons-retry">Try again</button>`;
     if (ic3.status !== "ready") return '<p class="ip-count">Loading icons…</p>';
     const q2 = st2.iconQuery.trim();
     const count2 = !q2 ? `${ic3.total.toLocaleString("en-US")} icons` : ic3.total === 0 ? "No icons match." : ic3.total === 1 ? "1 icon matches" : `${ic3.total.toLocaleString("en-US")} icons match`;
     const sel = st2.d.icon;
-    const cells = ic3.results.map((i, n) => `<button class="${sel && sel.name === i.name && sel.set === i.set ? "ic-cell on" : "ic-cell"}" type="button" data-act="icon" data-i="${n}" title="${esc8(`${i.name}, ${i.set}`)}">${iconSvg(i)}<span>${esc8(i.name)}</span></button>`).join("");
+    const cells = ic3.results.map((i, n) => `<button class="${sel && sel.name === i.name && sel.set === i.set ? "ic-cell on" : "ic-cell"}" type="button" data-act="icon" data-i="${n}" title="${esc9(`${i.name}, ${i.set}`)}">${iconSvg(i)}<span>${esc9(i.name)}</span></button>`).join("");
     return `<p class="ip-count">${count2}</p><div class="ip-grid">${cells}</div>`;
   }
   function iconSection(st2) {
     const sel = st2.d.icon;
-    const chips = st2.icons.status === "ready" ? [{ id: "", name: "All" }, ...st2.icons.sets].map((s) => `<button class="${st2.iconSet === s.id ? "chip on" : "chip"}" type="button" data-act="icon-set" data-set="${esc8(s.id)}">${esc8(s.name)}</button>`).join("") : "";
+    const chips = st2.icons.status === "ready" ? [{ id: "", name: "All" }, ...st2.icons.sets].map((s) => `<button class="${st2.iconSet === s.id ? "chip on" : "chip"}" type="button" data-act="icon-set" data-set="${esc9(s.id)}">${esc9(s.name)}</button>`).join("") : "";
     const pop = st2.pickerOpen ? `<div class="ip-pop">
-      <label class="srch">${SVG.search}<input type="text" data-q="icons" value="${esc8(st2.iconQuery)}" placeholder="Search about 50,000 icons, for example amazon" aria-label="Search icons"></label>
+      <label class="srch">${SVG.search}<input type="text" data-q="icons" value="${esc9(st2.iconQuery)}" placeholder="Search about 50,000 icons, for example amazon" aria-label="Search icons"></label>
       <div class="chips">${chips}</div>
       <div data-region="icons">${iconResults(st2)}</div>
     </div>` : "";
@@ -20581,46 +20710,46 @@ ${SKILL_BOX_CSS}`;
     <div class="ip-row">
       <button class="${st2.pickerOpen ? "ip-trig open" : "ip-trig"}" type="button" data-act="picker" aria-expanded="${st2.pickerOpen}">
         <span class="ip-sw">${sel ? iconSvg(sel) : ""}</span>
-        <span class="ip-name"><b>${esc8(sel ? sel.name : "Choose an icon")}</b><span>${esc8(sel ? sel.set : "No icon on the button")}</span></span>${SVG.chev}
+        <span class="ip-name"><b>${esc9(sel ? sel.name : "Choose an icon")}</b><span>${esc9(sel ? sel.set : "No icon on the button")}</span></span>${SVG.chev}
       </button>
       ${sel ? '<button class="lk" type="button" data-act="clear-icon">No icon</button>' : ""}
     </div>${pop}</div>`;
   }
   function foundLine(found) {
     if (!found.length) return "";
-    return `<div class="found">Found in the code: ${found.map((h) => `<span class="mono">${esc8(h)}</span><button class="lk" type="button" data-act="host-allow" data-host="${esc8(h)}">Allow</button>`).join("")}</div>`;
+    return `<div class="found">Found in the code: ${found.map((h) => `<span class="mono">${esc9(h)}</span><button class="lk" type="button" data-act="host-allow" data-host="${esc9(h)}">Allow</button>`).join("")}</div>`;
   }
   function htmlSection(st2, found) {
     const d = st2.d;
-    const hosts = d.hosts.length ? `<ul class="hosts">${d.hosts.map((h) => `<li class="host"><span class="mono">${esc8(h)}</span><button class="lk danger" type="button" data-act="host-remove" data-host="${esc8(h)}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">None. Code that loads from another site will be blocked.</p>';
+    const hosts = d.hosts.length ? `<ul class="hosts">${d.hosts.map((h) => `<li class="host"><span class="mono">${esc9(h)}</span><button class="lk danger" type="button" data-act="host-remove" data-host="${esc9(h)}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">None. Code that loads from another site will be blocked.</p>';
     const err = shownError(st2, "html");
     return `<div class="sec"><div class="sec-h"><h4>HTML block</h4></div>
     <div class="warnbox">${SVG.warn}<span><b>This code runs on every page this card is on (<span data-count>${plural2(d.items.length)}</span>).</b> Scripts run for every visitor to those pages, so a mistake here affects all of them.</span></div>
     <div class="form" style="margin-top: 14px">
       <label class="check fld wide"><input type="checkbox" data-f="showTitle"${d.showTitle ? " checked" : ""}> Show the title above the code</label>
       <label class="${err ? "fld wide err" : "fld wide"}" data-fld="html">Partner code
-        <textarea class="code" data-f="html" spellcheck="false" placeholder="Paste the partner's HTML, including any script tags">${esc8(d.html)}</textarea>
-        <span class="et" data-err="html"${err ? "" : " hidden"}>${esc8(err)}</span></label>
+        <textarea class="code" data-f="html" spellcheck="false" placeholder="Paste the partner's HTML, including any script tags">${esc9(d.html)}</textarea>
+        <span class="et" data-err="html"${err ? "" : " hidden"}>${esc9(err)}</span></label>
     </div>
     <div style="margin-top: 16px">
       <div class="sec-h" style="margin-bottom: 8px"><h4>Outside addresses</h4><span class="hint">Only these load, and only on this card's pages.</span></div>
       ${hosts}
       <div data-region="found">${foundLine(found)}</div>
-      <div class="hostadd"><input type="text" data-q="host" value="${esc8(st2.hostDraft)}" placeholder="https://widgets.partner.com" aria-label="Outside address"><button class="lk" type="button" data-act="host-add">Add</button></div>
-      <p class="et" style="margin-top: 6px" data-region="hosterr"${st2.hostErr ? "" : " hidden"}>${esc8(st2.hostErr)}</p>
+      <div class="hostadd"><input type="text" data-q="host" value="${esc9(st2.hostDraft)}" placeholder="https://widgets.partner.com" aria-label="Outside address"><button class="lk" type="button" data-act="host-add">Add</button></div>
+      <p class="et" style="margin-top: 6px" data-region="hosterr"${st2.hostErr ? "" : " hidden"}>${esc9(st2.hostErr)}</p>
     </div></div>`;
   }
   function candidateList(st2) {
     if (!st2.pageQuery.trim()) return "";
     if (!st2.cands.length) return '<p class="empty">No pages match.</p>';
-    return `<ul class="results">${st2.cands.map((c, n) => `<li><button class="res" type="button" data-act="page-add" data-i="${n}"><span class="ty">${esc8(TYPE_LABEL4[c.type] || c.type)}</span><span>${esc8(c.title)}</span><span class="add">Add</span></button></li>`).join("")}</ul>`;
+    return `<ul class="results">${st2.cands.map((c, n) => `<li><button class="res" type="button" data-act="page-add" data-i="${n}"><span class="ty">${esc9(TYPE_LABEL4[c.type] || c.type)}</span><span>${esc9(c.title)}</span><span class="add">Add</span></button></li>`).join("")}</ul>`;
   }
   function pagesSection(st2) {
     const d = st2.d;
-    const assigned = d.items.length ? `<ul class="items">${d.items.map((it2, n) => `<li class="it"><span class="ty">${esc8(TYPE_LABEL4[it2.type] || it2.type)}</span><span class="t">${esc8(st2.titleOf(it2))}</span><button class="lk danger" type="button" data-act="page-remove" data-i="${n}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">Not on any page yet.</p>';
+    const assigned = d.items.length ? `<ul class="items">${d.items.map((it2, n) => `<li class="it"><span class="ty">${esc9(TYPE_LABEL4[it2.type] || it2.type)}</span><span class="t">${esc9(st2.titleOf(it2))}</span><button class="lk danger" type="button" data-act="page-remove" data-i="${n}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">Not on any page yet.</p>';
     return `<div class="sec"><div class="sec-h"><h4>Pages showing this card</h4><span class="hint" data-count>${plural2(d.items.length)}</span></div>
     ${assigned}
-    <label class="srch">${SVG.search}<input type="text" data-q="pages" value="${esc8(st2.pageQuery)}" placeholder="Add a page: search articles, prompts, projects and shares" aria-label="Search pages"></label>
+    <label class="srch">${SVG.search}<input type="text" data-q="pages" value="${esc9(st2.pageQuery)}" placeholder="Add a page: search articles, prompts, projects and shares" aria-label="Search pages"></label>
     <div data-region="cands">${candidateList(st2)}</div></div>`;
   }
   function previewCard(st2) {
@@ -20650,7 +20779,7 @@ ${SKILL_BOX_CSS}`;
       <div class="segs">${seg2(!st2.pvPhone, "pv-side", "Sidebar")}${seg2(st2.pvPhone, "pv-phone", "Phone")}</div>
     </div>
     <div class="${st2.pvDark ? "pv-stage dk" : "pv-stage"}" data-region="stage">${previewCard(st2)}</div>
-    <p class="pv-note" data-region="pvnote">${esc8(previewNote(st2.d))}</p>
+    <p class="pv-note" data-region="pvnote">${esc9(previewNote(st2.d))}</p>
   </aside>`;
   }
   function editorView(st2, found = []) {
@@ -20658,11 +20787,11 @@ ${SKILL_BOX_CSS}`;
     return `<div class="mgr">
     <div class="ed-head">
       <button class="lk" type="button" data-act="back">${SVG.back}All call-to-actions</button>
-      <h3 class="ed-title" data-region="title">${esc8(editTitle(st2))}</h3>
+      <h3 class="ed-title" data-region="title">${esc9(editTitle(st2))}</h3>
       <div class="acts-r"><button class="lk" type="button" data-act="back">Cancel</button>
         <button class="btn" type="button" data-act="save"${st2.saving ? " disabled" : ""}>${st2.saving ? "Saving…" : st2.isNew ? "Add call-to-action" : "Save"}</button></div>
     </div>
-    <p class="${st2.msgKind === "err" || st2.msgKind === "server" ? "msg bad" : "msg"}" data-region="banner"${st2.msg ? "" : " hidden"}>${esc8(st2.msg)}</p>
+    <p class="${st2.msgKind === "err" || st2.msgKind === "server" ? "msg bad" : "msg"}" data-region="banner"${st2.msg ? "" : " hidden"}>${esc9(st2.msg)}</p>
     <div class="ed-grid">
       <div class="ed-form">
         ${layoutSection(st2)}
@@ -22925,9 +23054,9 @@ ${SKILL_BOX_CSS}`;
   }
   var CLIP_LINES = 8;
   function codeBlockPlan(lineCount) {
-    const lines2 = Number.isFinite(lineCount) ? lineCount : 0;
-    const clip = lines2 > CLIP_LINES + 1;
-    return { clip, copy: true, moreLabel: clip ? `Show more (${lines2} lines)` : null, lessLabel: clip ? "Show less" : null };
+    const lines3 = Number.isFinite(lineCount) ? lineCount : 0;
+    const clip = lines3 > CLIP_LINES + 1;
+    return { clip, copy: true, moreLabel: clip ? `Show more (${lines3} lines)` : null, lessLabel: clip ? "Show less" : null };
   }
   var PROSE = `
   ${EMBED_POSTER_CSS}
@@ -23042,8 +23171,8 @@ ${SKILL_BOX_CSS}`;
       const doc = this.root?.ownerDocument || (typeof document !== "undefined" ? document : null);
       if (!doc) return;
       for (const pre of this.$$(".unlocked pre")) {
-        const lines2 = (pre.textContent || "").replace(/\n$/, "").split("\n").length;
-        const plan = codeBlockPlan(lines2);
+        const lines3 = (pre.textContent || "").replace(/\n$/, "").split("\n").length;
+        const plan = codeBlockPlan(lines3);
         const clip = doc.createElement("div");
         clip.className = plan.clip ? "codeclip collapsed" : "codeclip";
         const inner = doc.createElement("div");

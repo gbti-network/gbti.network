@@ -5,6 +5,7 @@
 //   ![alt](./images/x.png){left wrap}   floats left at up to half the column; the next paragraphs flow beside it
 //   ![alt](./images/x.png){right}       sits on its own line, against the right edge
 //   ![alt](./images/x.png){center}      the explicit form of the default placement
+//   ![alt](./images/x.png){full desktop} spans the column on a wide screen and is hidden on a phone (sow-505)
 //
 // The vocabulary is closed. A brace group carrying any other word is NOT layout, and the line reads exactly as
 // it did before this existed (the block editor sees a paragraph, the renderers print the braces). Node-free and
@@ -15,14 +16,18 @@
 //
 // Why a suffix and not raw <img width="100%"> HTML: a raw image tag in markdown skips Astro's image optimisation
 // and cannot resolve a repo-relative ./images/ path, and the block editor cannot edit it. The words become
-// classes (img-full, img-left, img-center, img-right, img-wrap) that the site sanitizer allow-lists exactly, so
-// no author-controlled attribute ever reaches the page.
+// classes (img-full, img-left, img-center, img-right, img-wrap, img-desktop) that the site sanitizer allow-lists
+// exactly, so no author-controlled attribute ever reaches the page.
+//
+// `desktop` (sow-505, owner 2026-12-09) hides the image below 640 px, the phone width at which a wrapped image already
+// stops floating. It goes with any other word. A captioned image is a figure and the class sits on the figure, so the
+// caption is hidden with it: put a caption a phone reader needs on an image that shows everywhere.
 
-export const IMAGE_LAYOUT_WORDS = Object.freeze(['full', 'left', 'center', 'right', 'wrap']);
+export const IMAGE_LAYOUT_WORDS = Object.freeze(['full', 'left', 'center', 'right', 'wrap', 'desktop']);
 const ALIGNS = new Set(['left', 'center', 'right']);
 
 /** The class an allow-list may admit on an image, and nothing else. Shared with the sanitizer's schema. */
-export const IMAGE_LAYOUT_CLASS_RE = /^img-(full|left|center|right|wrap)$/;
+export const IMAGE_LAYOUT_CLASS_RE = /^img-(full|left|center|right|wrap|desktop)$/;
 
 /**
  * A whole image line: `![alt](url)` with an OPTIONAL `{words}` suffix and trailing whitespace. Group 3 is the
@@ -44,7 +49,7 @@ export function imageTitleSuffix(caption) {
 
 /**
  * Parse the inside of a brace suffix into a layout. Returns `{}` for no suffix (null/undefined), a layout with
- * only the keys that are set (`width: 'full'`, `align: 'left'|'center'|'right'`, `wrap: true`), or NULL when
+ * only the keys that are set (`width: 'full'`, `align: 'left'|'center'|'right'`, `wrap: true`, `desktop: true`), or NULL when
  * the words are not layout: an unknown word, empty braces, or two different alignments. Null means "leave the
  * line alone", which is what keeps a member's `{note}` or a code sample from being eaten.
  */
@@ -57,6 +62,7 @@ export function parseImageLayout(suffix) {
     if (!IMAGE_LAYOUT_WORDS.includes(w)) return null;
     if (w === 'full') out.width = 'full';
     else if (w === 'wrap') out.wrap = true;
+    else if (w === 'desktop') out.desktop = true;
     else if (ALIGNS.has(w)) {
       if (out.align && out.align !== w) return null;
       out.align = w;
@@ -71,16 +77,18 @@ export function normalizeImageLayout(layout) {
   if (layout?.width === 'full') out.width = 'full';
   if (ALIGNS.has(layout?.align)) out.align = layout.align;
   if (layout?.wrap === true) out.wrap = true;
+  if (layout?.desktop === true) out.desktop = true;
   return out;
 }
 
-/** The `{words}` suffix for a layout, in canonical order (width, align, wrap), or '' when there is nothing to say. */
+/** The `{words}` suffix for a layout, in canonical order (width, align, wrap, desktop), or '' when there is nothing to say. */
 export function imageLayoutSuffix(layout) {
   const n = normalizeImageLayout(layout);
   const words = [];
   if (n.width) words.push(n.width);
   if (n.align) words.push(n.align);
   if (n.wrap) words.push('wrap');
+  if (n.desktop) words.push('desktop');
   return words.length ? `{${words.join(' ')}}` : '';
 }
 
@@ -94,6 +102,7 @@ export function imageLayoutClasses(layout) {
   if (n.width) out.push('img-full');
   if (n.align) out.push(`img-${n.align}`);
   if (n.wrap && (n.align === 'left' || n.align === 'right')) out.push('img-wrap');
+  if (n.desktop) out.push('img-desktop');
   return out;
 }
 
@@ -129,6 +138,7 @@ export function parseImageLine(line) {
  *   natural  clears the width          full     sets it (the alignment is kept for when Natural comes back)
  *   left / right  set the side, keeping any wrap   center  sets the side and clears wrap (nothing to float to)
  *   wrap     toggles wrapping, and only beside a left or right alignment (a no-op otherwise)
+ *   desktop  toggles hiding the image on a phone (sow-505)
  * Unknown actions return the layout unchanged. Always a NEW normalized object.
  */
 export function applyImageLayoutAction(layout, action) {
@@ -141,6 +151,7 @@ export function applyImageLayoutAction(layout, action) {
     case 'wrap':
       if (n.align === 'left' || n.align === 'right') { if (n.wrap) delete n.wrap; else n.wrap = true; }
       break;
+    case 'desktop': if (n.desktop) delete n.desktop; else n.desktop = true; break;
     default: break;
   }
   return n;

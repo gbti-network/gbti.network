@@ -29,13 +29,15 @@ import { sanitizeSchema, rehypeStyleAllowlist } from '../src/lib/markdown-saniti
 import { bioExcerpt } from '../src/lib/members-directory.mjs';
 import { previewSource } from './lib/preview-source.mjs'; // the Preview page plus its script modules, in order
 
-const CLASSES = ['img-full', 'img-left', 'img-center', 'img-right', 'img-wrap'];
+const CLASSES = ['img-full', 'img-left', 'img-center', 'img-right', 'img-wrap', 'img-desktop'];
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 // ---- the words ------------------------------------------------------------------------------------------------
 
 test('parseImageLayout: the closed vocabulary, and null for anything that is not layout', () => {
-  assert.deepEqual(IMAGE_LAYOUT_WORDS, ['full', 'left', 'center', 'right', 'wrap']);
+  assert.deepEqual(IMAGE_LAYOUT_WORDS, ['full', 'left', 'center', 'right', 'wrap', 'desktop']);
+  assert.deepEqual(parseImageLayout('full desktop'), { width: 'full', desktop: true }, 'sow-505: desktop goes with any word');
+  assert.deepEqual(parseImageLayout('desktop'), { desktop: true });
   assert.deepEqual(parseImageLayout(undefined), {}, 'no suffix is no layout, not a refusal');
   assert.deepEqual(parseImageLayout('full'), { width: 'full' });
   assert.deepEqual(parseImageLayout('left wrap'), { align: 'left', wrap: true });
@@ -51,12 +53,14 @@ test('parseImageLayout: the closed vocabulary, and null for anything that is not
 test('imageLayoutSuffix: canonical order, and every combination round-trips through parseImageLayout', () => {
   assert.equal(imageLayoutSuffix({}), '');
   assert.equal(imageLayoutSuffix({ width: 'full', align: 'left', wrap: true }), '{full left wrap}');
+  assert.equal(imageLayoutSuffix({ desktop: true, width: 'full' }), '{full desktop}', 'desktop is written last');
+  assert.equal(imageLayoutSuffix({ desktop: 'yes' }), '', 'only true counts');
   assert.equal(imageLayoutSuffix({ wrap: true, align: 'right' }), '{right wrap}', 'the input order does not matter');
   assert.equal(imageLayoutSuffix({ width: 'wide', align: 'middle', wrap: 'yes' }), '', 'garbage normalizes to nothing');
   for (const width of [undefined, 'full']) {
     for (const align of [undefined, 'left', 'center', 'right']) {
-      for (const wrap of [undefined, true]) {
-        const layout = normalizeImageLayout({ width, align, wrap });
+      for (const wrap of [undefined, true]) for (const desktop of [undefined, true]) {
+        const layout = normalizeImageLayout({ width, align, wrap, desktop });
         const suffix = imageLayoutSuffix(layout);
         const back = suffix ? parseImageLayout(suffix.slice(1, -1)) : {};
         assert.deepEqual(back, layout, `round trip of ${JSON.stringify(layout)} via ${suffix || '(none)'}`);
@@ -71,6 +75,8 @@ test('imageLayoutClasses: img-wrap only beside a side, and every class passes th
   assert.deepEqual(imageLayoutClasses({ align: 'center', wrap: true }), ['img-center'], 'nothing to float to');
   assert.deepEqual(imageLayoutClasses({ wrap: true }), [], 'wrap alone is a no-op');
   assert.deepEqual(imageLayoutClasses({ width: 'full', align: 'right', wrap: true }), ['img-full', 'img-right', 'img-wrap']);
+  assert.deepEqual(imageLayoutClasses({ width: 'full', desktop: true }), ['img-full', 'img-desktop']);
+  assert.deepEqual(imageLayoutClasses({ desktop: true }), ['img-desktop'], 'desktop needs no other word');
   for (const c of CLASSES) assert.ok(IMAGE_LAYOUT_CLASS_RE.test(c), c);
   for (const c of ['img-evil', 'img-full ', 'callout', 'img-wide', 'img-full img-left']) assert.ok(!IMAGE_LAYOUT_CLASS_RE.test(c), c);
 });
@@ -87,6 +93,9 @@ test('applyImageLayoutAction: what one click means, and it never mutates its inp
   assert.deepEqual(applyImageLayoutAction({ align: 'center' }, 'wrap'), { align: 'center' }, 'Wrap has nothing to float to');
   assert.deepEqual(applyImageLayoutAction({}, 'wrap'), {}, 'nor without any side');
   assert.deepEqual(applyImageLayoutAction(start, 'explode'), normalizeImageLayout(start), 'an unknown action changes nothing');
+  assert.deepEqual(applyImageLayoutAction({ width: 'full' }, 'desktop'), { width: 'full', desktop: true }, 'Desktop only toggles on');
+  assert.deepEqual(applyImageLayoutAction({ width: 'full', desktop: true }, 'desktop'), { width: 'full' }, 'and off');
+  assert.deepEqual(applyImageLayoutAction({ align: 'left', desktop: true }, 'center'), { align: 'center', desktop: true }, 'another click keeps it');
   assert.equal(JSON.stringify(start), frozen, 'the input object is untouched');
 });
 
@@ -119,6 +128,9 @@ test('the block parser reads the suffix into the image block and writes it back;
   assert.deepEqual(blocks[0], { type: 'image', alt: 'A', url: './images/x.png', width: 'full', align: 'right' });
   assert.deepEqual(blocks[1], { type: 'paragraph', text: '![B](./y.png){nope}' });
   assert.deepEqual(blocks[2], { type: 'image', alt: 'C', url: './z.png' }, 'no layout keys when there is no suffix');
+  const wide = parseBlocks('![D](./images/d.webp){full desktop}');
+  assert.deepEqual(wide[0], { type: 'image', alt: 'D', url: './images/d.webp', width: 'full', desktop: true }, 'sow-505');
+  assert.equal(serializeBlocks(wide), '![D](./images/d.webp){full desktop}', 'and a save writes the word back');
   assert.equal(serializeBlocks(blocks), '![A](./images/x.png){full right}\n\n![B](./y.png){nope}\n\n![C](./z.png)');
   const one = parseBlocks('![A](./images/x.png){left wrap}');
   assert.equal(serializeBlocks(one), '![A](./images/x.png){left wrap}', 'exact round trip');
@@ -133,10 +145,11 @@ test('the site chain: the suffix becomes an allow-listed class on the image and 
   assert.equal(await site('![A](./images/x.png){left wrap} and text after'),
     '<p><img src="./images/x.png" alt="A" class="img-left img-wrap"> and text after</p>');
   assert.equal(await site('![A](./images/x.png){banana}'), '<p><img src="./images/x.png" alt="A">{banana}</p>');
+  assert.equal(await site('![A](./images/x.png){full desktop}'), '<p><img src="./images/x.png" alt="A" class="img-full img-desktop"></p>', 'sow-505');
   assert.equal(await site('![A](./images/x.png)'), '<p><img src="./images/x.png" alt="A"></p>');
 });
 
-test('the site chain: a raw <img> keeps only the five layout classes, nothing else', async () => {
+test('the site chain: a raw <img> keeps only the six layout classes, nothing else', async () => {
   const out = await site('<img src="./x.png" class="img-evil"> <img src="./y.png" class="img-full"> <img src="./z.png" class="callout">');
   assert.ok(!out.includes('img-evil'), out);
   assert.ok(!out.includes('callout'), out);
@@ -180,6 +193,7 @@ test('planImageLayout rewrites exactly one image block and refuses anything else
   assert.deepEqual(planImageLayout('![A](./images/x.png)', { width: 'full' }), ['![A](./images/x.png){full}']);
   assert.deepEqual(planImageLayout('![A](./images/x.png){full}', { align: 'left', wrap: true }), ['![A](./images/x.png){left wrap}']);
   assert.deepEqual(planImageLayout('![A](./images/x.png){left wrap}', {}), ['![A](./images/x.png)'], 'clearing the layout');
+  assert.deepEqual(planImageLayout('![A](./images/x.png){full desktop}', { align: 'right', desktop: true }), ['![A](./images/x.png){right desktop}'], 'sow-505: desktop is written');
   assert.equal(planImageLayout('A paragraph.', { width: 'full' }), null, 'never over a paragraph');
   assert.equal(planImageLayout('![A](./x.png)\n\n![B](./y.png)', { width: 'full' }), null, 'never over two blocks');
   assert.deepEqual(imageBlockOf('![A](./images/x.png){right}'), { type: 'image', alt: 'A', url: './images/x.png', align: 'right' });
@@ -212,10 +226,12 @@ test('pastedImageName: a generic clipboard name gets a timestamp, a real name is
 
 // ---- the controls, the styles, and the wiring --------------------------------------------------------------------
 
-test('the image controls: six actions in three groups, pressed and disabled states follow the layout', () => {
-  assert.deepEqual(IMAGE_LAYOUT_GROUPS.flat().map((b) => b.action), ['natural', 'full', 'left', 'center', 'right', 'wrap']);
+test('the image controls: seven actions in four groups, pressed and disabled states follow the layout', () => {
+  assert.deepEqual(IMAGE_LAYOUT_GROUPS.flat().map((b) => b.action), ['natural', 'full', 'left', 'center', 'right', 'wrap', 'desktop']);
   const html = imageLayoutButtonsHtml({ align: 'left', wrap: true });
-  assert.equal((html.match(/data-il="/g) || []).length, 6);
+  assert.equal((html.match(/data-il="/g) || []).length, 7);
+  assert.ok(!/data-il="desktop"[^>]*aria-pressed/.test(html), 'Desktop only is not pressed by default');
+  assert.match(imageLayoutButtonsHtml({ desktop: true }), /data-il="desktop"[^>]*aria-pressed="true"/);
   assert.match(html, /data-il="natural"[^>]*aria-pressed="true"/);
   assert.match(html, /data-il="left"[^>]*aria-pressed="true"/);
   assert.match(html, /data-il="wrap"[^>]*aria-pressed="true"/);
@@ -229,7 +245,7 @@ test('the image controls: six actions in three groups, pressed and disabled stat
   assert.equal(imageLayoutDisabled({}, 'full'), false);
 });
 
-test('the five classes are styled in the published prose, the extension reader and the members-only body, in step', () => {
+test('the six classes are styled in the published prose, the extension reader and the members-only body, in step', () => {
   const prose = read('src/components/blog/Prose.astro');
   const shared = imageLayoutProseCss('.prose-gbti');
   for (const c of CLASSES) {
@@ -237,6 +253,12 @@ test('the five classes are styled in the published prose, the extension reader a
     assert.ok(shared.includes(`img.${c}`), `the shared rules style ${c}`);
   }
   assert.ok(prose.includes('.prose-gbti { display: flow-root; }'), 'the published container contains a trailing float');
+  // sow-505: desktop hides the image and a captioned figure inside the phone query, in both copies.
+  for (const css of [prose, shared]) {
+    const phone = css.slice(css.indexOf('@media (max-width: 640px)'));
+    assert.match(phone, /img\.img-desktop, \.prose-gbti figure\.img-desktop \{ display: none; \}/);
+    assert.doesNotMatch(css.slice(0, css.indexOf('@media (max-width: 640px)')), /img-desktop/, 'never hidden on a wide screen');
+  }
   assert.ok(shared.includes('.prose-gbti { display: flow-root; }'));
   // The published rules are kept by hand; the shared function is the reference. Compare the two rule by rule
   // so a change to one without the other reds here.
@@ -339,4 +361,14 @@ test('the Preview fits a pasted image before staging it and lands a dropped file
   assert.ok(src.includes("document.addEventListener('drop', (ev: DragEvent) => {"), 'a drop listener');
   assert.ok(src.includes('const plan = imagePastePlan(ev.dataTransfer);'), 'that asks the same planner');
   assert.ok(src.includes('void pasteImage(docOfEl(el), el, plan);\n  }, true);\n  // A dropped image file'), 'and lands through the same insert path');
+});
+
+// sow-505: the Preview's image bar reads the layout from the source line and hands it back on a click. A reader that
+// returned only width, align and wrap would drop desktop on the next Full width or Left click, and the doc editor
+// clears the old keys before writing the new layout, so it must clear desktop too or a toggle-off would not stick.
+test('desktop survives a Preview image bar click and toggles off in the doc editor', () => {
+  const pv = read('src/lib/preview-edit.ts');
+  assert.match(pv, /return b \? \{ width: b\.width, align: b\.align, wrap: b\.wrap, desktop: b\.desktop \} : \{\};/);
+  const ed = read('client-ui/src/elements/gbti-doc-editor.mjs');
+  assert.ok(ed.includes('delete b.width; delete b.align; delete b.wrap; delete b.desktop;'));
 });

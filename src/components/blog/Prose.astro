@@ -3,6 +3,9 @@
 // (source: .data/ops/design-ops/legacy-css/portfolio-lite-child__post.css):
 // ~1.2em body, deep-green blockquotes, monospace figcaptions, rounded media.
 import { dataBlocksCss } from '../../../client/src/content-blocks.mjs';
+// sow-504: the fonts a ```bars block can set its labels in (fonts: names). Vite hashes the files into /_astro/, so they
+// are served from this origin, inside the CSP; a browser fetches one only when a label on the page uses it.
+import '../../styles/specimen-fonts.css';
 // sow-453: the article component library (tags, bar, facts, button), styled from the V3 tokens in both themes.
 const blocksCss = dataBlocksCss('.prose-gbti', {
   fg: 'var(--fg)', soft: 'var(--fg-soft)', mute: 'var(--fg-mute)', line: 'var(--line)', line2: 'var(--line-2)', rest: 'var(--line-2)',
@@ -90,6 +93,8 @@ const blocksCss = dataBlocksCss('.prose-gbti', {
   @media (max-width: 640px) {
     .prose-gbti img.img-wrap.img-left:not(.img-full), .prose-gbti img.img-wrap.img-right:not(.img-full) { float: none; max-width: 100%; margin: 1.5em auto; }
     .prose-gbti figure.img-wrap.img-left:not(.img-full), .prose-gbti figure.img-wrap.img-right:not(.img-full) { float: none; max-width: 100%; margin: 1.5em auto; width: fit-content; }
+    /* sow-505: {desktop} hides an image (and a figure's caption with it) on a phone. */
+    .prose-gbti img.img-desktop, .prose-gbti figure.img-desktop { display: none; }
   }
   .prose-gbti figure { margin: 1.5em auto; text-align: center; }
   .prose-gbti figcaption { font-family: var(--f-mono); background: var(--tint); color: var(--fg-mute); font-size: 0.85rem; padding: 4px 8px; text-align: left; }

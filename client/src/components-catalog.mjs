@@ -105,9 +105,17 @@ export const COMPONENTS = Object.freeze([
     renders: 'Site, preview and reader: the cards in a grid that steps down to one column as the page narrows; on the site the pictures are resized like any article image. Cross-posts: each card as its picture, its name in bold linking to its page with its line, and its meta in italics.',
   },
   {
+    name: 'bars',
+    kind: 'fence',
+    purpose: 'A ranked bar chart drawn as text the reader can select: each row is a name and its number on one line with a full-width bar under it, scaled to the largest number (or to max:). Rows keep the order they are written in. caption: (above the rows), note: (below them), max: and fonts: are optional. With fonts: names, each name is set in the font it names (Roboto, Inter, Open Sans, Poppins, Montserrat, Google Sans, Geist, Lato, Source Sans, Noto Sans SC, and Arial, Helvetica, Helvetica Neue, Times New Roman, PingFang SC and Proxima Nova in open-source look-alikes), so a font ranking shows each font. A trailing * on a name is kept as a footnote mark. A number may end in %.',
+    syntax: `${F}bars\ncaption: <one line above the rows>\nmax: <number>\nfonts: names\n<name>: <number>\n<name>: <number>\nnote: <one line below the rows>\n${F}`,
+    example: `${F}bars\ncaption: Relative usage index, Roboto = 100.\nfonts: names\nRoboto: 100\nInter: 97\nOpen Sans: 64\nArial*: 48\nnote: * A system font, drawn in an open-source look-alike.\n${F}`,
+    renders: 'Site and preview: the chart in a bordered card, names in their own fonts when fonts: names is set. Extension reader: the same chart with the names in the body font. Cross-posts: the caption and note in italics and each row as a bullet with its number in bold.',
+  },
+  {
     name: 'image layout',
     kind: 'suffix',
-    purpose: `Place an image. Add words in braces after the image line: ${IMAGE_LAYOUT_WORDS.join(', ')} (wrap goes with left or right).`,
+    purpose: `Place an image. Add words in braces after the image line: ${IMAGE_LAYOUT_WORDS.join(', ')} (wrap goes with left or right; desktop hides the image on a phone, with its caption).`,
     syntax: '![alt text](./images/name.webp){<words>}',
     example: '![A dashboard screenshot](./images/dashboard.webp){full}',
     renders: 'Site, preview and reader: the layout. Cross-posts: the image, with the brace words shown as text after it.',

@@ -347,7 +347,7 @@ export async function initPreviewEdit(ctx: PreviewEditContext) {
       imageTools: {
         layoutOf: (el: HTMLElement) => {
           const b: any = imageBlockOf(sourceOf(docOfEl(el), el));
-          return b ? { width: b.width, align: b.align, wrap: b.wrap } : {};
+          return b ? { width: b.width, align: b.align, wrap: b.wrap, desktop: b.desktop } : {}; // desktop: sow-505, or a click would drop it
         },
         onLayout: (el: HTMLElement, layout: any) => {
           const doc = docOfEl(el);

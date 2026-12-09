@@ -126,10 +126,10 @@ export function splitParagraphEmbeds(p) {
 
 /**
  * Image layout words. `![alt](url){full}` parses as an image node followed by a text node beginning "{full}"; the
- * words become the image's classes (img-full, img-left, img-center, img-right, img-wrap: client/src/image-attrs.mjs)
+ * words become the image's classes (img-full, img-left, img-center, img-right, img-wrap, img-desktop: image-attrs.mjs)
  * and the braces leave the text. Braces carrying anything else are not layout and stay exactly as written. Astro
  * keeps className through its image optimiser, so the built <img> carries the class; the sanitizer admits these
- * five classes on an image and nothing else. Applies to EVERY source, not only comments: it is how an author's
+ * six classes on an image and nothing else. Applies to EVERY source, not only comments: it is how an author's
  * Preview choice (full width, align left, wrap) reaches the published article.
  */
 export function applyImageLayouts(paragraph) {

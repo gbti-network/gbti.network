@@ -1,0 +1,33 @@
+/* sow-504: the specimen fonts a ```bars block draws its labels in (fonts: names). Registry and the reasons for the
+   six look-alikes: client/src/specimen-fonts.mjs. One weight, Latin letters only, served from gbti.network because the
+   CSP allows fonts from this origin alone. A browser downloads a file only when a label on the page uses its class.
+   Sources: the ten Google Fonts families from the Google Fonts css2 API, latin subset (fonts.gstatic.com); Liberation
+   Sans and Liberation Serif from the Liberation 2 fonts, and Nimbus Sans from ArtifexSoftware/urw-base35-fonts, both
+   cut to Latin-1 plus common punctuation and converted to WOFF2. test/bars-block.test.mjs keeps this file in step
+   with the registry. */
+@font-face { font-family: "GBTI Specimen Roboto"; src: url("../assets/specimen-fonts/roboto.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Inter"; src: url("../assets/specimen-fonts/inter.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Open Sans"; src: url("../assets/specimen-fonts/open-sans.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Poppins"; src: url("../assets/specimen-fonts/poppins.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Montserrat"; src: url("../assets/specimen-fonts/montserrat.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Google Sans"; src: url("../assets/specimen-fonts/google-sans.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Geist"; src: url("../assets/specimen-fonts/geist.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Lato"; src: url("../assets/specimen-fonts/lato.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Source Sans 3"; src: url("../assets/specimen-fonts/source-sans-3.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Noto Sans SC"; src: url("../assets/specimen-fonts/noto-sans-sc.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Liberation Sans"; src: url("../assets/specimen-fonts/liberation-sans.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Liberation Serif"; src: url("../assets/specimen-fonts/liberation-serif.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "GBTI Specimen Nimbus Sans"; src: url("../assets/specimen-fonts/nimbus-sans.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+.gbti-font-roboto { font-family: "GBTI Specimen Roboto", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-inter { font-family: "GBTI Specimen Inter", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-open-sans { font-family: "GBTI Specimen Open Sans", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-poppins { font-family: "GBTI Specimen Poppins", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-montserrat { font-family: "GBTI Specimen Montserrat", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-google-sans { font-family: "GBTI Specimen Google Sans", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-geist { font-family: "GBTI Specimen Geist", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-lato { font-family: "GBTI Specimen Lato", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-source-sans-3 { font-family: "GBTI Specimen Source Sans 3", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-noto-sans-sc { font-family: "GBTI Specimen Noto Sans SC", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-liberation-sans { font-family: "GBTI Specimen Liberation Sans", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
+.gbti-font-liberation-serif { font-family: "GBTI Specimen Liberation Serif", Georgia, serif; font-weight: 400; }
+.gbti-font-nimbus-sans { font-family: "GBTI Specimen Nimbus Sans", var(--f-sans, system-ui, sans-serif); font-weight: 400; }
