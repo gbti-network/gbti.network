@@ -13,7 +13,9 @@
 // Every other line is a row, `label: number`, split at its LAST colon so a label may hold one. Rows keep the order
 // they are written in. Bars are scaled to the largest value, or to `max:` when the block gives one. A number may end
 // in % ("48%"); the value shows exactly as written. `fonts: names` sets each label in the font it names, from the
-// closed list in specimen-fonts.mjs; a name the list lacks shows in the body font, and the checker says so.
+// closed list in specimen-fonts.mjs; a name the list lacks shows in the body font, and the checker says so. The chart
+// then carries gbti-bars-fonts, which draws each name and its number at twice the plain size (owner, 2026-12-09: "We want
+// the fonts on the bar chart 2x larger"), so the typefaces can be told apart.
 //
 // A bar's length is one of the existing gbti-bar-w-<0..100> classes, because the site sanitizer admits no inline
 // width. The output uses only classes the sanitizer admits (src/lib/markdown-sanitize.mjs).
@@ -68,7 +70,7 @@ export function renderBars(body) {
   const b = parseBars(body);
   if (!b.rows.length) return null;
   const fonts = b.fonts === 'names';
-  return '<div class="gbti-bars">'
+  return `<div class="gbti-bars${fonts ? ' gbti-bars-fonts' : ''}">`
     + (b.caption ? `<div class="gbti-bars-caption">${esc(b.caption)}</div>` : '')
     + b.rows.map((r) => {
       const font = fonts ? specimenClass(r.label) : '';
@@ -117,6 +119,8 @@ ${s} .gbti-bars-label{min-width:0;overflow-wrap:anywhere}
 ${s} .gbti-bars-value{flex:none;font-family:${t.mono};font-size:13px;font-weight:600;color:${t.fg}}
 ${s} .gbti-bars-track{display:block;height:20px;margin-top:5px;border-radius:4px;overflow:hidden;background:${t.rest}}
 ${s} .gbti-bars-fill{display:block;height:100%;border-radius:0 4px 4px 0;background:${t.green}}
+${s} .gbti-bars-fonts .gbti-bars-head{font-size:30px;line-height:1.25}
+${s} .gbti-bars-fonts .gbti-bars-value{font-size:26px}
 ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line-height:1.5;color:${t.mute}}
 @media (max-width: 640px){${s} .gbti-bars{padding:20px 16px 16px}}`;
 }

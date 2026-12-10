@@ -18552,7 +18552,7 @@ function renderBars(body) {
   const b = parseBars(body);
   if (!b.rows.length) return null;
   const fonts = b.fonts === "names";
-  return '<div class="gbti-bars">' + (b.caption ? `<div class="gbti-bars-caption">${esc4(b.caption)}</div>` : "") + b.rows.map((r) => {
+  return `<div class="gbti-bars${fonts ? " gbti-bars-fonts" : ""}">` + (b.caption ? `<div class="gbti-bars-caption">${esc4(b.caption)}</div>` : "") + b.rows.map((r) => {
     const font = fonts ? specimenClass(r.label) : "";
     return `<div class="gbti-bars-row"><div class="gbti-bars-head"><span class="gbti-bars-label${font ? ` ${font}` : ""}">${esc4(r.label)}</span> <span class="gbti-bars-value">${esc4(r.raw)}</span></div><span class="gbti-bars-track"><span class="gbti-bars-fill gbti-bar-w-${r.w}"></span></span></div>`;
   }).join("") + (b.note ? `<div class="gbti-bars-note">${esc4(b.note)}</div>` : "") + "</div>";

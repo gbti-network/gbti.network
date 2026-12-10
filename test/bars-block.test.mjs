@@ -69,14 +69,15 @@ test('bars: is a known data block; rows keep their order and scale to the larges
 
 test('bars: the preview draws each row as a name, its number and a bar; names in their fonts with fonts: names', () => {
   const html = renderMarkdown(BARS);
-  assert.match(html, /^<div class="gbti-bars"><div class="gbti-bars-caption">Relative usage index, Roboto = 100\. Not a percentage of websites\.<\/div>/);
+  assert.match(html, /^<div class="gbti-bars gbti-bars-fonts"><div class="gbti-bars-caption">Relative usage index, Roboto = 100\. Not a percentage of websites\.<\/div>/);
   assert.equal((html.match(/<div class="gbti-bars-row">/g) || []).length, 4);
   assert.match(html, /<span class="gbti-bars-label gbti-font-roboto">Roboto<\/span> <span class="gbti-bars-value">100<\/span><\/div><span class="gbti-bars-track"><span class="gbti-bars-fill gbti-bar-w-100"><\/span><\/span>/);
   assert.match(html, /<span class="gbti-bars-label gbti-font-liberation-sans">Arial\*<\/span>/, 'Arial is drawn in its look-alike');
   assert.match(html, /<span class="gbti-bars-label gbti-font-liberation-serif">Times New Roman\*<\/span>/);
   assert.match(html, /<div class="gbti-bars-note">\* A system or commercial font, drawn in an open-source look-alike\.<\/div><\/div>$/);
   const plain = blocks.renderDataBlock('bars', 'Roboto: 100\nComic Sans: 3');
-  assert.doesNotMatch(plain, /gbti-font-/, 'without fonts: names every name is in the body font');
+  assert.doesNotMatch(plain, /gbti-font-|gbti-bars-fonts/, 'without fonts: names every name is in the body font, at the plain size');
+  assert.match(plain, /^<div class="gbti-bars">/);
   assert.match(blocks.renderDataBlock('bars', 'fonts: names\nComic Sans: 3'), /<span class="gbti-bars-label">Comic Sans<\/span>/, 'an unknown font gets no class');
   assert.match(blocks.renderDataBlock('bars', 'A <b>: 1'), /A &lt;b&gt;/, 'a label is text, never markup');
   assert.equal(blocks.renderDataBlock('bars', 'caption: Nothing\nnote: here'), null, 'no rows, no chart');
@@ -84,7 +85,8 @@ test('bars: the preview draws each row as a name, its number and a bar; names in
 
 test('bars: the published page keeps every class and the font classes after sanitizing', async () => {
   const html = await published(DOC);
-  for (const cls of ['gbti-bars', 'gbti-bars-caption', 'gbti-bars-row', 'gbti-bars-head', 'gbti-bars-note']) assert.match(html, new RegExp(`<div class="${cls}">`), cls);
+  assert.match(html, /<div class="gbti-bars gbti-bars-fonts">/, 'the font chart keeps its size class');
+  for (const cls of ['gbti-bars-caption', 'gbti-bars-row', 'gbti-bars-head', 'gbti-bars-note']) assert.match(html, new RegExp(`<div class="${cls}">`), cls);
   assert.match(html, /<span class="gbti-bars-label gbti-font-roboto">Roboto<\/span> <span class="gbti-bars-value">100<\/span>/);
   assert.match(html, /<span class="gbti-bars-fill gbti-bar-w-48"><\/span>/);
   assert.match(html, /<p>After\.<\/p>/);
@@ -138,6 +140,13 @@ test('bars: the shared stylesheet styles every class the block emits, in the sit
   assert.match(css, /\.x \.gbti-bars-track\{[^}]*height:20px;margin-top:5px;[^}]*background:R\}/, 'board B: a 20 px bar on a faint track');
   assert.match(css, /\.x \.gbti-bars-fill\{[^}]*border-radius:0 4px 4px 0;background:G\}/, 'board B: the fill is green with a rounded end');
   assert.doesNotMatch(css.match(/\.x \.gbti-bars-value\{[^}]*\}/)[0], /:G[;}]/, 'text wears text tokens, never the bar green');
+  const big = blocks.renderDataBlock('bars', 'fonts: names\nRoboto: 2') || '';
+  assert.match(big, /^<div class="gbti-bars gbti-bars-fonts">/, 'fonts: names marks the chart');
+  const px = (re) => Number((css.match(re) || [])[1]);
+  const plainHead = px(/\.x \.gbti-bars-head\{[^}]*font-size:(\d+)px/), plainValue = px(/\.x \.gbti-bars-value\{[^}]*font-size:(\d+)px/);
+  assert.equal(px(/\.x \.gbti-bars-fonts \.gbti-bars-head\{[^}]*font-size:(\d+)px/), 2 * plainHead, 'a font chart draws its names at twice the plain size (owner, 2026-12-09)');
+  assert.equal(px(/\.x \.gbti-bars-fonts \.gbti-bars-value\{[^}]*font-size:(\d+)px/), 2 * plainValue, 'and each number with its name');
+  assert.ok(plainHead > 0 && plainValue > 0, 'the plain sizes were read');
   for (const p of ['client-ui/src/elements/gbti-reader.mjs', 'src/components/blog/Prose.astro']) {
     const src = read(p);
     const call = src.slice(src.indexOf('dataBlocksCss('), src.indexOf('dataBlocksCss(') + 600);

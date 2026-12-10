@@ -1987,7 +1987,7 @@ ${s} .gbti-row-caption{margin-top:8px;padding:4px 8px;font-family:${t.mono};font
     const b = parseBars(body);
     if (!b.rows.length) return null;
     const fonts = b.fonts === "names";
-    return '<div class="gbti-bars">' + (b.caption ? `<div class="gbti-bars-caption">${esc5(b.caption)}</div>` : "") + b.rows.map((r) => {
+    return `<div class="gbti-bars${fonts ? " gbti-bars-fonts" : ""}">` + (b.caption ? `<div class="gbti-bars-caption">${esc5(b.caption)}</div>` : "") + b.rows.map((r) => {
       const font = fonts ? specimenClass(r.label) : "";
       return `<div class="gbti-bars-row"><div class="gbti-bars-head"><span class="gbti-bars-label${font ? ` ${font}` : ""}">${esc5(r.label)}</span> <span class="gbti-bars-value">${esc5(r.raw)}</span></div><span class="gbti-bars-track"><span class="gbti-bars-fill gbti-bar-w-${r.w}"></span></span></div>`;
     }).join("") + (b.note ? `<div class="gbti-bars-note">${esc5(b.note)}</div>` : "") + "</div>";
@@ -2001,6 +2001,8 @@ ${s} .gbti-bars-label{min-width:0;overflow-wrap:anywhere}
 ${s} .gbti-bars-value{flex:none;font-family:${t.mono};font-size:13px;font-weight:600;color:${t.fg}}
 ${s} .gbti-bars-track{display:block;height:20px;margin-top:5px;border-radius:4px;overflow:hidden;background:${t.rest}}
 ${s} .gbti-bars-fill{display:block;height:100%;border-radius:0 4px 4px 0;background:${t.green}}
+${s} .gbti-bars-fonts .gbti-bars-head{font-size:30px;line-height:1.25}
+${s} .gbti-bars-fonts .gbti-bars-value{font-size:26px}
 ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line-height:1.5;color:${t.mute}}
 @media (max-width: 640px){${s} .gbti-bars{padding:20px 16px 16px}}`;
   }
