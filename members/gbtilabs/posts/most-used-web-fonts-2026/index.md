@@ -1,8 +1,9 @@
 ---
 title: "The Most Used Web Fonts in 2026"
 slug: most-used-web-fonts-2026
-status: draft
+status: published
 visibility: public
+publishedAt: 2026-12-09
 excerpt: "We combined six 2026 sources into one ranking of the fonts websites use. Roboto and Inter finished almost level, ahead of Open Sans and Arial. All 15 fonts appear on mock social cards."
 categories:
   - design
@@ -55,9 +56,13 @@ Five are system fonts. **Proxima Nova** is a commercial font, which a site pays 
 Defaults and free licenses explain much of this list. **Roboto** is the default font on Android and ChromeOS, and Google recommends it for apps built with its Material Design style.[^1] **Geist** comes from Vercel, the company behind the website toolkit Next.js, and every new Next.js project starts with it.[^2] **Inter** was drawn for computer screens, and its designer gives it away under an open license.[^3] **Arial**, **Helvetica** and **Times New Roman** cost a site nothing at all, because they come installed on Windows or Apple devices and need no font file.
 
 ```callout info
-**How we ranked these fonts.** We combined six sources from 2026: [Google Fonts Analytics](https://fonts.google.com/analytics), the [HTTP Archive Web Almanac](https://almanac.httparchive.org/en/2025/fonts), [Fonts Over Time](https://fontsovertime.com/), [Webaloha](https://webaloha.co/fonts-used-by-top-websites-2026/), [Muzli](https://muz.li/blog/font-pairings-2026/) and [Emblematic](https://emblematic.dev/reports/state-of-web-design-2026).
-In each source, the most used font got 100 points and every other font got points in proportion to its use. A font missing from a source's list got half the smallest value on that list. A source that cannot see a kind of font at all (Google Fonts cannot send **Arial**, for example) was left out of that font's average.
-We weighted Google Fonts, the Web Almanac and Fonts Over Time at 25% each, Webaloha at 10%, and Muzli and Emblematic at 7.5% each, then set **Roboto** to 100. So **Inter**'s 97 means 97% of **Roboto**'s result, not 97% of websites.
+**How we ranked these fonts.** Our rankings draw on six sources: [Google Fonts Analytics](https://fonts.google.com/analytics), the [HTTP Archive Web Almanac](https://almanac.httparchive.org/en/2025/fonts), [Fonts Over Time](https://fontsovertime.com/), [Webaloha](https://webaloha.co/fonts-used-by-top-websites-2026/), [Muzli](https://muz.li/blog/font-pairings-2026/), and [Emblematic](https://emblematic.dev/reports/state-of-web-design-2026).
+
+Within each source, the most popular font received 100 points, with remaining fonts scored proportionally. Fonts absent from a source received half its lowest reported score. Sources unable to measure a particular font were excluded from that font's calculation.
+
+Google Fonts, the Web Almanac, and Fonts Over Time each received a 25% weighting, followed by Webaloha at 10%, and Muzli and Emblematic at 7.5% each.
+
+Final scores were normalized against **Roboto** at 100. A score of 97 for **Inter** represents 97% of Roboto's composite score, rather than usage across 97% of websites.
 ```
 
 ## The 15 fonts on mock social cards
