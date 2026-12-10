@@ -12,6 +12,7 @@ tags:
   - web-design
   - google-fonts
   - research
+coverImage: ./images/most-used-web-fonts-2026-cover.webp
 layout: journal
 featured: false
 type: post
@@ -238,4 +239,4 @@ For a weekly roundup of what the network publishes, scroll down to the "Get the 
 [^15]: Photo on the Lato cards: "Aerial View Photography of a Turquoise Beach" by Jess Loiterton on [Pexels](https://www.pexels.com/photo/aerial-view-photography-of-a-turquoise-beach-4784200/).
 [^16]: Photo on the Source Sans cards: "Serene Mountain Stream Flowing Through Rocks" by Carsten Ruthemann on [Pexels](https://www.pexels.com/photo/serene-mountain-stream-flowing-through-rocks-34444188/).
 [^17]: Photo on the Proxima Nova cards: "Starry Night Sky" by Felix Mittermeier on [Pexels](https://www.pexels.com/photo/starry-night-sky-1205301/).
-[^18]: Photo on the Times New Roman cards: "Historic Library Interior with Bookshelves" by Thomas balabaud on [Pexels](https://www.pexels.com/photo/historic-library-interior-with-bookshelves-37340932/).
+[^18]: Photo on the Times New Roman cards: "Historic Library Interior with Bookshelves" by Thomas balabaud on [Pexels](https://www.pexels.com/photo/historic-library-interior-with-bookshelves-37340932/). Cover photo: "Closeup Photo of White Typewriter Keys" by Enzo Abramo on [Pexels](https://www.pexels.com/photo/closeup-photo-of-white-typewriter-keys-1298626/), with the title band added.
