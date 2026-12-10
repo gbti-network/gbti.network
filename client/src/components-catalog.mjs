@@ -105,6 +105,14 @@ export const COMPONENTS = Object.freeze([
     renders: 'Site, preview and reader: the cards in a grid that steps down to one column as the page narrows; on the site the pictures are resized like any article image. Cross-posts: each card as its picture, its name in bold linking to its page with its line, and its meta in italics.',
   },
   {
+    name: 'row',
+    kind: 'fence',
+    purpose: 'Two or three pictures side by side in one row, at one shared height, together filling the article column, such as a tall and a wide version of the same design. On a phone they stack, each full width, in the order written. Each picture is an ordinary image line, ./images/<file> beside the article, an https address or a site path; caption: (optional, plain text) shows once under the row. Put a footnote marker in the paragraph above, not in the caption.',
+    syntax: `${F}row\n![<alt text>](./images/<file>.webp)\n![<alt text>](./images/<file>.webp)\ncaption: <one line>\n${F}`,
+    example: `${F}row\n![Tall story card for Roboto over a mountain lake at dawn](./images/roboto-9x16.webp)\n![Wide post card for Roboto over the same lake](./images/roboto-16x9.webp)\ncaption: Roboto on a 9:16 story card and a 16:9 post card.\n${F}`,
+    renders: 'Site, preview and reader: the pictures in one row at one height, stacked on a phone; on the site they are resized like any article image. Cross-posts: each picture on its own, then the caption in italics.',
+  },
+  {
     name: 'bars',
     kind: 'fence',
     purpose: 'A ranked bar chart drawn as text the reader can select: each row is a name and its number on one line with a full-width bar under it, scaled to the largest number (or to max:). Rows keep the order they are written in. caption: (above the rows), note: (below them), max: and fonts: are optional. With fonts: names, each name is set in the font it names (Roboto, Inter, Open Sans, Poppins, Montserrat, Google Sans, Geist, Lato, Source Sans, Noto Sans SC, and Arial, Helvetica, Helvetica Neue, Times New Roman, PingFang SC and Proxima Nova in open-source look-alikes), so a font ranking shows each font. A trailing * on a name is kept as a footnote mark. A number may end in %.',

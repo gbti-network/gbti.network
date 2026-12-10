@@ -137,7 +137,7 @@ export const TOOLS = [
   // sow-453 (owner, 2026-10-13): writers' agents list the article component library instead of guessing at it.
   {
     name: 'list_components',
-    description: 'List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.',
+    description: 'List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, row, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.',
     inputSchema: obj({}),
     handler: () => listComponents(),
   },

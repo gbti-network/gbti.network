@@ -18772,6 +18772,53 @@ function cardsWarnings(text, meta3 = "") {
   return out;
 }
 
+// client/src/content-row.mjs
+var ROW_MAX = 3;
+var ROW_IMAGE_LINE = /^!\[([^\]]*)\]\(\s*([^\s)]+)\s*\)$/;
+function parseRow(body) {
+  const r = { images: [], caption: "", bad: [], unknown: [] };
+  for (const raw of String(body ?? "").split("\n")) {
+    const l = raw.trim();
+    if (!l) continue;
+    if (l.startsWith("![")) {
+      const m = l.match(ROW_IMAGE_LINE);
+      if (!m) {
+        r.bad.push({ line: l, why: "form" });
+        continue;
+      }
+      if (!cardImageSrcOk(m[2])) {
+        r.bad.push({ line: m[2], why: "src" });
+        continue;
+      }
+      r.images.push({ alt: m[1].trim(), src: m[2] });
+      continue;
+    }
+    const i = l.indexOf(":");
+    if (i > 0 && l.slice(0, i).trim().toLowerCase() === "caption") {
+      r.caption = l.slice(i + 1).trim();
+      continue;
+    }
+    r.unknown.push(l);
+  }
+  return r;
+}
+function rowWarnings(text) {
+  const out = [];
+  const p = parseRow(text);
+  if (p.images.length < 2) out.push("row needs two or three image lines, each ![alt text](./images/<file>)");
+  if (p.images.length > ROW_MAX) out.push(`row has ${p.images.length} images; only the first ${ROW_MAX} show`);
+  for (const b of p.bad) {
+    out.push(b.why === "form" ? `row line "${b.line}" starts like an image but is not ![alt text](path); it is left out` : `row image "${b.line}" is not an https address, a site path or a ./images/ file; it is left out`);
+  }
+  for (const u of p.unknown) out.push(`row line "${u}" is not an image line or caption:; it is left out`);
+  p.images.forEach((im, i) => {
+    if (!im.alt) out.push(`row image ${i + 1} has no alt text; describe the picture between the [ ]`);
+  });
+  if (/\[[^\]]*\]\([^)]*\)/.test(p.caption)) out.push("row caption has a markdown link, which shows as text; the caption is plain text");
+  if (/\[\^[^\]]+\]/.test(p.caption)) out.push("row caption has a footnote marker, which shows as text; put it in the paragraph above");
+  return out;
+}
+
 // client/src/specimen-fonts.mjs
 var SPECIMEN_FONTS = Object.freeze([
   { name: "Roboto", file: "roboto", family: "Roboto" },
@@ -18867,7 +18914,7 @@ function barsWarnings(text, meta3 = "") {
 }
 
 // client/src/content-blocks.mjs
-var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars"];
+var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row"];
 var lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 function parsePercent(v) {
   const m = String(v ?? "").trim().match(/^(\d{1,3})\s*%$/);
@@ -19114,6 +19161,7 @@ function checkComponentBlocks(md) {
       }
     }
     if (name === "cards") for (const m of cardsWarnings(text, meta3)) warn(m);
+    if (name === "row") for (const m of rowWarnings(text)) warn(m);
     if (name === "bars") for (const m of barsWarnings(text, meta3)) warn(m);
     i = j;
   }
@@ -21167,6 +21215,22 @@ ${F}`,
     renders: "Site, preview and reader: the cards in a grid that steps down to one column as the page narrows; on the site the pictures are resized like any article image. Cross-posts: each card as its picture, its name in bold linking to its page with its line, and its meta in italics."
   },
   {
+    name: "row",
+    kind: "fence",
+    purpose: "Two or three pictures side by side in one row, at one shared height, together filling the article column, such as a tall and a wide version of the same design. On a phone they stack, each full width, in the order written. Each picture is an ordinary image line, ./images/<file> beside the article, an https address or a site path; caption: (optional, plain text) shows once under the row. Put a footnote marker in the paragraph above, not in the caption.",
+    syntax: `${F}row
+![<alt text>](./images/<file>.webp)
+![<alt text>](./images/<file>.webp)
+caption: <one line>
+${F}`,
+    example: `${F}row
+![Tall story card for Roboto over a mountain lake at dawn](./images/roboto-9x16.webp)
+![Wide post card for Roboto over the same lake](./images/roboto-16x9.webp)
+caption: Roboto on a 9:16 story card and a 16:9 post card.
+${F}`,
+    renders: "Site, preview and reader: the pictures in one row at one height, stacked on a phone; on the site they are resized like any article image. Cross-posts: each picture on its own, then the caption in italics."
+  },
+  {
     name: "bars",
     kind: "fence",
     purpose: "A ranked bar chart drawn as text the reader can select: each row is a name and its number on one line with a full-width bar under it, scaled to the largest number (or to max:). Rows keep the order they are written in. caption: (above the rows), note: (below them), max: and fonts: are optional. With fonts: names, each name is set in the font it names (Roboto, Inter, Open Sans, Poppins, Montserrat, Google Sans, Geist, Lato, Source Sans, Noto Sans SC, and Arial, Helvetica, Helvetica Neue, Times New Roman, PingFang SC and Proxima Nova in open-source look-alikes), so a font ranking shows each font. A trailing * on a name is kept as a footnote mark. A number may end in %.",
@@ -21279,7 +21343,7 @@ var TOOLS = [
   // sow-453 (owner, 2026-10-13): writers' agents list the article component library instead of guessing at it.
   {
     name: "list_components",
-    description: "List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.",
+    description: "List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, row, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.",
     inputSchema: obj({}),
     handler: () => listComponents()
   },

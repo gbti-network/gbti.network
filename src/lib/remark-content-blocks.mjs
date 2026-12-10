@@ -10,6 +10,7 @@ import { splitImageSuffix, imageLayoutClasses } from '../../client/src/image-att
 import { splitListSuffix, listStyleClass } from '../../client/src/list-attrs.mjs';
 import { DATA_BLOCKS, renderDataBlock, sortListPlaceholder, audioBaseFor, parseFaq, faqItemOpen, FAQ_OPEN, FAQ_ITEM_CLOSE, FAQ_CLOSE } from '../../client/src/content-blocks.mjs';
 import { parseCards, cardsOpen, cardOpen, cardClose, cardBodyHtml, CARD_MEDIA_OPEN, CARD_MEDIA_CLOSE, CARDS_CLOSE } from '../../client/src/content-cards.mjs'; // sow-497 // sow-453: tags, bar, facts, button      // - a {square} -> <ul class="list-square"> (sow-322)
+import { parseRow, ROW_MAX, ROW_OPEN, ROW_ITEM_OPEN, ROW_ITEM_CLOSE, rowClose } from '../../client/src/content-row.mjs'; // sow-506: ```row
 
 const CALLOUT_VARIANTS = ['info', 'note', 'warning', 'tip'];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -253,6 +254,23 @@ function cardsNodes(value, meta) {
   return out;
 }
 
+// sow-506: a ```row block, built like cards: raw HTML around a REAL image node per item, so each picture is resized and
+// served from /_astro/ with its width and height (which balanceImageRows reads to give the pictures one height).
+function rowNodes(value) {
+  const p = parseRow(value);
+  const imgs = p.images.slice(0, ROW_MAX);
+  if (!imgs.length) return null;
+  const out = [];
+  let html = ROW_OPEN;
+  for (const im of imgs) {
+    out.push({ type: 'html', value: html + ROW_ITEM_OPEN });
+    out.push({ type: 'image', url: im.src, alt: im.alt, title: null });
+    html = ROW_ITEM_CLOSE;
+  }
+  out.push({ type: 'html', value: html + rowClose(p.caption) });
+  return out;
+}
+
 export function remarkContentBlocks() {
   const proc = this; // the processor (unified binds it), for parsing an faq answer with the page's own parser
   return (tree, file) => {
@@ -279,6 +297,10 @@ export function remarkContentBlocks() {
         }
         if (n && n.type === 'code' && n.lang === 'cards') {
           const rep = cardsNodes(n.value, n.meta);
+          if (rep) { node.children.splice(i, 1, ...rep); i += rep.length - 1; continue; }
+        }
+        if (n && n.type === 'code' && n.lang === 'row') {
+          const rep = rowNodes(n.value);
           if (rep) { node.children.splice(i, 1, ...rep); i += rep.length - 1; continue; }
         }
         if (n && n.type === 'code' && (n.lang === 'callout' || n.lang === 'embed')) {

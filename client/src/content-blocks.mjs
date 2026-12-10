@@ -9,9 +9,10 @@
 
 import { AUDIO_PROVIDERS, PROVIDER_NAMES, DEFAULT_LINK_LABELS, audioEmbed, embedProblem } from './audio-embed.mjs';
 import { renderCards, cardsToMarkdown, cardsWarnings, cardsCss } from './content-cards.mjs'; // sow-497: ```cards
+import { renderRow, rowToMarkdown, rowWarnings, rowCss } from './content-row.mjs'; // sow-506: ```row
 import { renderBars, barsToMarkdown, barsWarnings, barsCss } from './content-bars.mjs'; // sow-504: ```bars
 
-export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars']; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504
+export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars', 'row']; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504; row: sow-506
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lines = (body) => String(body ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -384,6 +385,7 @@ export function renderDataBlock(name, body, meta = '', opts = {}) {
   if (name === 'faq') return renderFaq(body, opts.answerHtml); // opts.answerHtml: the preview's nested renderer
   if (name === 'audio') return renderAudio(body, meta, opts);
   if (name === 'cards') return renderCards(body, meta);
+  if (name === 'row') return renderRow(body);
   if (name === 'bars') return renderBars(body);
   if (name === 'tags') {
     const { tags } = parseTags(body);
@@ -438,6 +440,7 @@ export function dataBlockToMarkdown(name, body, meta = '', opts = {}) {
     return a.link && a.link !== target ? `${out} · [${audioLinkLabel(a.link, a.linkLabel)}](${a.link})` : out;
   }
   if (name === 'cards') return cardsToMarkdown(body, meta); // each card's picture, its linked name in bold, its meta
+  if (name === 'row') return rowToMarkdown(body); // each picture on its own, then the caption in italics
   if (name === 'bars') return barsToMarkdown(body); // the caption, every row with its number, the note
   if (name === 'tags') return parseTags(body).tags.map((t) => `_${t}_`).join(' · ');
   if (name === 'bar') {
@@ -565,6 +568,7 @@ export function checkComponentBlocks(md) {
       }
     }
     if (name === 'cards') for (const m of cardsWarnings(text, meta)) warn(m);
+    if (name === 'row') for (const m of rowWarnings(text)) warn(m);
     if (name === 'bars') for (const m of barsWarnings(text, meta)) warn(m);
     i = j;
   }
@@ -650,6 +654,7 @@ ${s} .gbti-faq-a p{margin:0 0 10px}
 ${s} .gbti-faq-a ul{margin:0 0 10px}
 ${s} .gbti-faq-a > :last-child{margin-bottom:0}
 ${cardsCss(s, t)}
+${rowCss(s, t)}
 ${barsCss(s, t)}
 ${s} .gbti-audio{margin:1.2em 0}
 ${s} > .gbti-audio:first-child{margin-top:14px}

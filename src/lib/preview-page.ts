@@ -17,6 +17,7 @@
 import { initToc, initCarousel, slugifyHeading } from './pd-enhance.mjs';
 import { enhanceSortList } from './sort-list.mjs';
 import { enhanceAudioCards } from '../../client/src/audio-card.mjs'; // an ```audio card's play button and progress line
+import { balanceImageRows } from '../../client/src/content-row.mjs'; // sow-506: a ```row block's pictures share one height
 import {
   normalizeGallery, hasCaptions, resolveGalleryStyle, buildToc,
   repoUrl as findRepo, resolvePrimaryCta, railLinks, linkLabel, isLockedLink, resolveHeroForType, iconForUrl,
@@ -424,6 +425,7 @@ export async function initWorkbenchPreview() {
     bodyEl.innerHTML = draft.__html || '';
     enhanceSortList(bodyEl); // sow-452: a ```directory block gets its sort bar here too
     enhanceAudioCards(bodyEl); // the podcast card, as on the article page
+    balanceImageRows(bodyEl); // sow-506: as on the article page; the preview's images carry no size, so on load
   };
 
   // Contents rail. The published page reuses the ids Astro generated at build; the client-side renderer

@@ -18429,6 +18429,48 @@ function renderCards(body, meta3 = "") {
   return cardsOpen(p.cols) + cards.map((c) => cardOpen(c) + (c.image ? img(c.image) : "") + cardBodyHtml(c) + cardClose(c)).join("") + CARDS_CLOSE;
 }
 
+// client/src/content-row.mjs
+var esc3 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var ROW_MAX = 3;
+var ROW_IMAGE_LINE = /^!\[([^\]]*)\]\(\s*([^\s)]+)\s*\)$/;
+function parseRow(body) {
+  const r = { images: [], caption: "", bad: [], unknown: [] };
+  for (const raw of String(body ?? "").split("\n")) {
+    const l = raw.trim();
+    if (!l) continue;
+    if (l.startsWith("![")) {
+      const m = l.match(ROW_IMAGE_LINE);
+      if (!m) {
+        r.bad.push({ line: l, why: "form" });
+        continue;
+      }
+      if (!cardImageSrcOk(m[2])) {
+        r.bad.push({ line: m[2], why: "src" });
+        continue;
+      }
+      r.images.push({ alt: m[1].trim(), src: m[2] });
+      continue;
+    }
+    const i = l.indexOf(":");
+    if (i > 0 && l.slice(0, i).trim().toLowerCase() === "caption") {
+      r.caption = l.slice(i + 1).trim();
+      continue;
+    }
+    r.unknown.push(l);
+  }
+  return r;
+}
+var ROW_OPEN = '<div class="gbti-row"><div class="gbti-row-items">';
+var ROW_ITEM_OPEN = '<span class="gbti-row-item">';
+var ROW_ITEM_CLOSE = "</span>";
+var rowClose = (caption) => "</div>" + (caption ? `<div class="gbti-row-caption">${esc3(caption)}</div>` : "") + "</div>";
+function renderRow(body) {
+  const p = parseRow(body);
+  const imgs = p.images.slice(0, ROW_MAX);
+  if (!imgs.length) return null;
+  return ROW_OPEN + imgs.map((im) => `${ROW_ITEM_OPEN}<img src="${esc3(im.src)}" alt="${esc3(im.alt)}" loading="lazy">${ROW_ITEM_CLOSE}`).join("") + rowClose(p.caption);
+}
+
 // client/src/specimen-fonts.mjs
 var SPECIMEN_FONTS = Object.freeze([
   { name: "Roboto", file: "roboto", family: "Roboto" },
@@ -18469,7 +18511,7 @@ function specimenClass(label) {
 }
 
 // client/src/content-bars.mjs
-var esc3 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var esc4 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var lines = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 var BARS_KEYS = ["caption", "note", "max", "fonts"];
 var NUMBER = /^(\d+(?:\.\d+)?)\s*%?$/;
@@ -18510,15 +18552,15 @@ function renderBars(body) {
   const b = parseBars(body);
   if (!b.rows.length) return null;
   const fonts = b.fonts === "names";
-  return '<div class="gbti-bars">' + (b.caption ? `<div class="gbti-bars-caption">${esc3(b.caption)}</div>` : "") + b.rows.map((r) => {
+  return '<div class="gbti-bars">' + (b.caption ? `<div class="gbti-bars-caption">${esc4(b.caption)}</div>` : "") + b.rows.map((r) => {
     const font = fonts ? specimenClass(r.label) : "";
-    return `<div class="gbti-bars-row"><div class="gbti-bars-head"><span class="gbti-bars-label${font ? ` ${font}` : ""}">${esc3(r.label)}</span> <span class="gbti-bars-value">${esc3(r.raw)}</span></div><span class="gbti-bars-track"><span class="gbti-bars-fill gbti-bar-w-${r.w}"></span></span></div>`;
-  }).join("") + (b.note ? `<div class="gbti-bars-note">${esc3(b.note)}</div>` : "") + "</div>";
+    return `<div class="gbti-bars-row"><div class="gbti-bars-head"><span class="gbti-bars-label${font ? ` ${font}` : ""}">${esc4(r.label)}</span> <span class="gbti-bars-value">${esc4(r.raw)}</span></div><span class="gbti-bars-track"><span class="gbti-bars-fill gbti-bar-w-${r.w}"></span></span></div>`;
+  }).join("") + (b.note ? `<div class="gbti-bars-note">${esc4(b.note)}</div>` : "") + "</div>";
 }
 
 // client/src/content-blocks.mjs
-var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars"];
-var esc4 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row"];
+var esc5 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 function parsePercent(v) {
   const m = String(v ?? "").trim().match(/^(\d{1,3})\s*%$/);
@@ -18626,8 +18668,8 @@ function revealBodyHtml(md) {
   let list = [];
   let blank = false;
   const flush = () => {
-    if (para.length) out.push(`<p>${para.map((l) => inlineMd(esc4(l))).join(" ")}</p>`);
-    if (list.length) out.push(`<ul>${list.map((it) => `<li>${inlineMd(esc4(it.text))}${it.sub.some((s) => s.trim()) ? revealBodyHtml(it.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
+    if (para.length) out.push(`<p>${para.map((l) => inlineMd(esc5(l))).join(" ")}</p>`);
+    if (list.length) out.push(`<ul>${list.map((it) => `<li>${inlineMd(esc5(it.text))}${it.sub.some((s) => s.trim()) ? revealBodyHtml(it.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
     para = [];
     list = [];
   };
@@ -18679,7 +18721,7 @@ function parseFaq(body) {
 var FAQ_OPEN = '<div class="gbti-faq">';
 var FAQ_ITEM_CLOSE = "</div></details>";
 var FAQ_CLOSE = "</div>";
-var faqItemOpen = (q) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd(esc4(q))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
+var faqItemOpen = (q) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd(esc5(q))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
 function renderFaq(body, answerHtml) {
   const items = parseFaq(body).items.filter((it) => it.q);
   if (!items.length) return null;
@@ -18761,12 +18803,12 @@ var EMBED_ALLOW = {
 var APPLE_SANDBOX = "allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation";
 function renderAudio(body, meta3, { origin = "", audioBase = null, relativeAudio = false } = {}) {
   const a = parseAudio(body, meta3);
-  const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc4(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc4(a.length)}</span>` : "") + "</div>";
-  const link = a.link ? `<a class="gbti-audio-link" href="${esc4(a.link)}" target="_blank" rel="noopener nofollow">${esc4(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
+  const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc5(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc5(a.length)}</span>` : "") + "</div>";
+  const link = a.link ? `<a class="gbti-audio-link" href="${esc5(a.link)}" target="_blank" rel="noopener nofollow">${esc5(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
   if (a.embed) {
     const e = a.embed;
     const size = e.height > 200 ? `gbti-audio-embed-${e.provider}-tall` : `gbti-audio-embed-${e.provider}`;
-    return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc4(e.src)}" title="${esc4(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
+    return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc5(e.src)}" title="${esc5(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
   }
   if (!a.sources.length) return null;
   const served = a.sources.map((x) => {
@@ -18774,7 +18816,7 @@ function renderAudio(body, meta3, { origin = "", audioBase = null, relativeAudio
     return { ...x, url: path ? origin + path : relativeAudio ? x.src : null };
   }).filter((x) => x.url);
   if (!served.length) return `<div class="gbti-audio">${head}${link}</div>`;
-  return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc4(a.label)}">` + served.map((x) => `<source src="${esc4(x.url)}" type="${esc4(x.type)}">`).join("") + `</audio>${link}</div>`;
+  return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc5(a.label)}">` + served.map((x) => `<source src="${esc5(x.url)}" type="${esc5(x.type)}">`).join("") + `</audio>${link}</div>`;
 }
 function weightWidths(weights) {
   const total = weights.reduce((a, w) => a + w.n, 0) || 1;
@@ -18789,43 +18831,44 @@ function renderReveal(body, meta3) {
   let top = "";
   if (r.weights && r.weights.length <= REVEAL_MAX_PARTS) {
     const ws = weightWidths(r.weights);
-    top += '<div class="gbti-reveal-weights">' + r.weights.map((w, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc4(w.name)}</span> <span class="gbti-reveal-pct">${w.n}%</span></span>`).join(" ") + "</div>";
-  } else if (r.weightsRaw) top += `<p>${esc4(r.weightsRaw)}</p>`;
-  if (r.note) top += `<div class="gbti-reveal-note">${inlineMd(esc4(r.note))}</div>`;
+    top += '<div class="gbti-reveal-weights">' + r.weights.map((w, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc5(w.name)}</span> <span class="gbti-reveal-pct">${w.n}%</span></span>`).join(" ") + "</div>";
+  } else if (r.weightsRaw) top += `<p>${esc5(r.weightsRaw)}</p>`;
+  if (r.note) top += `<div class="gbti-reveal-note">${inlineMd(esc5(r.note))}</div>`;
   if (!r.body) return `<div class="gbti-reveal">${top}</div>`;
-  return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc4(r.label)}</span><span class="gbti-reveal-hide">${esc4(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
+  return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc5(r.label)}</span><span class="gbti-reveal-hide">${esc5(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
 }
 function renderDataBlock(name, body, meta3 = "", opts = {}) {
   if (name === "reveal") return renderReveal(body, meta3);
   if (name === "faq") return renderFaq(body, opts.answerHtml);
   if (name === "audio") return renderAudio(body, meta3, opts);
   if (name === "cards") return renderCards(body, meta3);
+  if (name === "row") return renderRow(body);
   if (name === "bars") return renderBars(body);
   if (name === "tags") {
     const { tags } = parseTags(body);
     if (!tags.length) return null;
-    return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc4(t)}</span>`).join("")}</div>`;
+    return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc5(t)}</span>`).join("")}</div>`;
   }
   if (name === "bar") {
     const b = parseBar(body);
-    if (b.value == null) return b.label || b.note ? `<p>${esc4([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
-    return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc4(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc4(b.note)}</div>` : "") + "</div>";
+    if (b.value == null) return b.label || b.note ? `<p>${esc5([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
+    return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc5(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc5(b.note)}</div>` : "") + "</div>";
   }
   if (name === "facts") {
     const { rows } = parseFacts(body);
     if (!rows.length) return null;
-    return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc4(r.k)}</dt><dd><span>${esc4(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
+    return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc5(r.k)}</dt><dd><span>${esc5(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
   }
   if (name === "button") {
     const b = parseButton(body);
     if (!b.label) return null;
     const cls = String(meta3).trim() === "primary" ? "gbti-button gbti-button-primary" : "gbti-button";
-    return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc4(b.url)}">${esc4(b.label)}</a></div>` : `<p>${esc4(b.label)}</p>`;
+    return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc5(b.url)}">${esc5(b.label)}</a></div>` : `<p>${esc5(b.label)}</p>`;
   }
   if (name === "stats") {
     const s = parseStats(body);
     if (!s.stats.length) return null;
-    return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc4(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc4(x.value)}</span> <span class="gbti-stat-label">${esc4(x.label)}</span></div>`).join(" ")}</div></div>`;
+    return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc5(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc5(x.value)}</span> <span class="gbti-stat-label">${esc5(x.label)}</span></div>`).join(" ")}</div></div>`;
   }
   return null;
 }
@@ -21383,9 +21426,9 @@ function renderDoc(md, ids, opts = {}, nest = null) {
         continue;
       }
     }
-    const esc5 = escapeKeepingLinks(line, linkKeep);
+    const esc6 = escapeKeepingLinks(line, linkKeep);
     let m;
-    if (m = /^(#{1,6})\s+(.*)$/.exec(esc5)) {
+    if (m = /^(#{1,6})\s+(.*)$/.exec(esc6)) {
       flushList();
       emit(`<h${m[1].length}>${inline(m[2], fn, defs)}</h${m[1].length}>`, i, i);
       i++;
@@ -21465,7 +21508,7 @@ function renderDoc(md, ids, opts = {}, nest = null) {
     }
     flushList();
     const paraStart = i;
-    const para = [hardBreak(esc5, line)];
+    const para = [hardBreak(esc6, line)];
     i++;
     while (i < lines3.length && !/^\s*$/.test(lines3[i]) && !COMMENT_LINE.test(lines3[i]) && !new RegExp(`^(#{1,6})\\s|^\\s*[-*]\\s|^\\s*\\d+\\.\\s|^\`\`\`|^\\s*>|^\\[\\^${FN_ID}\\]:`).test(lines3[i]) && !(autoEmbed && (bareVideoLine(lines3[i]) || bareTweetLine(lines3[i])))) {
       para.push(hardBreak(escapeKeepingLinks(lines3[i], linkKeep), lines3[i]));
