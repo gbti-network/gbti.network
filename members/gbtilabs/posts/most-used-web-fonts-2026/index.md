@@ -47,141 +47,171 @@ Times New Roman*: 12
 note: * A system or commercial font, drawn here and on the cards in an open-source look-alike.
 ```
 
-Nine of the 15 fonts above are free on Google Fonts, including Geist and Google Sans.
+9 of the 15 fonts above are free on Google Fonts, including **Geist** and **Google Sans**.
 
-Five are system fonts. Proxima Nova is a commercial font, which a site pays to use under a license. Times New Roman (7.57 before rounding) and DM Sans (7.55) are effectively tied for 15th. The next four are PP Neue Montreal, Geist Mono and Segoe UI at 11, and Suisse Int'l at 10.
+Five are system fonts. **Proxima Nova** is a commercial font, which a site pays to use under a license. **Times New Roman** (7.57 before rounding) and **DM Sans** (7.55) are effectively tied for 15th. The next four are **PP Neue Montreal**, **Geist Mono** and **Segoe UI** at 11, and **Suisse Int'l** at 10.
 
-Defaults and free licenses explain much of this list. Roboto is the default font on Android and ChromeOS, and Google recommends it for apps built with its Material Design style.[^1] Geist comes from Vercel, the company behind the website toolkit Next.js, and every new Next.js project starts with it.[^2] Inter was drawn for computer screens, and its designer gives it away under an open license.[^3] Arial, Helvetica and Times New Roman cost a site nothing at all, because they come installed on Windows or Apple devices and need no font file.
+Defaults and free licenses explain much of this list. **Roboto** is the default font on Android and ChromeOS, and Google recommends it for apps built with its Material Design style.[^1] **Geist** comes from Vercel, the company behind the website toolkit Next.js, and every new Next.js project starts with it.[^2] **Inter** was drawn for computer screens, and its designer gives it away under an open license.[^3] **Arial**, **Helvetica** and **Times New Roman** cost a site nothing at all, because they come installed on Windows or Apple devices and need no font file.
 
 ```callout info
 **How we ranked these fonts.** We combined six sources from 2026: [Google Fonts Analytics](https://fonts.google.com/analytics), the [HTTP Archive Web Almanac](https://almanac.httparchive.org/en/2025/fonts), [Fonts Over Time](https://fontsovertime.com/), [Webaloha](https://webaloha.co/fonts-used-by-top-websites-2026/), [Muzli](https://muz.li/blog/font-pairings-2026/) and [Emblematic](https://emblematic.dev/reports/state-of-web-design-2026).
-In each source, the most used font got 100 points and every other font got points in proportion to its use. A font missing from a source's list got half the smallest value on that list. A source that cannot see a kind of font at all (Google Fonts cannot send Arial, for example) was left out of that font's average.
-We weighted Google Fonts, the Web Almanac and Fonts Over Time at 25% each, Webaloha at 10%, and Muzli and Emblematic at 7.5% each, then set Roboto to 100. So Inter's 97 means 97% of Roboto's result, not 97% of websites.
+In each source, the most used font got 100 points and every other font got points in proportion to its use. A font missing from a source's list got half the smallest value on that list. A source that cannot see a kind of font at all (Google Fonts cannot send **Arial**, for example) was left out of that font's average.
+We weighted Google Fonts, the Web Almanac and Fonts Over Time at 25% each, Webaloha at 10%, and Muzli and Emblematic at 7.5% each, then set **Roboto** to 100. So **Inter**'s 97 means 97% of **Roboto**'s result, not 97% of websites.
 ```
 
 ## The 15 fonts on mock social cards
 
-Each card shows the font's name in that font, with its rank and score below, over a photo from Pexels. Six of the 15 are not open-source fonts: five come with Windows or Apple devices, and Proxima Nova is sold under license. Their cards use open-source look-alikes, and each caption says which.
+Each card shows the font's name in that font, with its rank and score below, over a photo from Pexels. Six of the 15 are not open-source fonts: five come with Windows or Apple devices, and **Proxima Nova** is sold under license. Their cards use open-source look-alikes, and each caption says which.
 
 ### 1. Roboto
 
-![Tall story card for Roboto: the name in Roboto and "No. 1 most used web font of 2026 · score 100" in a dark band under a photo of a mountain lake at dawn.](./images/roboto-9x16.webp "Roboto on a 9:16 story card."){right wrap}
+Google Fonts sends out 60.97 billion **Roboto** views a week, more than any other font, and the Web Almanac finds it on about one page in ten. The cards show a mountain lake at dawn.[^4]
 
-Google Fonts sends out 60.97 billion Roboto views a week, more than any other font, and the Web Almanac finds it on about one page in ten. The cards show a mountain lake at dawn.[^4]
-
-![Wide post card for Roboto, the name in Roboto, over the same photo of a mountain lake at dawn.](./images/roboto-16x9.webp){full}
+```row
+![Tall story card for Roboto: the name in Roboto and "No. 1 most used web font of 2026 · score 100" in a dark band under a photo of a mountain lake at dawn.](./images/roboto-9x16.webp)
+![Wide post card for Roboto, the name in Roboto, over the same photo of a mountain lake at dawn.](./images/roboto-16x9.webp)
+caption: Roboto on a 9:16 story card and a 16:9 post card.
+```
 
 ### 2. Inter
 
-![Tall story card for Inter: the name in Inter and "No. 2 most used web font of 2026 · score 97" in a dark band under a photo of a glass facade reflecting the clouds.](./images/inter-9x16.webp "Inter on a 9:16 story card."){right wrap}
+**Inter** is first in four of the six sources, including 14% of the homepages Fonts Over Time checks. The cards show a glass facade reflecting the clouds.[^5]
 
-Inter is first in four of the six sources, including 14% of the homepages Fonts Over Time checks. The cards show a glass facade reflecting the clouds.[^5]
-
-![Wide post card for Inter, the name in Inter, over the same photo of a glass facade reflecting the clouds.](./images/inter-16x9.webp){full}
+```row
+![Tall story card for Inter: the name in Inter and "No. 2 most used web font of 2026 · score 97" in a dark band under a photo of a glass facade reflecting the clouds.](./images/inter-9x16.webp)
+![Wide post card for Inter, the name in Inter, over the same photo of a glass facade reflecting the clouds.](./images/inter-16x9.webp)
+caption: Inter on a 9:16 story card and a 16:9 post card.
+```
 
 ### 3. Open Sans
 
-![Tall story card for Open Sans: the name in Open Sans and "No. 3 most used web font of 2026 · score 64" in a dark band under a photo of a wide green field under a cloudy sky.](./images/open-sans-9x16.webp "Open Sans on a 9:16 story card."){right wrap}
+**Open Sans** is second on Google Fonts, at 39.16 billion views a week, and the body font on 26 of Webaloha's 511 top homepages. The cards show a wide green field under a cloudy sky.[^6]
 
-Open Sans is second on Google Fonts, at 39.16 billion views a week, and the body font on 26 of Webaloha's 511 top homepages. The cards show a wide green field under a cloudy sky.[^6]
-
-![Wide post card for Open Sans, the name in Open Sans, over the same photo of a wide green field under a cloudy sky.](./images/open-sans-16x9.webp){full}
+```row
+![Tall story card for Open Sans: the name in Open Sans and "No. 3 most used web font of 2026 · score 64" in a dark band under a photo of a wide green field under a cloudy sky.](./images/open-sans-9x16.webp)
+![Wide post card for Open Sans, the name in Open Sans, over the same photo of a wide green field under a cloudy sky.](./images/open-sans-16x9.webp)
+caption: Open Sans on a 9:16 story card and a 16:9 post card.
+```
 
 ### 4. Arial
 
-![Tall story card for Arial: the name in Liberation Sans and "No. 4 most used web font of 2026 · score 48" in a dark band under a photo of sand dunes under a clear blue sky.](./images/arial-9x16.webp "Arial on a 9:16 story card, drawn in Liberation Sans, an open-source look-alike."){right wrap}
+**Arial** is the most common system font: the body font on 29 of Webaloha's 511 homepages and on 2.1% of those Fonts Over Time checks. The cards show sand dunes under a clear blue sky.[^7]
 
-Arial is the most common system font: the body font on 29 of Webaloha's 511 homepages and on 2.1% of those Fonts Over Time checks. The cards show sand dunes under a clear blue sky.[^7]
-
-![Wide post card for Arial, the name in Liberation Sans, over the same photo of sand dunes under a clear blue sky.](./images/arial-16x9.webp){full}
+```row
+![Tall story card for Arial: the name in Liberation Sans and "No. 4 most used web font of 2026 · score 48" in a dark band under a photo of sand dunes under a clear blue sky.](./images/arial-9x16.webp)
+![Wide post card for Arial, the name in Liberation Sans, over the same photo of sand dunes under a clear blue sky.](./images/arial-16x9.webp)
+caption: Arial on a 9:16 story card and a 16:9 post card, drawn in Liberation Sans, an open-source look-alike.
+```
 
 ### 5. Poppins
 
-![Tall story card for Poppins: the name in Poppins and "No. 5 most used web font of 2026 · score 40" in a dark band under a photo of an abstract painting.](./images/poppins-9x16.webp "Poppins on a 9:16 story card."){right wrap}
+**Poppins** is one of only two fonts that all six sources list, with **Inter**, and the Web Almanac finds it on about 6% of pages. The cards show an abstract painting.[^8]
 
-Poppins is one of only two fonts that all six sources list, with Inter, and the Web Almanac finds it on about 6% of pages. The cards show an abstract painting.[^8]
-
-![Wide post card for Poppins, the name in Poppins, over the same photo of an abstract painting.](./images/poppins-16x9.webp){full}
+```row
+![Tall story card for Poppins: the name in Poppins and "No. 5 most used web font of 2026 · score 40" in a dark band under a photo of an abstract painting.](./images/poppins-9x16.webp)
+![Wide post card for Poppins, the name in Poppins, over the same photo of an abstract painting.](./images/poppins-16x9.webp)
+caption: Poppins on a 9:16 story card and a 16:9 post card.
+```
 
 ### 6. Montserrat
 
-![Tall story card for Montserrat: the name in Montserrat and "No. 6 most used web font of 2026 · score 28" in a dark band under a photo of mountains above a hazy valley.](./images/montserrat-9x16.webp "Montserrat on a 9:16 story card."){right wrap}
+**Montserrat** is fifth on Google Fonts, at 12.15 billion views a week, and on about 3.6% of pages in the Web Almanac. The cards show mountains above a hazy valley.[^9]
 
-Montserrat is fifth on Google Fonts, at 12.15 billion views a week, and on about 3.6% of pages in the Web Almanac. The cards show mountains above a hazy valley.[^9]
-
-![Wide post card for Montserrat, the name in Montserrat, over the same photo of mountains above a hazy valley.](./images/montserrat-16x9.webp){full}
+```row
+![Tall story card for Montserrat: the name in Montserrat and "No. 6 most used web font of 2026 · score 28" in a dark band under a photo of mountains above a hazy valley.](./images/montserrat-9x16.webp)
+![Wide post card for Montserrat, the name in Montserrat, over the same photo of mountains above a hazy valley.](./images/montserrat-16x9.webp)
+caption: Montserrat on a 9:16 story card and a 16:9 post card.
+```
 
 ### 7. Google Sans
 
-![Tall story card for Google Sans: the name in Google Sans and "No. 7 most used web font of 2026 · score 25" in a dark band under a photo of brightly painted houses beside a canal.](./images/google-sans-9x16.webp "Google Sans on a 9:16 story card."){right wrap}
+**Google Sans** is third on Google Fonts, at 30.5 billion views a week, but the body font on only 5 of Webaloha's 511 homepages. The cards show brightly painted houses beside a canal.[^10]
 
-Google Sans is third on Google Fonts, at 30.5 billion views a week, but the body font on only 5 of Webaloha's 511 homepages. The cards show brightly painted houses beside a canal.[^10]
-
-![Wide post card for Google Sans, the name in Google Sans, over the same photo of brightly painted houses beside a canal.](./images/google-sans-16x9.webp){full}
+```row
+![Tall story card for Google Sans: the name in Google Sans and "No. 7 most used web font of 2026 · score 25" in a dark band under a photo of brightly painted houses beside a canal.](./images/google-sans-9x16.webp)
+![Wide post card for Google Sans, the name in Google Sans, over the same photo of brightly painted houses beside a canal.](./images/google-sans-16x9.webp)
+caption: Google Sans on a 9:16 story card and a 16:9 post card.
+```
 
 ### 8. Helvetica Neue
 
-![Tall story card for Helvetica Neue: the name in Nimbus Sans and "No. 8 most used web font of 2026 · score 24" in a dark band under a photo of the village of Lauterbrunnen in Switzerland.](./images/helvetica-neue-9x16.webp "Helvetica Neue on a 9:16 story card, drawn in Nimbus Sans, an open-source look-alike."){right wrap}
+**Helvetica Neue** is the body font on 12 of Webaloha's 511 homepages and on 1.4% of those Fonts Over Time checks. The cards show the village of Lauterbrunnen in Switzerland.[^11]
 
-Helvetica Neue is the body font on 12 of Webaloha's 511 homepages and on 1.4% of those Fonts Over Time checks. The cards show the village of Lauterbrunnen in Switzerland.[^11]
-
-![Wide post card for Helvetica Neue, the name in Nimbus Sans, over the same photo of the village of Lauterbrunnen in Switzerland.](./images/helvetica-neue-16x9.webp){full}
+```row
+![Tall story card for Helvetica Neue: the name in Nimbus Sans and "No. 8 most used web font of 2026 · score 24" in a dark band under a photo of the village of Lauterbrunnen in Switzerland.](./images/helvetica-neue-9x16.webp)
+![Wide post card for Helvetica Neue, the name in Nimbus Sans, over the same photo of the village of Lauterbrunnen in Switzerland.](./images/helvetica-neue-16x9.webp)
+caption: Helvetica Neue on a 9:16 story card and a 16:9 post card, drawn in Nimbus Sans, an open-source look-alike.
+```
 
 ### 9. Geist
 
-![Tall story card for Geist: the name in Geist and "No. 9 most used web font of 2026 · score 21" in a dark band under a photo of a pine forest in fog.](./images/geist-9x16.webp "Geist on a 9:16 story card."){right wrap}
+**Geist**, from Vercel, is the body font on 4.1% of the homepages Fonts Over Time checks, more than **Roboto** there. The cards show a pine forest in fog.[^12]
 
-Geist, from Vercel, is the body font on 4.1% of the homepages Fonts Over Time checks, more than Roboto there. The cards show a pine forest in fog.[^12]
-
-![Wide post card for Geist, the name in Geist, over the same photo of a pine forest in fog.](./images/geist-16x9.webp){full}
+```row
+![Tall story card for Geist: the name in Geist and "No. 9 most used web font of 2026 · score 21" in a dark band under a photo of a pine forest in fog.](./images/geist-9x16.webp)
+![Wide post card for Geist, the name in Geist, over the same photo of a pine forest in fog.](./images/geist-16x9.webp)
+caption: Geist on a 9:16 story card and a 16:9 post card.
+```
 
 ### 10. Helvetica
 
-![Tall story card for Helvetica: the name in Nimbus Sans and "No. 10 most used web font of 2026 · score 18" in a dark band under a photo of a snow-covered mountain in the Swiss Alps.](./images/helvetica-9x16.webp "Helvetica on a 9:16 story card, drawn in Nimbus Sans, an open-source look-alike."){right wrap}
+**Helvetica** is the body font on 11 of Webaloha's 511 homepages and on 0.7% of those Fonts Over Time checks. The cards show a snow-covered mountain in the Swiss Alps.[^13]
 
-Helvetica is the body font on 11 of Webaloha's 511 homepages and on 0.7% of those Fonts Over Time checks. The cards show a snow-covered mountain in the Swiss Alps.[^13]
-
-![Wide post card for Helvetica, the name in Nimbus Sans, over the same photo of a snow-covered mountain in the Swiss Alps.](./images/helvetica-16x9.webp){full}
+```row
+![Tall story card for Helvetica: the name in Nimbus Sans and "No. 10 most used web font of 2026 · score 18" in a dark band under a photo of a snow-covered mountain in the Swiss Alps.](./images/helvetica-9x16.webp)
+![Wide post card for Helvetica, the name in Nimbus Sans, over the same photo of a snow-covered mountain in the Swiss Alps.](./images/helvetica-16x9.webp)
+caption: Helvetica on a 9:16 story card and a 16:9 post card, drawn in Nimbus Sans, an open-source look-alike.
+```
 
 ### 11. PingFang SC
 
-![Tall story card for PingFang SC: the name in Noto Sans SC and "No. 11 most used web font of 2026 · score 17" in a dark band under a photo of a bamboo forest.](./images/pingfang-sc-9x16.webp "PingFang SC on a 9:16 story card, drawn in Noto Sans SC, an open-source look-alike."){right wrap}
+**PingFang SC**, Apple's Simplified Chinese system font, is the body font on 13 of Webaloha's 511 homepages. The cards show a bamboo forest.[^14]
 
-PingFang SC, Apple's Simplified Chinese system font, is the body font on 13 of Webaloha's 511 homepages. The cards show a bamboo forest.[^14]
-
-![Wide post card for PingFang SC, the name in Noto Sans SC, over the same photo of a bamboo forest.](./images/pingfang-sc-16x9.webp){full}
+```row
+![Tall story card for PingFang SC: the name in Noto Sans SC and "No. 11 most used web font of 2026 · score 17" in a dark band under a photo of a bamboo forest.](./images/pingfang-sc-9x16.webp)
+![Wide post card for PingFang SC, the name in Noto Sans SC, over the same photo of a bamboo forest.](./images/pingfang-sc-16x9.webp)
+caption: PingFang SC on a 9:16 story card and a 16:9 post card, drawn in Noto Sans SC, an open-source look-alike.
+```
 
 ### 12. Lato
 
-![Tall story card for Lato: the name in Lato and "No. 12 most used web font of 2026 · score 15" in a dark band under a photo of a turquoise beach seen from above.](./images/lato-9x16.webp "Lato on a 9:16 story card."){right wrap}
+**Lato** is eighth on Google Fonts, at 7.33 billion views a week, and the body font on 1.4% of the homepages Fonts Over Time checks. The cards show a turquoise beach seen from above.[^15]
 
-Lato is eighth on Google Fonts, at 7.33 billion views a week, and the body font on 1.4% of the homepages Fonts Over Time checks. The cards show a turquoise beach seen from above.[^15]
-
-![Wide post card for Lato, the name in Lato, over the same photo of a turquoise beach seen from above.](./images/lato-16x9.webp){full}
+```row
+![Tall story card for Lato: the name in Lato and "No. 12 most used web font of 2026 · score 15" in a dark band under a photo of a turquoise beach seen from above.](./images/lato-9x16.webp)
+![Wide post card for Lato, the name in Lato, over the same photo of a turquoise beach seen from above.](./images/lato-16x9.webp)
+caption: Lato on a 9:16 story card and a 16:9 post card.
+```
 
 ### 13. Source Sans
 
-![Tall story card for Source Sans: the name in Source Sans and "No. 13 most used web font of 2026 · score 14" in a dark band under a photo of a mountain stream running over rocks.](./images/source-sans-9x16.webp "Source Sans on a 9:16 story card."){right wrap}
+**Source Sans** is the body font on 15 of Webaloha's 511 homepages, more than **Lato** or **Poppins** there. The cards show a mountain stream running over rocks.[^16]
 
-Source Sans is the body font on 15 of Webaloha's 511 homepages, more than Lato or Poppins there. The cards show a mountain stream running over rocks.[^16]
-
-![Wide post card for Source Sans, the name in Source Sans, over the same photo of a mountain stream running over rocks.](./images/source-sans-16x9.webp){full}
+```row
+![Tall story card for Source Sans: the name in Source Sans and "No. 13 most used web font of 2026 · score 14" in a dark band under a photo of a mountain stream running over rocks.](./images/source-sans-9x16.webp)
+![Wide post card for Source Sans, the name in Source Sans, over the same photo of a mountain stream running over rocks.](./images/source-sans-16x9.webp)
+caption: Source Sans on a 9:16 story card and a 16:9 post card.
+```
 
 ### 14. Proxima Nova
 
-![Tall story card for Proxima Nova: the name in Montserrat and "No. 14 most used web font of 2026 · score 13" in a dark band under a photo of a night sky full of stars.](./images/proxima-nova-9x16.webp "Proxima Nova on a 9:16 story card, drawn in Montserrat, the closest free match."){right wrap}
+**Proxima Nova** is the only commercial font in the top 15, and the body font on 12 of Webaloha's 511 homepages. The cards show a night sky full of stars.[^17]
 
-Proxima Nova is the only commercial font in the top 15, and the body font on 12 of Webaloha's 511 homepages. The cards show a night sky full of stars.[^17]
-
-![Wide post card for Proxima Nova, the name in Montserrat, over the same photo of a night sky full of stars.](./images/proxima-nova-16x9.webp){full}
+```row
+![Tall story card for Proxima Nova: the name in Montserrat and "No. 14 most used web font of 2026 · score 13" in a dark band under a photo of a night sky full of stars.](./images/proxima-nova-9x16.webp)
+![Wide post card for Proxima Nova, the name in Montserrat, over the same photo of a night sky full of stars.](./images/proxima-nova-16x9.webp)
+caption: Proxima Nova on a 9:16 story card and a 16:9 post card, drawn in Montserrat, the closest free match.
+```
 
 ### 15. Times New Roman
 
-![Tall story card for Times New Roman: the name in Liberation Serif and "No. 15 most used web font of 2026 · score 12" in a dark band under a photo of a historic library.](./images/times-new-roman-9x16.webp "Times New Roman on a 9:16 story card, drawn in Liberation Serif, an open-source look-alike."){right wrap}
+**Times New Roman** is effectively tied with **DM Sans** for 15th, and the body font on 5 of Webaloha's 511 homepages. The cards show a historic library.[^18]
 
-Times New Roman is effectively tied with DM Sans for 15th, and the body font on 5 of Webaloha's 511 homepages. The cards show a historic library.[^18]
-
-![Wide post card for Times New Roman, the name in Liberation Serif, over the same photo of a historic library.](./images/times-new-roman-16x9.webp){full}
+```row
+![Tall story card for Times New Roman: the name in Liberation Serif and "No. 15 most used web font of 2026 · score 12" in a dark band under a photo of a historic library.](./images/times-new-roman-9x16.webp)
+![Wide post card for Times New Roman, the name in Liberation Serif, over the same photo of a historic library.](./images/times-new-roman-16x9.webp)
+caption: Times New Roman on a 9:16 story card and a 16:9 post card, drawn in Liberation Serif, an open-source look-alike.
+```
 
 ## Thanks for reading
 
