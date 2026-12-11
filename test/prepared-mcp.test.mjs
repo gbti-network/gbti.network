@@ -35,6 +35,10 @@ const textOf = (res) => JSON.parse(res.result.content[0].text);
 /** The Worker as the tool sees it: a staged-image put answers ok, a prepared save answers a created listing. */
 function workerOk(c) {
   if (c.path === '/membership/draft-image') return [200, { ok: true, name: c.body?.name, bytes: 3 }];
+  if (c.path === '/membership/admin/prepared' && c.method === 'GET') {
+    // The read-back after a tied save: the superadmin view, which carries the account number the tie is stored by.
+    return [200, { ok: true, listing: { id: LISTING_ID, state: 'prepared', bound: true, boundLogin: 'sam-example', boundGithubId: '4242' } }];
+  }
   if (c.path === '/membership/admin/prepared') {
     return [200, {
       // The Worker's own link is on another host here ON PURPOSE: the tool builds the link from the client's
@@ -101,7 +105,8 @@ test('tools/list advertises prepare_listing with the required fields and no auth
     assert.ok(tool.inputSchema.properties[p], `schema property ${p}`);
   }
   assert.equal(tool.inputSchema.properties.images.type, 'array');
-  assert.deepEqual(tool.inputSchema.properties.images.items.required, ['name', 'dataBase64']);
+  assert.deepEqual(tool.inputSchema.properties.images.items.required, ['name'], 'dataBase64 OR path, checked by the operation');
+  for (const k of ['name', 'path', 'dataBase64']) assert.ok(tool.inputSchema.properties.images.items.properties[k], `image ${k}`);
   assert.equal('authorNote' in tool.inputSchema.properties, false, 'the note is the recipient, never the agent');
   assert.match(tool.description, /SUPERADMIN ONLY/);
   assert.match(tool.description, /author note belongs to the recipient/);
@@ -164,17 +169,23 @@ test('a superadmin stages every image, THEN saves, and gets a /claim/?code= link
   const res = await call('prepare_listing', baseArgs(), ctx);
   assert.notEqual(res.result.isError, true, JSON.stringify(textOf(res)));
 
-  assert.deepEqual(calls.map((c) => c.path), ['/membership/draft-image', '/membership/draft-image', '/membership/admin/prepared']);
+  // Stage both, read both back, save, then read the tie back. The reads are what stop the save racing KV.
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    'POST /membership/draft-image', 'POST /membership/draft-image',
+    'GET /membership/draft-image', 'GET /membership/draft-image',
+    'POST /membership/admin/prepared', 'GET /membership/admin/prepared',
+  ]);
   for (const c of calls) {
     assert.ok(c.url.startsWith(SIGNUP_BASE), 'the signup Worker');
-    assert.equal(c.method, 'POST');
     assert.equal(c.auth, 'Bearer tok', 'the superadmin bearer token, so the Worker checks the role itself');
   }
+  assert.deepEqual([calls[2].search, calls[3].search], ['?name=icon.png&item=project%3Asurfacedby', '?name=cover.webp&item=project%3Asurfacedby']);
+  assert.equal(calls[5].search, `?id=${LISTING_ID}`, 'the read-back names the listing just saved');
   assert.deepEqual(calls[0].body, { op: 'put', item: 'project:surfacedby', name: 'icon.png', dataBase64: 'iVBORw0KGgo=' });
   assert.deepEqual(calls[1].body, { op: 'put', item: 'project:surfacedby', name: 'cover.webp', dataBase64: 'UklGRg==' },
     'a ./images/ prefix and a data URL header are both accepted and stripped');
 
-  const save = calls[2].body;
+  const save = calls[4].body;
   assert.equal(save.op, 'save');
   assert.equal('id' in save, false, 'a create sends no id');
   assert.equal(save.campaign, 'SPRING26');
@@ -182,11 +193,12 @@ test('a superadmin stages every image, THEN saves, and gets a /claim/?code= link
   assert.equal(save.message, 'Hi Sam,\nI put your project together.');
   assert.equal(save.githubLogin, 'sam-example');
   assert.equal(save.stagedItem, 'project:surfacedby', 'the save names the item the images were staged under');
-  assert.deepEqual(save.draft, { type: 'project', slug: 'surfacedby', frontmatter: { ...INPUT }, body: 'SurfacedBy finds where a page is cited.' });
+  assert.deepEqual(save.draft, { type: 'project', slug: 'surfacedby', frontmatter: { ...INPUT, bannerPreset: 'ink' }, body: 'SurfacedBy finds where a page is cited.' },
+    'a create with no header choice gets the plain dark header');
   for (const k of ['authorNote', 'authorTarget', 'path', 'images']) assert.equal(k in save, false, `the save never carries ${k}`);
 
   const out = textOf(res);
-  assert.deepEqual(out, { id: LISTING_ID, code: CODE, link: `${SITE_BASE.replace(/\/+$/, '')}/claim/?code=${CODE}`, state: 'prepared', bound: true });
+  assert.deepEqual(out, { id: LISTING_ID, code: CODE, link: `${SITE_BASE.replace(/\/+$/, '')}/claim/?code=${CODE}`, state: 'prepared', bound: true, boundLogin: 'sam-example', boundGithubId: '4242' });
   assert.match(out.link, /\/claim\/\?code=SPRING26X7K2M9Q4TR$/);
 });
 

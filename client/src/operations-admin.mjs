@@ -9,7 +9,7 @@ import { fetchStripeStatus } from './membership.mjs';
 import { SIGNUP_BASE } from './signup-base.mjs';
 import yaml from 'js-yaml';
 import { buildRoster } from '../../membership/superadmin-roster.mjs';
-import { getRosterStatuses as workerGetRosterStatuses, getOverridesMaps as workerGetOverridesMaps, getDiscordChannels as workerGetDiscordChannels, getAuthorTargets as workerGetAuthorTargets, triggerAdminOp as workerTriggerAdminOp, getCouponUsage as workerGetCouponUsage, inviteAdminRequest, postAdminGovernance, preparedAdminRequest, stagePreparedImage } from './member-admin-client.mjs';
+import { getRosterStatuses as workerGetRosterStatuses, getOverridesMaps as workerGetOverridesMaps, getDiscordChannels as workerGetDiscordChannels, getAuthorTargets as workerGetAuthorTargets, triggerAdminOp as workerTriggerAdminOp, getCouponUsage as workerGetCouponUsage, inviteAdminRequest, postAdminGovernance, preparedAdminRequest, stagePreparedImage, stagedImageReadable } from './member-admin-client.mjs';
 import { OperationError, requireAdmin, requireIdentity, requireRepo } from './operations-core.mjs';
 import { SITE_BASE } from './account-ops.mjs';
 import { claimLink, isListingId, isListingImageName, validateSuggestedNote, PREPARABLE_TYPES, PREPARED_SLUG_MAX, PREPARED_MAX_IMAGES } from '../../membership/prepared-listings-shared.mjs';
@@ -164,9 +164,18 @@ export async function updateInviteOp(ctx, body = {}) {
  * before any network call. The Worker re-checks at authorizeSuperadmin on every verb and is the boundary, so its
  * 403 surfaces as the same `forbidden`.
  *
- * Images travel as base64 only: this module is bundled into the MV3 extension and must stay node-free, so there
- * is no reading a local file here. Each one is staged in the caller's own draft image store under
- * `project:<slug>` first, then the save names that item and the Worker copies the bytes into the listing.
+ * Images travel as base64 or, on the local agent server, as a file path. This module is bundled into the MV3
+ * extension and must stay node-free, so a path is read through `ctx.readLocalImage`, which only the Node host
+ * provides (context.mjs, local-image.mjs). Each image is staged in the caller's own draft image store under
+ * `<type>:<slug>` first, then the save names that item and the Worker copies the bytes into the listing.
+ *
+ * The save waits until every staged image reads back. KV is eventually consistent and the save reads the images in
+ * another Worker invocation, so saving straight after staging was refused often enough ("Upload these images again
+ * before saving") that every invitation needed a hand-written stage, poll and save script instead of this tool.
+ *
+ * A tied listing is read back after the save, so the caller can check the account number it is tied to against the
+ * person they meant. A create that names no header gets the plain dark one (`bannerPreset: 'ink'`): the cover behind
+ * the title drew busy screenshots straight through it (owner, 2026-12-11).
  *
  * The local checks are only the SHAPE the staging step needs (a slug for the item, image names the listing store
  * accepts, data to send). The project itself is validated by the Worker alone, so a client that lags a Worker
@@ -178,13 +187,15 @@ export async function prepareListingOp(ctx, args = {}) {
   if (!token) throw new OperationError('not-authenticated', 'sign in first');
   const req = preparedSaveRequest(args);
   const fetch = ctx.fetch ?? globalThis.fetch;
-  for (const img of req.images) {
+  const images = req.images.map((img) => (img.path === undefined ? img : localImage(ctx, img)));
+  for (const img of images) {
     try {
       await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item: req.stagedItem, name: img.name, dataBase64: img.dataBase64, fetch });
     } catch (err) {
       throw preparedOpError(err, `The image ${img.name} could not be staged`, { prefix: true });
     }
   }
+  await waitForStagedImages(ctx, { token, item: req.stagedItem, names: images.map((i) => i.name), fetch });
   let r;
   try {
     r = await preparedAdminRequest({ token, signupBase: SIGNUP_BASE, method: 'POST', body: req.body, fetch });
@@ -196,7 +207,57 @@ export async function prepareListingOp(ctx, args = {}) {
   if (!isListingId(id) || typeof code !== 'string' || !code) {
     throw new OperationError('admin-op-failed', 'The network did not return the invitation. Check the invite manager before trying again.');
   }
-  return { id, code, link: claimLink(SITE_BASE, code), state: r.listing.state ?? null, bound: r.listing.bound === true };
+  const out = { id, code, link: claimLink(SITE_BASE, code), state: r.listing.state ?? null, bound: r.listing.bound === true };
+  if (!out.bound) return out;
+  // The tie as the Worker stored it. A failed read does not undo a saved listing; it says so instead.
+  try {
+    const back = await preparedAdminRequest({ token, signupBase: SIGNUP_BASE, method: 'GET', query: { id }, fetch });
+    const view = back?.listing ?? back;
+    return { ...out, boundLogin: view?.boundLogin ?? null, boundGithubId: view?.boundGithubId == null ? null : String(view.boundGithubId) };
+  } catch {
+    return { ...out, boundLogin: r.listing.boundLogin ?? null, boundGithubId: null, note: 'Saved, but the tie could not be read back. Check the Invitations tab.' };
+  }
+}
+
+/** How long the save waits for a staged image to read back: 20 tries, 3 seconds apart. */
+export const STAGED_READ_TRIES = 20;
+export const STAGED_READ_WAIT_MS = 3000;
+
+const IMAGE_EXT_KIND = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', webp: 'webp' };
+
+/** A `{ name, path }` image read through the host. Refused where the host cannot read files, or when the bytes do
+ *  not match the name's extension. */
+function localImage(ctx, img) {
+  if (typeof ctx.readLocalImage !== 'function') {
+    throw new OperationError('bad-request', `Image paths work only in the local agent server. Send ${img.name} as dataBase64 here.`);
+  }
+  let got;
+  try { got = ctx.readLocalImage(img.path); } catch (err) {
+    throw new OperationError('bad-request', `The image ${img.name} could not be read: ${err?.message || 'unreadable'}.`);
+  }
+  const want = IMAGE_EXT_KIND[img.name.split('.').pop()];
+  if (want && got?.kind && got.kind !== want) {
+    throw new OperationError('bad-request', `The image ${img.name} is named .${img.name.split('.').pop()} but the file is ${got.kind.toUpperCase()}. Rename it to match.`);
+  }
+  if (!got?.dataBase64) throw new OperationError('bad-request', `The image ${img.name} could not be read.`);
+  return { name: img.name, dataBase64: got.dataBase64 };
+}
+
+/** Wait until every staged image reads back, so the save never races KV. Refuses, saving nothing, if one never does. */
+async function waitForStagedImages(ctx, { token, item, names, fetch }) {
+  const sleep = typeof ctx.sleep === 'function' ? ctx.sleep : (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  for (const name of names) {
+    let ready = false;
+    for (let i = 0; i < STAGED_READ_TRIES && !ready; i++) {
+      try { ready = await stagedImageReadable({ token, signupBase: SIGNUP_BASE, item, name, fetch }); } catch (err) {
+        throw preparedOpError(err, `The image ${name} could not be checked`, { prefix: true });
+      }
+      if (!ready && i < STAGED_READ_TRIES - 1) await sleep(STAGED_READ_WAIT_MS);
+    }
+    if (!ready) {
+      throw new OperationError('admin-op-failed', `The image ${name} was staged but never became readable, so nothing was saved. Run the tool again.`);
+    }
+  }
 }
 
 /** The superadmin UX gate. `no-identity` passes through; any role below superadmin is `forbidden`. */
@@ -209,14 +270,18 @@ async function requireSuperadminLocally(ctx, what) {
 const blankArg = (v) => v === undefined || v === null || (typeof v === 'string' && !v.trim());
 const PREPARED_SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 
-/** One `{ name, dataBase64 }` image, normalized: a `./images/` prefix and a data URL header are both accepted. */
+/** One `{ name, dataBase64 }` or `{ name, path }` image, normalized: a `./images/` prefix and a data URL header are both
+ *  accepted. A path is read later, through the host, by localImage. */
 function preparedImageArg(img, i) {
   const name = String(img?.name ?? '').trim().replace(/^\.\/images\//, '');
   if (!isListingImageName(name)) {
     throw new OperationError('bad-request', `images[${i}].name must be a lowercase png, jpg, webp or gif file name, as referenced by ./images/<name>.`);
   }
+  const hasPath = typeof img?.path === 'string' && img.path.trim() !== '';
+  if (hasPath && img?.dataBase64 !== undefined) throw new OperationError('bad-request', `images[${i}] (${name}) has both dataBase64 and path. Send one.`);
+  if (hasPath) return { name, path: img.path.trim() };
   const dataBase64 = String(img?.dataBase64 ?? '').replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '');
-  if (!dataBase64) throw new OperationError('bad-request', `images[${i}] (${name}) has no dataBase64.`);
+  if (!dataBase64) throw new OperationError('bad-request', `images[${i}] (${name}) has no dataBase64 or path.`);
   return { name, dataBase64 };
 }
 
@@ -260,7 +325,7 @@ function preparedSaveRequest(args = {}) {
     }
   }
   const list = args.images === undefined || args.images === null ? [] : args.images;
-  if (!Array.isArray(list)) throw new OperationError('bad-request', 'images must be an array of { name, dataBase64 }.');
+  if (!Array.isArray(list)) throw new OperationError('bad-request', 'images must be an array of { name, dataBase64 } or { name, path }.');
   if (list.length > PREPARED_MAX_IMAGES) throw new OperationError('bad-request', `A listing holds at most ${PREPARED_MAX_IMAGES} images.`);
   const images = list.map(preparedImageArg);
   const seen = new Set();
@@ -280,10 +345,17 @@ function preparedSaveRequest(args = {}) {
     ...(args.suggestedNote === undefined ? {} : { suggestedNote: args.suggestedNote === null ? '' : args.suggestedNote }),
     ...(args.githubLogin === undefined ? {} : { githubLogin: args.githubLogin === null ? '' : String(args.githubLogin) }),
     ...(args.creditPreparer === undefined ? {} : { creditPreparer: args.creditPreparer === true }),
-    draft: { type, slug, frontmatter: input, body: typeof args.body === 'string' ? args.body : '' },
+    draft: { type, slug, frontmatter: id === null ? withDefaultHeader(input) : input, body: typeof args.body === 'string' ? args.body : '' },
     stagedItem,
   };
   return { stagedItem, images, body };
+}
+
+/** A create that chose no header gets the plain dark one. An edit, or any explicit `banner` or `bannerPreset`, is left
+ *  exactly as sent. */
+function withDefaultHeader(input) {
+  if (!blankArg(input.banner) || !blankArg(input.bannerPreset)) return input;
+  return { ...input, bannerPreset: 'ink' };
 }
 
 /** A transport refusal as the typed error the agent sees. With `prefix`, the context leads the Worker's reason. */

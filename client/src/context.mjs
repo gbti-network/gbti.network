@@ -9,6 +9,7 @@ import { roleOf, rolesFromText, newsEditorsFromText, canEditNews } from './roles
 import { resolveMembership } from './membership.mjs';
 import { SIGNUP_BASE } from './signup-base.mjs';
 import { createDevlog } from '../../membership/devlog-core.mjs';
+import { readLocalImage } from './local-image.mjs';
 
 export const UPSTREAM = process.env.GBTI_UPSTREAM || 'gbti-network/gbti.network';
 
@@ -41,6 +42,9 @@ export function buildContext(store) {
     devlog: npmDevlog, // SOW-124: host-agnostic devlog (GBTI_DEVLOG gated; a no-op otherwise)
     reader,
     stager: createStager(repoPath),
+    // prepare_listing's `{ name, path }` images. Node host only: the extension context has none, so a path there is
+    // refused. local-image.mjs uploads images and nothing else.
+    readLocalImage: (p) => readLocalImage(p),
     getRepoClient() {
       const token = store.get('githubToken');
       // sow-274: a member's pull requests are read through the network, which opened them (see github-repo.mjs).

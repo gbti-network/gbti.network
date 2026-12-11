@@ -237,6 +237,22 @@ export async function stagePreparedImage({ token, signupBase, item, name, dataBa
     { token, method: 'POST', body: { op: 'put', item, name, dataBase64 }, fetch }, 'image staging');
 }
 
+/**
+ * True once a staged image reads back from the caller's draft image store, false while it does not yet. KV is
+ * eventually consistent, so an image put a moment ago can be missing from the next Worker invocation, and the prepared
+ * save reads the staged images in exactly such an invocation ("Upload these images again before saving"). A 401 or
+ * 403 is a sign-in problem rather than a wait, so it throws.
+ */
+export async function stagedImageReadable({ token, signupBase, item, name, fetch = globalThis.fetch }) {
+  if (!token || !signupBase) throw new PreparedAdminError('not signed in', { status: 401, code: 'unauthorized' });
+  const q = new URLSearchParams({ name: String(name ?? ''), item: String(item ?? '') });
+  const res = await fetch(trimBase(signupBase) + '/membership/draft-image?' + q.toString(), { method: 'GET', headers: { Authorization: 'Bearer ' + token } });
+  if (res.status === 401 || res.status === 403) {
+    throw new PreparedAdminError(`reading a staged image failed (${res.status})`, { status: res.status, code: res.status === 401 ? 'unauthorized' : 'forbidden' });
+  }
+  return res.status === 200;
+}
+
 /** SOW-058: the superadmin syndication queue (admin-gated read) -> { pending, sent, cancelled, failed }. */
 export async function getSyndicationQueue({ token, signupBase, fetch = globalThis.fetch }) {
   if (!token || !signupBase) throw new AdminClientError('not signed in');

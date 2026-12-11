@@ -3211,10 +3211,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj2, path4) {
-  if (!path4)
+function getElementAtPath(obj2, path5) {
+  if (!path5)
     return obj2;
-  return path4.reduce((acc, key) => acc?.[key], obj2);
+  return path5.reduce((acc, key) => acc?.[key], obj2);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -3623,11 +3623,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path4, issues) {
+function prefixIssues(path5, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path4);
+    iss.path.unshift(path5);
     return iss;
   });
 }
@@ -3774,16 +3774,16 @@ function flattenError(error51, mapper = (issue2) => issue2.message) {
 }
 function formatError(error51, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error52, path4 = []) => {
+  const processError = (error52, path5 = []) => {
     for (const issue2 of error52.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else {
-        const fullpath = [...path4, ...issue2.path];
+        const fullpath = [...path5, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -3810,17 +3810,17 @@ function formatError(error51, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error51, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error52, path4 = []) => {
+  const processError = (error52, path5 = []) => {
     var _a3, _b;
     for (const issue2 of error52.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path4, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path4, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
       } else {
-        const fullpath = [...path4, ...issue2.path];
+        const fullpath = [...path5, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -3852,8 +3852,8 @@ function treeifyError(error51, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path4 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path4) {
+  const path5 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path5) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -16545,13 +16545,13 @@ function resolveRef(ref, ctx2) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path4 = ref.slice(1).split("/").filter(Boolean);
-  if (path4.length === 0) {
+  const path5 = ref.slice(1).split("/").filter(Boolean);
+  if (path5.length === 0) {
     return ctx2.rootSchema;
   }
   const defsKey = ctx2.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path4[0] === defsKey) {
-    const key = path4[1];
+  if (path5[0] === defsKey) {
+    const key = path5[1];
     if (!key || !ctx2.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -17334,8 +17334,8 @@ function staleEncDeletes(priorEnc, plan, built) {
 function encAssetFor(type, username, slug, scope = "member") {
   const assetId = `${type}:${slug}:body`;
   const folder = scope === "house" ? "house" : `members/${username}`;
-  const path4 = `${folder}/_enc/${type}-${slug}-body.enc`;
-  return { assetId, path: path4 };
+  const path5 = `${folder}/_enc/${type}-${slug}-body.enc`;
+  return { assetId, path: path5 };
 }
 function encSkillAssetFor(indexPath) {
   const m = /^(members\/[a-z0-9][a-z0-9-]*|house)\/prompts\/([a-z0-9][a-z0-9-]*)\/index\.md$/.exec(String(indexPath || ""));
@@ -17497,13 +17497,13 @@ function buildContentFile({ type, username, input, body = "", scope = "member" }
     throw new ContentValidationError(type, [{ path: ["body"], message: `body exceeds ${MAX_BODY_BYTES} bytes` }]);
   }
   const slug = type === "profile" ? null : cleaned.slug;
-  const path4 = contentPath(type, username, slug, scope);
+  const path5 = contentPath(type, username, slug, scope);
   const frontmatter = stripUndefined(cleaned);
   if (result.data && Array.isArray(result.data.tags) && "tags" in frontmatter) frontmatter.tags = result.data.tags;
   if (type === "prompt" && frontmatter.kind === void 0) frontmatter.kind = result.data?.kind ?? "prompt";
   if (Array.isArray(frontmatter.tags) && !frontmatter.tags.length) delete frontmatter.tags;
   const markdown = serializeContentFile(frontmatter, body);
-  return { path: path4, frontmatter, markdown, type, username, slug, scope };
+  return { path: path5, frontmatter, markdown, type, username, slug, scope };
 }
 function shareId(createdAt, title) {
   const ts = String(createdAt ?? "").replace(/[^0-9]/g, "").slice(0, 14);
@@ -17539,9 +17539,9 @@ function buildShareFile({ username, input, body = "" }) {
   if (bodyStr.length > MAX_BODY_BYTES) {
     throw new ContentValidationError("share", [{ path: ["body"], message: `body exceeds ${MAX_BODY_BYTES} bytes` }]);
   }
-  const path4 = `members/${username}/shares/${id}.md`;
+  const path5 = `members/${username}/shares/${id}.md`;
   const markdown = serializeContentFile(cleaned, note);
-  return { path: path4, frontmatter: cleaned, markdown, type: "share", username, slug: id, id };
+  return { path: path5, frontmatter: cleaned, markdown, type: "share", username, slug: id, id };
 }
 function shareSummary(relPath, frontmatter = {}, body = "") {
   const fm = frontmatter || {};
@@ -17641,9 +17641,9 @@ function buildCommentFile({ username, input, body = "", scope = "member" } = {})
   if (bodyStr.length > MAX_BODY_BYTES) {
     throw new ContentValidationError("comment", [{ path: ["body"], message: `body exceeds ${MAX_BODY_BYTES} bytes` }]);
   }
-  const path4 = `${target.folder}/comments/${id}.md`;
+  const path5 = `${target.folder}/comments/${id}.md`;
   const markdown = serializeContentFile(cleaned, text);
-  return { path: path4, frontmatter: cleaned, markdown, type: "comment", username, slug: id, id, scope: target.scope };
+  return { path: path5, frontmatter: cleaned, markdown, type: "comment", username, slug: id, id, scope: target.scope };
 }
 function serializeContentFile(frontmatter, body) {
   const front = index_vite_proxy_tmp_default.dump(stripUndefined(frontmatter), { lineWidth: 100, noRefs: true }).trimEnd();
@@ -17707,8 +17707,8 @@ var canEditNews = (role, isNewsEditor) => rank(role) >= RANK.admin || isNewsEdit
 
 // src/lib/content-index.mjs
 var READ_PATH_RE = /^(members\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|house)\/(posts|projects|products|prompts)\/[a-z0-9][a-z0-9-]*\/index\.md$/;
-function isReadablePath(path4) {
-  return typeof path4 === "string" && !path4.includes("..") && !path4.includes("\\") && READ_PATH_RE.test(path4);
+function isReadablePath(path5) {
+  return typeof path5 === "string" && !path5.includes("..") && !path5.includes("\\") && READ_PATH_RE.test(path5);
 }
 
 // client/src/repo-fs.mjs
@@ -18181,8 +18181,8 @@ var GitHubError = class extends Error {
 function createRepoClient({ token, upstream, fetch = globalThis.fetch, baseUrl = "https://api.github.com", signupBase = SIGNUP_BASE }) {
   if (!token) throw new Error("createRepoClient: token is required");
   if (!upstream) throw new Error('createRepoClient: upstream ("owner/name") is required');
-  async function req(method, path4) {
-    const res = await fetch(baseUrl + path4, {
+  async function req(method, path5) {
+    const res = await fetch(baseUrl + path5, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
@@ -18196,8 +18196,8 @@ function createRepoClient({ token, upstream, fetch = globalThis.fetch, baseUrl =
     if (!res.ok) throw new GitHubError(res.status, text);
     return text ? JSON.parse(text) : null;
   }
-  async function callWorker(method, path4) {
-    const res = await fetch(`${String(signupBase).replace(/\/$/, "")}${path4}`, {
+  async function callWorker(method, path5) {
+    const res = await fetch(`${String(signupBase).replace(/\/$/, "")}${path5}`, {
       method,
       headers: { Authorization: `Bearer ${token}` }
     });
@@ -18232,8 +18232,8 @@ function createRepoClient({ token, upstream, fetch = globalThis.fetch, baseUrl =
     },
     // sow-232: the commits on a ref that touched one path (newest first, capped at 100 by per_page). The
     // repository is public, so this is a plain GitHub read.
-    async listCommits(path4, { ref = "main", perPage = 100 } = {}) {
-      return req("GET", `/repos/${upstream}/commits?path=${encodeURIComponent(path4)}&sha=${encodeURIComponent(ref)}&per_page=${perPage}`);
+    async listCommits(path5, { ref = "main", perPage = 100 } = {}) {
+      return req("GET", `/repos/${upstream}/commits?path=${encodeURIComponent(path5)}&sha=${encodeURIComponent(ref)}&per_page=${perPage}`);
     },
     /** The decoded text of a canonical file at a ref (main when none is given), or null if it does not exist
      *  there. Publishing reads the prior version through this (a collision check, a re-publish's original
@@ -18243,8 +18243,8 @@ function createRepoClient({ token, upstream, fetch = globalThis.fetch, baseUrl =
      *  `ref=undefined`, GitHub has no such branch, the network reported no file, and the caller read that as
      *  "nothing there": the rename collision check passed for a slug that was taken, on every host that reads
      *  through the network. Found in sow-274 Part 4. */
-    async getFileContent(path4, ref = "main") {
-      const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path4)}&ref=${encodeURIComponent(ref)}`);
+    async getFileContent(path5, ref = "main") {
+      const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path5)}&ref=${encodeURIComponent(ref)}`);
       return p.text ?? null;
     }
   };
@@ -18369,6 +18369,46 @@ function createDevlog({ enabled = false, sink = console, now = Date.now, ringSiz
   return devlog;
 }
 
+// client/src/local-image.mjs
+import fs3 from "node:fs";
+import path3 from "node:path";
+
+// src/lib/workbench-client-core.mjs
+var NETWORK_PATH_RE = new RegExp(`^members/${NETWORK_CONTENT_OWNER}/(posts|projects|products|prompts)/[a-z0-9][a-z0-9-]*/index\\.md$`);
+
+// membership/draft-images.mjs
+var DRAFT_IMAGE_MAX_BYTES = 1048576;
+var DRAFT_IMAGES_MAX_TOTAL_BYTES = 20 * 1048576;
+var ITEM_TOKEN_RE = new RegExp(`^(post|project|product|prompt|profile):${SLUG_PATTERN}$`);
+
+// client/src/local-image.mjs
+function imageKindOf(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(0);
+  const at = (i, ...vals) => vals.every((v, k) => b[i + k] === v);
+  if (at(0, 137, 80, 78, 71, 13, 10, 26, 10)) return "png";
+  if (at(0, 255, 216, 255)) return "jpeg";
+  if (at(0, 71, 73, 70, 56)) return "gif";
+  if (at(0, 82, 73, 70, 70) && at(8, 87, 69, 66, 80)) return "webp";
+  return null;
+}
+function readLocalImage(filePath, { cwd = process.cwd() } = {}) {
+  const raw = String(filePath ?? "").trim();
+  if (!raw) throw new Error("the path is empty");
+  const full = path3.resolve(cwd, raw);
+  let st;
+  try {
+    st = fs3.statSync(full);
+  } catch {
+    throw new Error(`no file at ${raw}`);
+  }
+  if (!st.isFile()) throw new Error(`${raw} is not a file`);
+  if (st.size > DRAFT_IMAGE_MAX_BYTES) throw new Error(`${raw} is over 1 MB`);
+  const bytes = fs3.readFileSync(full);
+  const kind = imageKindOf(bytes);
+  if (!kind) throw new Error(`${raw} is not a PNG, JPEG, GIF or WebP image`);
+  return { dataBase64: bytes.toString("base64"), kind };
+}
+
 // client/src/context.mjs
 var UPSTREAM = process.env.GBTI_UPSTREAM || "gbti-network/gbti.network";
 var npmDevlog = createDevlog({ enabled: () => !!process.env.GBTI_DEVLOG, sink: console });
@@ -18382,6 +18422,9 @@ function buildContext(store) {
     // SOW-124: host-agnostic devlog (GBTI_DEVLOG gated; a no-op otherwise)
     reader,
     stager: createStager(repoPath),
+    // prepare_listing's `{ name, path }` images. Node host only: the extension context has none, so a path there is
+    // refused. local-image.mjs uploads images and nothing else.
+    readLocalImage: (p) => readLocalImage(p),
     getRepoClient() {
       const token = store.get("githubToken");
       return token ? createRepoClient({ token, upstream: UPSTREAM }) : null;
@@ -18460,9 +18503,9 @@ var readYaml = async (ctx2, rel) => {
 function categoryPaths(tree, prefix = []) {
   const out = [];
   for (const [key, node] of Object.entries(tree && typeof tree === "object" ? tree : {})) {
-    const path4 = [...prefix, key];
-    out.push({ path: path4, label: node && node.label || key });
-    if (node && node.children) out.push(...categoryPaths(node.children, path4));
+    const path5 = [...prefix, key];
+    out.push({ path: path5, label: node && node.label || key });
+    if (node && node.children) out.push(...categoryPaths(node.children, path5));
   }
   return out;
 }
@@ -19172,9 +19215,9 @@ function checkComponentBlocks(md) {
 var trimBase = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var CommentEchoClientError = class extends Error {
 };
-async function call(method, path4, body, { token, signupBase, fetch = globalThis.fetch }) {
+async function call(method, path5, body, { token, signupBase, fetch = globalThis.fetch }) {
   if (!token || !signupBase) throw new CommentEchoClientError("not signed in");
-  const res = await fetch(trimBase(signupBase) + "/membership/comment-echo" + path4, {
+  const res = await fetch(trimBase(signupBase) + "/membership/comment-echo" + path5, {
     method,
     headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
     ...body ? { body: JSON.stringify(body) } : {}
@@ -19389,8 +19432,8 @@ async function workerListDrafts(opts) {
 async function workerPutDraft({ draft, ...opts }) {
   return call2("POST", { op: "put", draft }, opts);
 }
-async function workerDeleteDraft({ type, slug, path: path4, ...opts }) {
-  return call2("POST", { op: "delete", type, slug, ...path4 ? { path: path4 } : {} }, opts);
+async function workerDeleteDraft({ type, slug, path: path5, ...opts }) {
+  return call2("POST", { op: "delete", type, slug, ...path5 ? { path: path5 } : {} }, opts);
 }
 
 // client/src/repo-drafts-client.mjs
@@ -19454,12 +19497,12 @@ function kindForPublish(inputKind, priorKind) {
 // client/src/operations-publish.mjs
 var RENAME_URL_BASE = { post: "/articles", project: "/projects", product: "/projects", prompt: "/prompts" };
 var SLUG_RE = new RegExp(`^${SLUG_PATTERN}$`);
-function renameOriginOf({ path: path4, username, type }) {
-  const m = OWN_STATUS_PATH_RE.exec(String(path4 || ""));
+function renameOriginOf({ path: path5, username, type }) {
+  const m = OWN_STATUS_PATH_RE.exec(String(path5 || ""));
   if (!m) return null;
   if (m[1] !== String(username).toLowerCase()) return null;
   if (m[2].slice(0, -1) !== type) return null;
-  return { oldSlug: m[3], oldPath: String(path4) };
+  return { oldSlug: m[3], oldPath: String(path5) };
 }
 async function introMoveFiles(ctx2, { username, type, oldSlug, newSlug }) {
   if (!["project", "prompt"].includes(type)) return [];
@@ -19510,10 +19553,10 @@ async function setOwnContentStatus(ctx2, { path: rel, status } = {}) {
   const pr = await hostedPublishFiles(ctx2, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}` });
   return { ...pr, ok: true, status };
 }
-async function publish(ctx2, { type, input, body, title, authorNote, path: path4, scope, skillFile } = {}) {
+async function publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile } = {}) {
   const id = requireIdentity(ctx2);
   const repo = requireRepo(ctx2);
-  const houseTarget = scope === "house" || isNetworkContentPath(path4);
+  const houseTarget = scope === "house" || isNetworkContentPath(path5);
   const targetScope = houseTarget ? "house" : "member";
   if (houseTarget) await requireSuperadminForHouse(ctx2);
   const membership = await membershipOf(ctx2);
@@ -19524,7 +19567,7 @@ async function publish(ctx2, { type, input, body, title, authorNote, path: path4
       { membership }
     );
   }
-  const origin = houseTarget ? null : renameOriginOf({ path: path4, username: id.username, type });
+  const origin = houseTarget ? null : renameOriginOf({ path: path5, username: id.username, type });
   let oldFm = null;
   if (origin) {
     const oldText = await ctx2.reader?.readFile?.(origin.oldPath);
@@ -19755,14 +19798,14 @@ async function planMemberFiles({ built, body, encrypt }) {
 }
 
 // client/src/operations-drafts.mjs
-async function authorContent(ctx2, { type, input, body, status, title, authorNote, path: path4, scope, skillFile } = {}) {
+async function authorContent(ctx2, { type, input, body, status, title, authorNote, path: path5, scope, skillFile } = {}) {
   if (status !== "draft" && status !== "published") {
     throw new OperationError("status-required", 'Specify status: "published" to publish (merge and go live on the network) or "draft" to save it privately for review before publishing.');
   }
-  if (status === "draft") return saveDraft(ctx2, { type, input, body, path: path4, skillFile });
-  return publish(ctx2, { type, input, body, title, authorNote, path: path4, scope, skillFile });
+  if (status === "draft") return saveDraft(ctx2, { type, input, body, path: path5, skillFile });
+  return publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile });
 }
-async function saveDraft(ctx2, { type, input, body, path: path4, skillFile } = {}) {
+async function saveDraft(ctx2, { type, input, body, path: path5, skillFile } = {}) {
   const id = requireIdentity(ctx2);
   const membership = await membershipOf(ctx2);
   if (membership !== "unknown" && !canStageDrafts(membership)) {
@@ -19774,7 +19817,7 @@ async function saveDraft(ctx2, { type, input, body, path: path4, skillFile } = {
   } catch (err) {
     throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
   }
-  const origin = renameOriginOf({ path: path4, username: id.username, type: built.type });
+  const origin = renameOriginOf({ path: path5, username: id.username, type: built.type });
   const staging = origin && built.slug !== origin.oldSlug ? origin : null;
   const branch = branchName(built.type, staging ? staging.oldSlug : built.slug);
   let fm = {};
@@ -19900,17 +19943,17 @@ async function readDraft(ctx2, { type, slug, store, path: repoPath } = {}) {
   }
   return { path: recPath, branch: branchName(type, slug), frontmatter: rec.frontmatter ?? {}, body: rec.body ?? "", ...typeof rec.skillFile === "string" ? { skillFile: rec.skillFile } : {} };
 }
-async function discardDraft(ctx2, { type, slug, store, path: path4 } = {}) {
+async function discardDraft(ctx2, { type, slug, store, path: path5 } = {}) {
   requireIdentity(ctx2);
   if (!type) throw new OperationError("bad-request", "type is required");
   if (store === "repo") throw new OperationError("unsupported", "This draft is committed to the network and cannot be discarded here. Publish it, or open a removal request.");
-  await workerDeleteDraft({ type, slug, ...path4 ? { path: path4 } : {}, token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+  await workerDeleteDraft({ type, slug, ...path5 ? { path: path5 } : {}, token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
   return { ok: true, branch: branchName(type, slug), hosted: true };
 }
-async function publishDraft(ctx2, { type, slug, title, store, path: path4 } = {}) {
+async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}) {
   const id = requireIdentity(ctx2);
   if (store === "repo") {
-    let rel = path4;
+    let rel = path5;
     if (!rel) {
       try {
         rel = contentPath(type, id.username, slug);
@@ -20058,20 +20101,20 @@ async function getContentItem(ctx2, args = {}) {
   const item = await getContentItemFile(ctx2, args);
   return { ...item, ...await skillFileBesideItem(ctx2, item.path, item.frontmatter) };
 }
-async function getContentItemFile(ctx2, { path: path4 } = {}) {
+async function getContentItemFile(ctx2, { path: path5 } = {}) {
   const id = requireIdentity(ctx2);
-  if (!path4) throw new OperationError("bad-request", "path is required");
-  if (isNetworkContentPath(path4) && id.username !== NETWORK_CONTENT_OWNER) {
-    if (!NETWORK_CONTENT_PATH_RE.test(path4)) throw new OperationError("bad-request", "invalid network content path");
+  if (!path5) throw new OperationError("bad-request", "path is required");
+  if (isNetworkContentPath(path5) && id.username !== NETWORK_CONTENT_OWNER) {
+    if (!NETWORK_CONTENT_PATH_RE.test(path5)) throw new OperationError("bad-request", "invalid network content path");
     await requireSuperadminForHouse(ctx2);
-    const text = await ctx2.reader?.readFile?.(path4);
+    const text = await ctx2.reader?.readFile?.(path5);
     if (text == null) throw new OperationError("not-found", "no such network content item");
     const { frontmatter, body } = parseContentFile(text);
-    return { path: path4, frontmatter, body };
+    return { path: path5, frontmatter, body };
   }
-  const item = await ctx2.reader.get(id.username, path4);
+  const item = await ctx2.reader.get(id.username, path5);
   if (item) return item;
-  const own = path4.startsWith(`members/${id.username}/`) && !path4.includes("..") && !path4.includes("\\");
+  const own = path5.startsWith(`members/${id.username}/`) && !path5.includes("..") && !path5.includes("\\");
   let repo = null;
   try {
     repo = own ? ctx2.getRepoClient?.() : null;
@@ -20079,10 +20122,10 @@ async function getContentItemFile(ctx2, { path: path4 } = {}) {
     repo = null;
   }
   if (repo?.getFileContent) {
-    const text = await repo.getFileContent(path4);
+    const text = await repo.getFileContent(path5);
     if (text != null) {
       const { frontmatter, body } = parseContentFile(text);
-      return { path: path4, frontmatter, body };
+      return { path: path5, frontmatter, body };
     }
   }
   throw new OperationError("not-found", "no such item in your folder");
@@ -20315,6 +20358,15 @@ async function stagePreparedImage({ token, signupBase, item, name, dataBase64, f
     "image staging"
   );
 }
+async function stagedImageReadable({ token, signupBase, item, name, fetch = globalThis.fetch }) {
+  if (!token || !signupBase) throw new PreparedAdminError("not signed in", { status: 401, code: "unauthorized" });
+  const q2 = new URLSearchParams({ name: String(name ?? ""), item: String(item ?? "") });
+  const res = await fetch(trimBase5(signupBase) + "/membership/draft-image?" + q2.toString(), { method: "GET", headers: { Authorization: "Bearer " + token } });
+  if (res.status === 401 || res.status === 403) {
+    throw new PreparedAdminError(`reading a staged image failed (${res.status})`, { status: res.status, code: res.status === 401 ? "unauthorized" : "forbidden" });
+  }
+  return res.status === 200;
+}
 
 // client/src/operations-member.mjs
 async function ogPreview2(ctx2, { url: url2, icon } = {}) {
@@ -20445,13 +20497,15 @@ async function prepareListingOp(ctx2, args = {}) {
   if (!token) throw new OperationError("not-authenticated", "sign in first");
   const req = preparedSaveRequest(args);
   const fetch = ctx2.fetch ?? globalThis.fetch;
-  for (const img of req.images) {
+  const images = req.images.map((img) => img.path === void 0 ? img : localImage(ctx2, img));
+  for (const img of images) {
     try {
       await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item: req.stagedItem, name: img.name, dataBase64: img.dataBase64, fetch });
     } catch (err) {
       throw preparedOpError(err, `The image ${img.name} could not be staged`, { prefix: true });
     }
   }
+  await waitForStagedImages(ctx2, { token, item: req.stagedItem, names: images.map((i) => i.name), fetch });
   let r;
   try {
     r = await preparedAdminRequest({ token, signupBase: SIGNUP_BASE, method: "POST", body: req.body, fetch });
@@ -20463,7 +20517,52 @@ async function prepareListingOp(ctx2, args = {}) {
   if (!isListingId(id) || typeof code !== "string" || !code) {
     throw new OperationError("admin-op-failed", "The network did not return the invitation. Check the invite manager before trying again.");
   }
-  return { id, code, link: claimLink(SITE_BASE, code), state: r.listing.state ?? null, bound: r.listing.bound === true };
+  const out = { id, code, link: claimLink(SITE_BASE, code), state: r.listing.state ?? null, bound: r.listing.bound === true };
+  if (!out.bound) return out;
+  try {
+    const back = await preparedAdminRequest({ token, signupBase: SIGNUP_BASE, method: "GET", query: { id }, fetch });
+    const view = back?.listing ?? back;
+    return { ...out, boundLogin: view?.boundLogin ?? null, boundGithubId: view?.boundGithubId == null ? null : String(view.boundGithubId) };
+  } catch {
+    return { ...out, boundLogin: r.listing.boundLogin ?? null, boundGithubId: null, note: "Saved, but the tie could not be read back. Check the Invitations tab." };
+  }
+}
+var STAGED_READ_TRIES = 20;
+var STAGED_READ_WAIT_MS = 3e3;
+var IMAGE_EXT_KIND = { png: "png", jpg: "jpeg", jpeg: "jpeg", gif: "gif", webp: "webp" };
+function localImage(ctx2, img) {
+  if (typeof ctx2.readLocalImage !== "function") {
+    throw new OperationError("bad-request", `Image paths work only in the local agent server. Send ${img.name} as dataBase64 here.`);
+  }
+  let got;
+  try {
+    got = ctx2.readLocalImage(img.path);
+  } catch (err) {
+    throw new OperationError("bad-request", `The image ${img.name} could not be read: ${err?.message || "unreadable"}.`);
+  }
+  const want = IMAGE_EXT_KIND[img.name.split(".").pop()];
+  if (want && got?.kind && got.kind !== want) {
+    throw new OperationError("bad-request", `The image ${img.name} is named .${img.name.split(".").pop()} but the file is ${got.kind.toUpperCase()}. Rename it to match.`);
+  }
+  if (!got?.dataBase64) throw new OperationError("bad-request", `The image ${img.name} could not be read.`);
+  return { name: img.name, dataBase64: got.dataBase64 };
+}
+async function waitForStagedImages(ctx2, { token, item, names, fetch }) {
+  const sleep = typeof ctx2.sleep === "function" ? ctx2.sleep : (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  for (const name of names) {
+    let ready = false;
+    for (let i = 0; i < STAGED_READ_TRIES && !ready; i++) {
+      try {
+        ready = await stagedImageReadable({ token, signupBase: SIGNUP_BASE, item, name, fetch });
+      } catch (err) {
+        throw preparedOpError(err, `The image ${name} could not be checked`, { prefix: true });
+      }
+      if (!ready && i < STAGED_READ_TRIES - 1) await sleep(STAGED_READ_WAIT_MS);
+    }
+    if (!ready) {
+      throw new OperationError("admin-op-failed", `The image ${name} was staged but never became readable, so nothing was saved. Run the tool again.`);
+    }
+  }
 }
 async function requireSuperadminLocally(ctx2, what) {
   let role = null;
@@ -20481,8 +20580,11 @@ function preparedImageArg(img, i) {
   if (!isListingImageName(name)) {
     throw new OperationError("bad-request", `images[${i}].name must be a lowercase png, jpg, webp or gif file name, as referenced by ./images/<name>.`);
   }
+  const hasPath = typeof img?.path === "string" && img.path.trim() !== "";
+  if (hasPath && img?.dataBase64 !== void 0) throw new OperationError("bad-request", `images[${i}] (${name}) has both dataBase64 and path. Send one.`);
+  if (hasPath) return { name, path: img.path.trim() };
   const dataBase64 = String(img?.dataBase64 ?? "").replace(/^data:[^,]*;base64,/i, "").replace(/\s+/g, "");
-  if (!dataBase64) throw new OperationError("bad-request", `images[${i}] (${name}) has no dataBase64.`);
+  if (!dataBase64) throw new OperationError("bad-request", `images[${i}] (${name}) has no dataBase64 or path.`);
   return { name, dataBase64 };
 }
 function preparedSaveRequest(args = {}) {
@@ -20513,7 +20615,7 @@ function preparedSaveRequest(args = {}) {
     }
   }
   const list = args.images === void 0 || args.images === null ? [] : args.images;
-  if (!Array.isArray(list)) throw new OperationError("bad-request", "images must be an array of { name, dataBase64 }.");
+  if (!Array.isArray(list)) throw new OperationError("bad-request", "images must be an array of { name, dataBase64 } or { name, path }.");
   if (list.length > PREPARED_MAX_IMAGES) throw new OperationError("bad-request", `A listing holds at most ${PREPARED_MAX_IMAGES} images.`);
   const images = list.map(preparedImageArg);
   const seen = /* @__PURE__ */ new Set();
@@ -20531,10 +20633,14 @@ function preparedSaveRequest(args = {}) {
     ...args.suggestedNote === void 0 ? {} : { suggestedNote: args.suggestedNote === null ? "" : args.suggestedNote },
     ...args.githubLogin === void 0 ? {} : { githubLogin: args.githubLogin === null ? "" : String(args.githubLogin) },
     ...args.creditPreparer === void 0 ? {} : { creditPreparer: args.creditPreparer === true },
-    draft: { type, slug, frontmatter: input, body: typeof args.body === "string" ? args.body : "" },
+    draft: { type, slug, frontmatter: id === null ? withDefaultHeader(input) : input, body: typeof args.body === "string" ? args.body : "" },
     stagedItem
   };
   return { stagedItem, images, body };
+}
+function withDefaultHeader(input) {
+  if (!blankArg(input.banner) || !blankArg(input.bannerPreset)) return input;
+  return { ...input, bannerPreset: "ink" };
 }
 function preparedOpError(err, context, { prefix = false } = {}) {
   if (err instanceof OperationError) return err;
@@ -20569,12 +20675,12 @@ var CommunityClientError = class extends Error {
     this.code = code || "";
   }
 };
-async function communityRequest({ token, signupBase, path: path4, method = "GET", body, fetch = globalThis.fetch }) {
+async function communityRequest({ token, signupBase, path: path5, method = "GET", body, fetch = globalThis.fetch }) {
   if (!token) throw new CommunityClientError(401, "unauthorized", "Sign in first (call login).");
   if (!signupBase) throw new CommunityClientError(0, "misconfigured", "The network address is not configured.");
   let res;
   try {
-    res = await fetch(trimBase6(signupBase) + path4, {
+    res = await fetch(trimBase6(signupBase) + path5, {
       method,
       headers: { Authorization: `Bearer ${token}`, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
       ...body === void 0 ? {} : { body: JSON.stringify(body) }
@@ -20656,11 +20762,11 @@ function communityOpError(e) {
   if (s === 429) return new OperationError("rate-limited", e.message);
   return new OperationError("network-error", e.message);
 }
-async function call3(ctx2, path4, { method = "GET", body } = {}) {
+async function call3(ctx2, path5, { method = "GET", body } = {}) {
   const token = ctx2?.store?.get?.("githubToken");
   if (!token) throw new OperationError("not-authenticated", "Sign in first (call login).");
   try {
-    return await communityRequest({ token, signupBase: SIGNUP_BASE, path: path4, method, body, fetch: ctx2.fetch ?? globalThis.fetch });
+    return await communityRequest({ token, signupBase: SIGNUP_BASE, path: path5, method, body, fetch: ctx2.fetch ?? globalThis.fetch });
   } catch (e) {
     throw communityOpError(e);
   }
@@ -20860,8 +20966,8 @@ async function tidyCommunityAnswersOp(ctx2, { id, action, answer, label, into } 
 }
 
 // client/src/mcp-auth.mjs
-import fs3 from "node:fs";
-import path3 from "node:path";
+import fs4 from "node:fs";
+import path4 from "node:path";
 
 // client/src/auth-device.mjs
 var GITHUB = "https://github.com";
@@ -20895,7 +21001,7 @@ function readLocal(repoPath) {
   if (!repoPath) return null;
   return (p) => {
     try {
-      return fs3.readFileSync(path3.join(repoPath, p), "utf8");
+      return fs4.readFileSync(path4.join(repoPath, p), "utf8");
     } catch {
       return null;
     }
@@ -21584,7 +21690,7 @@ var TOOLS = [
   // optional `suggestedNote`, a factual starting point their note box opens with, which they edit or keep.
   {
     name: "prepare_listing",
-    description: "SUPERADMIN ONLY. Prepare a PROJECT listing for someone who is not a member yet, and get back a private invitation link to send them. Nothing is published now: the project waits privately until the recipient opens the link, signs in (for someone who is not a member yet, the invitation carries the free year of `campaign`; tied with `githubLogin` to an account that is already a member, it grants no year and the page offers none, so never mention a free year in `message` to an existing member), writes their own author note and publishes it in their own folder. The author note belongs to the recipient, so this tool takes no authorNote: they write and publish their own when they claim it. You may pass `suggestedNote`, a starting point that pre-fills their note box and that they edit or keep. State facts about the work in it; never invent their reasons. Write facts about the work only (what it does, its features, its links), never first-person claims about the person, their motives or their history. input is the item frontmatter (a project unless `type` says prompt): title, slug (lowercase letters, digits and hyphens, at most 64 characters), shortDescription, icon and featuredImage (16:10) as ./images/<name> references; optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, pricingUrl, links[] (http or https, public only; each type is one of " + CONTENT_LINK_TYPES_SENTENCE + "), license (an exact id from house/licenses.yml, call list_vocabulary for the full list) and licenseUrl, gallery[], video. The markdown `body` is the project description. Pass every referenced image in `images` as { name, dataBase64 }: a lowercase png, jpg, webp or gif name, at most 12 images of 1 MB each. `githubLogin` ties the invitation to one GitHub account; leave it out and the first person to use the link can claim it. Pass `id` from an earlier call to edit that listing (input and body then replace the stored project). Returns { id, code, link, state, bound }. The link works until it is claimed or revoked, so send it to the recipient only.",
+    description: "SUPERADMIN ONLY. Prepare a PROJECT listing for someone who is not a member yet, and get back a private invitation link to send them. Nothing is published now: the project waits privately until the recipient opens the link, signs in (for someone who is not a member yet, the invitation carries the free year of `campaign`; tied with `githubLogin` to an account that is already a member, it grants no year and the page offers none, so never mention a free year in `message` to an existing member), writes their own author note and publishes it in their own folder. The author note belongs to the recipient, so this tool takes no authorNote: they write and publish their own when they claim it. You may pass `suggestedNote`, a starting point that pre-fills their note box and that they edit or keep. State facts about the work in it; never invent their reasons. Write facts about the work only (what it does, its features, its links), never first-person claims about the person, their motives or their history. input is the item frontmatter (a project unless `type` says prompt): title, slug (lowercase letters, digits and hyphens, at most 64 characters), shortDescription, icon and featuredImage (16:10) as ./images/<name> references; optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, pricingUrl, links[] (http or https, public only; each type is one of " + CONTENT_LINK_TYPES_SENTENCE + "), license (an exact id from house/licenses.yml, call list_vocabulary for the full list) and licenseUrl, gallery[], video. The markdown `body` is the project description. Pass every referenced image in `images` as { name, path } (a file on this machine, local agent server only) or { name, dataBase64 }: a lowercase png, jpg, webp or gif name, at most 12 images of 1 MB each. A new listing that sets neither banner nor bannerPreset gets the plain dark header (bannerPreset ink). `githubLogin` ties the invitation to one GitHub account; leave it out and the first person to use the link can claim it. Pass `id` from an earlier call to edit that listing (input and body then replace the stored project). Returns { id, code, link, state, bound }, plus boundLogin and boundGithubId for a tied listing, read back after the save so you can check the account number is the person you meant. The link works until it is claimed or revoked, so send it to the recipient only.",
     inputSchema: obj(
       {
         type: { type: "string", enum: ["project", "prompt"], description: "Optional. What is being prepared. Defaults to project (sow-475)." },
@@ -21598,8 +21704,8 @@ var TOOLS = [
         campaign: { type: "string", description: "The coupon campaign whose free year the invitation grants to someone who is not a member yet. It must be active." },
         images: {
           type: "array",
-          description: "The images the project references, each staged privately before the save.",
-          items: obj({ name: { type: "string" }, dataBase64: { type: "string" } }, ["name", "dataBase64"])
+          description: "The images the project references, each staged privately before the save. Give each as { name, path } with a file on this machine (local agent server only; PNG, JPEG, GIF or WebP, at most 1 MB), or as { name, dataBase64 }. The save waits until every staged image reads back.",
+          items: obj({ name: { type: "string" }, path: { type: "string", description: "A file on this machine. Local agent server only." }, dataBase64: { type: "string" } }, ["name"])
         },
         id: { type: "string", description: "Optional. The listing id an earlier call returned, to edit that listing." }
       },
