@@ -22,10 +22,6 @@ author: gbtilabs
 
 We wanted to answer a simple question: which fonts do websites use most in 2026? With limited public data, we were able to gather six data sets published this year and create a scoring algorithm to help us answer the question of which font was most used across websites in 2026.
 
-In this article we will show a chart of the top used web fonts and then, as a bonus, we will show what they look like when used in social graphic cards at 16:9 ratio images (landscape) as well as 9:16 ratio images (mobile).
-
-Thanks and we hope you have fun reading! 😀
-
 ## The 15 most used web fonts in 2026
 
 ```bars
