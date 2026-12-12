@@ -51,8 +51,9 @@ Five are system fonts. **Proxima Nova** is a commercial font, which a site pays 
 
 Defaults and free licenses explain much of this list. **Roboto** is the default font on Android and ChromeOS, and Google recommends it for apps built with its Material Design style.[^1] **Geist** comes from Vercel, the company behind the website toolkit Next.js, and every new Next.js project starts with it.[^2] **Inter** was drawn for computer screens, and its designer gives it away under an open license.[^3] **Arial**, **Helvetica** and **Times New Roman** cost a site nothing at all, because they come installed on Windows or Apple devices and need no font file.
 
-```callout info
-**How we ranked these fonts.** Our rankings draw on six sources: [Google Fonts Analytics](https://fonts.google.com/analytics), the [HTTP Archive Web Almanac](https://almanac.httparchive.org/en/2025/fonts), [Fonts Over Time](https://fontsovertime.com/), [Webaloha](https://webaloha.co/fonts-used-by-top-websites-2026/), [Muzli](https://muz.li/blog/font-pairings-2026/), and [Emblematic](https://emblematic.dev/reports/state-of-web-design-2026).
+```reveal Show how we ranked these fonts
+---
+Our rankings draw on six sources: [Google Fonts Analytics](https://fonts.google.com/analytics), the [HTTP Archive Web Almanac](https://almanac.httparchive.org/en/2025/fonts), [Fonts Over Time](https://fontsovertime.com/), [Webaloha](https://webaloha.co/fonts-used-by-top-websites-2026/), [Muzli](https://muz.li/blog/font-pairings-2026/), and [Emblematic](https://emblematic.dev/reports/state-of-web-design-2026).
 
 Within each source, the most popular font received 100 points, with remaining fonts scored proportionally. Fonts absent from a source received half its lowest reported score. Sources unable to measure a particular font were excluded from that font's calculation.
 
