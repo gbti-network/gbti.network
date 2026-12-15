@@ -51,8 +51,8 @@ links:
   - type: support
     url: https://github.com/stefanoginella/herdr-powertools/issues
     label: Report an issue
-updatedAt: '2026-12-15T16:12:09.154Z'
 publishedAt: '2026-12-15T16:12:09.471Z'
+updatedAt: '2026-12-15T16:16:30.526Z'
 type: project
 author: stefanoginella
 ---
