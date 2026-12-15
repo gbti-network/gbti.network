@@ -5122,7 +5122,6 @@ a:hover { color: var(--green); }
     getClient: () => getClient,
     getIdentity: () => getIdentity,
     mountApp: () => mountApp,
-    mountInlineEditor: () => mountInlineEditor,
     readHooks: () => readHooks,
     setClient: () => setClient,
     toPublishPayload: () => toPublishPayload
@@ -12590,6 +12589,52 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-content-list.mjs
   init_base();
+
+  // client-ui/src/handbook-core.mjs
+  var TYPE_WORD = { post: "article", project: "project", product: "project", prompt: "prompt" };
+  function contentState(item, drafts = []) {
+    if (!item) return { key: "draft", label: "Draft, not live" };
+    if (item.isDraft || item.status === "draft") return { key: "draft", label: "Draft, not live" };
+    const newer = (drafts || []).find((d) => d && d.path && d.path === item.path && d.store !== "repo");
+    if (item.unlisted && item.status === "published") return { key: "building", label: "Publishing, live in a few minutes" };
+    if (newer) return { key: "newer", label: "Live, newer draft waiting", draft: newer };
+    return { key: "live", label: "Live" };
+  }
+  function previewHrefFor(d) {
+    if (!d || !d.type || !(d.slug || d.path)) return "";
+    const type = d.type === "product" ? "project" : d.type;
+    const slug = d.slug || String(d.path).split("/").slice(-2, -1)[0] || "";
+    if (!slug) return "";
+    const q2 = new URLSearchParams({ type, slug });
+    if (d.store === "repo" && d.path) {
+      q2.set("store", "repo");
+      q2.set("path", d.path);
+    }
+    return `/workbench/preview/?${q2}`;
+  }
+  function agentPromptFor(item, state) {
+    const word = TYPE_WORD[item?.type] || "item";
+    const title = String(item?.title || item?.slug || "untitled").replace(/"/g, "'");
+    const where = item?.path ? ` (${item.path})` : "";
+    const key = state?.key || "live";
+    if (key === "draft") {
+      return `On GBTI Network, open my ${word} draft "${title}"${where} and tell me what it still needs before I publish it.`;
+    }
+    if (key === "newer") {
+      return `On GBTI Network, my ${word} "${title}"${where} is live and has a newer draft waiting. Show me what the draft changes, then help me finish and publish it.`;
+    }
+    return `On GBTI Network, open my ${word} "${title}"${where} and help me change it. Save the change as a draft first so I can preview it.`;
+  }
+  var STARTER_PROMPTS = Object.freeze([
+    "Draft an article on GBTI Network about how I set up my home lab.",
+    "List my GitHub project on GBTI Network as a project page, with its icon and screenshots.",
+    "Save my code review prompt to GBTI Network as a prompt."
+  ]);
+  function viewOnlyEditorState(editing, restore) {
+    return { editing: editing?.prepared ? editing : null, restore: restore?.prepare ? restore : null };
+  }
+
+  // client-ui/src/elements/gbti-content-list.mjs
   var GbtiContentList = class extends GbtiElement {
     async render() {
       if (!this.client) return;
@@ -12601,18 +12646,19 @@ ${listStyleProseCss(".doc-blocks")}
       this.set(
         this.css() + `<div class="panel">
            <h2>My content</h2>
-           ${items.length === 0 ? `<p class="muted">No content yet. Use the Author tab to create your first post.</p>` : ""}
+           ${items.length === 0 ? `<p class="muted">No content yet. Ask your AI agent to publish your first article.</p>` : ""}
            <ul class="list">${items.map((it2, i) => this.rowHtml(it2, i)).join("")}</ul>
          </div>`
       );
       this.$$("button[data-i]").forEach(
         (b) => b.addEventListener("click", async () => {
           const it2 = items[Number(b.dataset.i)];
+          const prompt2 = agentPromptFor(it2, { key: String(it2.status || "").toLowerCase() === "published" ? "live" : "draft" });
           try {
-            const full = await this.client.getContentItem({ path: it2.path });
-            this.emit("gbti-edit", { type: it2.type, ...full });
-          } catch (err) {
-            b.textContent = err.message;
+            await navigator.clipboard.writeText(prompt2);
+            b.textContent = "Copied";
+          } catch {
+            window.prompt("Copy this for your agent:", prompt2);
           }
         })
       );
@@ -12631,7 +12677,7 @@ ${listStyleProseCss(".doc-blocks")}
       const view = url ? `<button class="ghost" data-view="${esc2(url)}" title="Open the live public page in a new tab">View</button>` : "";
       return `<li class="row" style="justify-content:space-between">
       <span><strong>${esc2(it2.title)}</strong> <span class="muted">${esc2(it2.type || "")}</span> ${status} ${vis}</span>
-      <span class="rowacts" style="display:inline-flex;gap:6px;flex:none">${view}<button class="ghost" data-i="${i}">Edit</button></span>
+      <span class="rowacts" style="display:inline-flex;gap:6px;flex:none">${view}<button class="ghost" data-i="${i}" title="Copy a sentence to give your AI agent">Copy agent prompt</button></span>
     </li>`;
     }
   };
@@ -22969,156 +23015,6 @@ ${SKILL_BOX_CSS}`;
   };
   define("gbti-channel-map-manager", GbtiChannelMapManager);
 
-  // client-ui/src/elements/gbti-edit-panel.mjs
-  init_base();
-
-  // client-ui/src/inline.mjs
-  var TYPE_RE = /^(post|project|product|prompt|profile)$/;
-  function readHooks(dataset = {}) {
-    const path = dataset.gbtiPath || null;
-    const type = TYPE_RE.test(dataset.gbtiType || "") ? dataset.gbtiType : null;
-    if (!path || !type) return null;
-    return { path, type, slug: dataset.gbtiSlug || null, owner: dataset.gbtiOwner || null };
-  }
-  function canEditInPlace(hooks, identity) {
-    if (!hooks || !identity?.username) return false;
-    return hooks.path.startsWith(`members/${String(identity.username).toLowerCase()}/`);
-  }
-  function toPublishPayload(item, edits = {}) {
-    if (!item || !item.frontmatter) throw new Error("no item to edit");
-    const input = { ...item.frontmatter, ...edits.fields || {} };
-    if (edits.title != null) input.title = edits.title;
-    const type = input.type || item.type || edits.type;
-    const body = edits.body != null ? edits.body : item.body;
-    return { type, input, body };
-  }
-
-  // client-ui/src/elements/gbti-edit-panel.mjs
-  var GbtiEditPanel = class extends GbtiElement {
-    constructor() {
-      super();
-      this.item = null;
-      this.editing = false;
-      this.original = null;
-      this.membership = "unknown";
-    }
-    hooks() {
-      const fromSelf = readHooks(this.dataset || {});
-      if (fromSelf) return fromSelf;
-      const marked = typeof document !== "undefined" ? document.querySelector("[data-gbti-path]") : null;
-      return marked ? readHooks(marked.dataset) : null;
-    }
-    titleEl() {
-      return typeof document !== "undefined" ? document.querySelector(this.getAttribute("title-selector") || '[data-gbti-region="title"]') : null;
-    }
-    bodyEl() {
-      return typeof document !== "undefined" ? document.querySelector(this.getAttribute("body-selector") || '[data-gbti-region="body"]') : null;
-    }
-    async render() {
-      if (!this.client) return;
-      const hooks = this.hooks();
-      const id = await getIdentity();
-      if (!hooks || !canEditInPlace(hooks, id)) {
-        this.set("");
-        return;
-      }
-      const blocked = this.membership !== "paid" && this.membership !== "unknown";
-      const editingBar = blocked ? `<span class="muted" id="msg">Membership required to publish</span><button id="save" title="Publishing requires a paid membership">Upgrade to publish</button><button class="ghost" id="cancel">Cancel</button>` : `<span class="muted" id="msg">Editing in place</span><button id="save">Publish</button><button class="ghost" id="cancel">Cancel</button>`;
-      this.set(
-        this.css(`
-        .bar { position: fixed; right: 18px; bottom: 18px; z-index: 2147483000; display:flex; gap:8px; align-items:center;
-               background: var(--panel); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border:1px solid var(--line); border-radius: 999px; padding: 8px 12px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
-        .bar .muted { font-size: 13px; }
-      `) + `<div class="bar">
-           ${this.editing ? editingBar : `<span class="muted">You own this</span><button id="edit">Edit this page</button>`}
-         </div>`
-      );
-      if (this.editing) {
-        this.on("#save", "click", () => this.save());
-        this.on("#cancel", "click", () => this.cancel());
-      } else {
-        this.on("#edit", "click", () => this.enter(hooks));
-      }
-    }
-    async enter(hooks) {
-      try {
-        this.membership = (await this.client.status())?.membership ?? "unknown";
-      } catch {
-        this.membership = "unknown";
-      }
-      try {
-        this.item = await this.client.getContentItem({ path: hooks.path });
-      } catch (err) {
-        this.flash(err.message, true);
-        return;
-      }
-      const title = this.titleEl();
-      const body = this.bodyEl();
-      this.original = { titleText: title?.textContent, bodyHtml: body?.innerHTML };
-      if (title) {
-        title.setAttribute("contenteditable", "true");
-        title.dataset.gbtiEditing = "true";
-        title.focus?.();
-      }
-      if (body) {
-        const ta = document.createElement("textarea");
-        ta.value = this.item.body || "";
-        ta.setAttribute("data-gbti-body-input", "true");
-        ta.style.cssText = "width:100%;min-height:320px;font-family:ui-monospace,monospace;font-size:14px;padding:12px;";
-        body.replaceChildren(ta);
-      }
-      this.editing = true;
-      this.render();
-    }
-    collect() {
-      const title = this.titleEl();
-      const ta = typeof document !== "undefined" ? document.querySelector("[data-gbti-body-input]") : null;
-      return {
-        title: title ? title.textContent.trim() : void 0,
-        body: ta ? ta.value : void 0
-      };
-    }
-    async save() {
-      this.flash("Publishing…");
-      try {
-        const edits = this.collect();
-        const payload = toPublishPayload(this.item, edits);
-        const res = await this.client.publish(payload);
-        this.teardown();
-        this.editing = false;
-        this.render();
-        this.flash(submitAck({ prNumber: res.prNumber, autoMerge: true }));
-        this.emit("gbti-published", res);
-      } catch (err) {
-        this.flash(err.message, true);
-      }
-    }
-    cancel() {
-      this.teardown(true);
-      this.editing = false;
-      this.render();
-    }
-    /** Remove the in-place editing affordances; optionally restore the original rendered regions. */
-    teardown(restore = false) {
-      const title = this.titleEl();
-      if (title) {
-        title.removeAttribute("contenteditable");
-        delete title.dataset.gbtiEditing;
-        if (restore && this.original?.titleText != null) title.textContent = this.original.titleText;
-      }
-      const body = this.bodyEl();
-      if (body && restore && this.original?.bodyHtml != null) body.innerHTML = this.original.bodyHtml;
-    }
-    flash(msg, bad = false) {
-      const el = this.$("#msg") || this.$(".muted");
-      if (el) {
-        el.textContent = msg;
-        el.className = bad ? "danger" : "muted";
-      }
-    }
-  };
-  define("gbti-edit-panel", GbtiEditPanel);
-
   // client-ui/src/elements/gbti-locked-content.mjs
   init_base();
   init_image_layout_ui();
@@ -28535,52 +28431,6 @@ ${link}` : ""}`;
 
   // client-ui/src/elements/workspace-view-rows.mjs
   init_base();
-
-  // client-ui/src/handbook-core.mjs
-  var TYPE_WORD = { post: "article", project: "project", product: "project", prompt: "prompt" };
-  function contentState(item, drafts = []) {
-    if (!item) return { key: "draft", label: "Draft, not live" };
-    if (item.isDraft || item.status === "draft") return { key: "draft", label: "Draft, not live" };
-    const newer = (drafts || []).find((d) => d && d.path && d.path === item.path && d.store !== "repo");
-    if (item.unlisted && item.status === "published") return { key: "building", label: "Publishing, live in a few minutes" };
-    if (newer) return { key: "newer", label: "Live, newer draft waiting", draft: newer };
-    return { key: "live", label: "Live" };
-  }
-  function previewHrefFor(d) {
-    if (!d || !d.type || !(d.slug || d.path)) return "";
-    const type = d.type === "product" ? "project" : d.type;
-    const slug = d.slug || String(d.path).split("/").slice(-2, -1)[0] || "";
-    if (!slug) return "";
-    const q2 = new URLSearchParams({ type, slug });
-    if (d.store === "repo" && d.path) {
-      q2.set("store", "repo");
-      q2.set("path", d.path);
-    }
-    return `/workbench/preview/?${q2}`;
-  }
-  function agentPromptFor(item, state) {
-    const word = TYPE_WORD[item?.type] || "item";
-    const title = String(item?.title || item?.slug || "untitled").replace(/"/g, "'");
-    const where = item?.path ? ` (${item.path})` : "";
-    const key = state?.key || "live";
-    if (key === "draft") {
-      return `On GBTI Network, open my ${word} draft "${title}"${where} and tell me what it still needs before I publish it.`;
-    }
-    if (key === "newer") {
-      return `On GBTI Network, my ${word} "${title}"${where} is live and has a newer draft waiting. Show me what the draft changes, then help me finish and publish it.`;
-    }
-    return `On GBTI Network, open my ${word} "${title}"${where} and help me change it. Save the change as a draft first so I can preview it.`;
-  }
-  var STARTER_PROMPTS = Object.freeze([
-    "Draft an article on GBTI Network about how I set up my home lab.",
-    "List my GitHub project on GBTI Network as a project page, with its icon and screenshots.",
-    "Save my code review prompt to GBTI Network as a prompt."
-  ]);
-  function viewOnlyEditorState(editing, restore) {
-    return { editing: editing?.prepared ? editing : null, restore: restore?.prepare ? restore : null };
-  }
-
-  // client-ui/src/elements/workspace-view-rows.mjs
   var VIEW_ROWS_CSS = `
   :host([view-only]) .tabs, :host([view-only]) .profile { display: none !important; }
   @container (min-width: 880px) { :host([view-only]) .wb { display: block; } }
@@ -32619,7 +32469,6 @@ ${BLOCKED_PILL_CSS}
   // client-ui/src/elements/gbti-app.mjs
   init_base();
   var TABS2 = [
-    { id: "author", label: "Author", tag: "gbti-content-editor" },
     { id: "shares", label: "Shares", tag: "gbti-shares" },
     // SOW-018: composer + co-op reading feed (extension/client-only)
     { id: "content", label: "My Content", tag: "gbti-content-list" },
@@ -32632,7 +32481,7 @@ ${BLOCKED_PILL_CSS}
   var GbtiApp = class extends GbtiElement {
     constructor() {
       super();
-      this.active = "author";
+      this.active = "content";
       this.role = "member";
     }
     async render() {
@@ -32646,7 +32495,7 @@ ${BLOCKED_PILL_CSS}
         this.role = "member";
       }
       const tabs = TABS2.filter((t) => !t.minRole || RANK5[this.role] >= RANK5[t.minRole]);
-      const active = tabs.find((t) => t.id === this.active) ? this.active : "author";
+      const active = tabs.find((t) => t.id === this.active) ? this.active : "content";
       this.set(
         this.css(`
         header { display:flex; align-items:center; justify-content:space-between; padding:14px 0; }
@@ -32664,7 +32513,6 @@ ${BLOCKED_PILL_CSS}
       );
       const pane = this.$("#pane");
       const el = document.createElement(tabs.find((t) => t.id === active).tag);
-      if (active === "author") this.editor = el;
       pane.replaceChildren(el);
       this.$$("nav button").forEach(
         (b) => b.addEventListener("click", () => {
@@ -32672,11 +32520,6 @@ ${BLOCKED_PILL_CSS}
           this.render();
         })
       );
-      this.addEventListener("gbti-edit", (e) => {
-        this.active = "author";
-        this.render();
-        queueMicrotask(() => this.editor?.load?.(e.detail.type, e.detail.frontmatter, e.detail.body));
-      });
     }
   };
   define("gbti-app", GbtiApp);
@@ -32981,21 +32824,32 @@ ${BLOCKED_PILL_CSS}
     };
   }
 
+  // client-ui/src/inline.mjs
+  var TYPE_RE = /^(post|project|product|prompt|profile)$/;
+  function readHooks(dataset = {}) {
+    const path = dataset.gbtiPath || null;
+    const type = TYPE_RE.test(dataset.gbtiType || "") ? dataset.gbtiType : null;
+    if (!path || !type) return null;
+    return { path, type, slug: dataset.gbtiSlug || null, owner: dataset.gbtiOwner || null };
+  }
+  function canEditInPlace(hooks, identity) {
+    if (!hooks || !identity?.username) return false;
+    return hooks.path.startsWith(`members/${String(identity.username).toLowerCase()}/`);
+  }
+  function toPublishPayload(item, edits = {}) {
+    if (!item || !item.frontmatter) throw new Error("no item to edit");
+    const input = { ...item.frontmatter, ...edits.fields || {} };
+    if (edits.title != null) input.title = edits.title;
+    const type = input.type || item.type || edits.type;
+    const body = edits.body != null ? edits.body : item.body;
+    return { type, input, body };
+  }
+
   // client-ui/src/index.mjs
   function mountApp(target) {
     if (typeof document === "undefined") return null;
     const el = document.createElement("gbti-app");
     target.replaceChildren(el);
-    return el;
-  }
-  function mountInlineEditor(opts = {}) {
-    if (typeof document === "undefined") return null;
-    const el = document.createElement("gbti-edit-panel");
-    if (opts.path) el.dataset.gbtiPath = opts.path;
-    if (opts.type) el.dataset.gbtiType = opts.type;
-    if (opts.slug) el.dataset.gbtiSlug = opts.slug;
-    if (opts.owner) el.dataset.gbtiOwner = opts.owner;
-    (opts.into || document.body).appendChild(el);
     return el;
   }
   return __toCommonJS(index_exports);

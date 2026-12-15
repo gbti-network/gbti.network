@@ -54,7 +54,8 @@ test('the sign-in page does not send the reader to the extension for in-place ed
   // stale sentence and the working feature arrived together.
   assert.ok(!/To edit and publish\s+your own content in place, add the/.test(LOGIN),
     'login.astro again tells the reader in-place editing needs the extension');
-  assert.match(LOGIN, /works here on the site/, 'login.astro should say editing works on the site');
+  // sow-508 (owner, 2026-12-15): publishing moved to the member's AI agent; the site shows and previews the work.
+  assert.match(LOGIN, /publish through your\s+AI agent and see your work here on the site/, 'login.astro should say how publishing works now');
 });
 
 test('the extension is described as optional, not as the way in', () => {

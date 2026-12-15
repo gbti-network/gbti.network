@@ -1,9 +1,8 @@
 // The content script (SOW-006 v2 P4), injected into gbti.network pages. Importing @gbti/client-ui DEFINES the
-// custom elements, so the page's INERT <gbti-edit-panel> (baked into the static build by EditHooks.astro)
-// upgrades and activates. It wires a GbtiClient whose transport is MESSAGING to the background worker (which
-// holds the token + does the git work), via createHttpClient with a messaging `fetch`. The page never sees the
-// token; the content script only sends messages. The editor then offers in-place editing IF the member owns
-// the page's content (the client checks ownership).
+// custom elements, so the page's inert GBTI elements upgrade. It wires a GbtiClient whose transport is MESSAGING
+// to the background worker (which holds the token), via createHttpClient with a messaging `fetch`. The page never
+// sees the token; the content script only sends messages. sow-508: the in-place editor (<gbti-edit-panel>) is
+// retired; articles, projects and prompts are published through the member's AI agent.
 
 import { setClient, createHttpClient } from '../../client-ui/src/index.mjs';
 import { buildMemberSignal } from './identity-signal.mjs';
@@ -31,7 +30,6 @@ async function messagingFetch(url, init = {}) {
 const client = createHttpClient({ baseUrl: '', token: 'extension', fetch: messagingFetch });
 
 setClient(client);
-// The page's inert <gbti-edit-panel> upgrades now that the elements are defined; it self-activates for the owner.
 
 // SOW-019: announce the extension to the page so the site's install-aware "Sign in" button can detect it.
 // Standard content-script marker pattern: no extension id, no externally_connectable. The site reads the

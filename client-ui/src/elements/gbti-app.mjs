@@ -1,10 +1,10 @@
 // <gbti-app> (SOW-006 v2): the full standalone CMS shell (used by the npm host's served page). Composes the
-// other components as tabs over the SAME GbtiClient. The extension host does NOT use this shell (it mounts
-// <gbti-edit-panel> in place on the live site); this is the "open the CMS" surface.
+// other components as tabs over the SAME GbtiClient. The extension host does NOT use this shell; this is the "open the
+// CMS" surface. sow-508 (owner, 2026-12-15): articles, projects and prompts are published through the member's AI agent,
+// so the Author tab is gone and My Content is where it opens; each row copies the sentence to give the agent.
 
 import { GbtiElement, define, esc } from '../base.mjs';
 import './gbti-auth.mjs';
-import './gbti-content-editor.mjs';
 import './gbti-shares.mjs';
 import './gbti-content-list.mjs';
 import './gbti-pr-list.mjs';
@@ -13,7 +13,6 @@ import './gbti-settings.mjs';
 import './gbti-admin.mjs';
 
 const TABS = [
-  { id: 'author', label: 'Author', tag: 'gbti-content-editor' },
   { id: 'shares', label: 'Shares', tag: 'gbti-shares' }, // SOW-018: composer + co-op reading feed (extension/client-only)
   { id: 'content', label: 'My Content', tag: 'gbti-content-list' },
   { id: 'prs', label: 'PRs', tag: 'gbti-pr-list' },
@@ -26,7 +25,7 @@ const RANK = { member: 0, moderator: 1, admin: 2, superadmin: 3 };
 class GbtiApp extends GbtiElement {
   constructor() {
     super();
-    this.active = 'author';
+    this.active = 'content';
     this.role = 'member';
   }
 
@@ -41,7 +40,7 @@ class GbtiApp extends GbtiElement {
       this.role = 'member';
     }
     const tabs = TABS.filter((t) => !t.minRole || RANK[this.role] >= RANK[t.minRole]);
-    const active = tabs.find((t) => t.id === this.active) ? this.active : 'author';
+    const active = tabs.find((t) => t.id === this.active) ? this.active : 'content';
 
     this.set(
       this.css(`
@@ -62,7 +61,6 @@ class GbtiApp extends GbtiElement {
 
     const pane = this.$('#pane');
     const el = document.createElement(tabs.find((t) => t.id === active).tag);
-    if (active === 'author') this.editor = el;
     pane.replaceChildren(el);
 
     this.$$('nav button').forEach((b) =>
@@ -71,13 +69,6 @@ class GbtiApp extends GbtiElement {
         this.render();
       }),
     );
-
-    // Editing an item from "My Content" seeds the Author editor in place.
-    this.addEventListener('gbti-edit', (e) => {
-      this.active = 'author';
-      this.render();
-      queueMicrotask(() => this.editor?.load?.(e.detail.type, e.detail.frontmatter, e.detail.body));
-    });
   }
 }
 

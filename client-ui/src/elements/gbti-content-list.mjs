@@ -1,10 +1,11 @@
-// <gbti-content-list> (SOW-006 v2): the member's own content (posts/projects/prompts/profile). Each row
-// opens the item in the editor (emits `gbti-edit` with the loaded item so <gbti-app> seeds the editor).
+// <gbti-content-list> (SOW-006 v2): the member's own content (posts/projects/prompts/profile). sow-508: each row copies
+// the sentence to give the member's AI agent (agentPromptFor, the WorkBench rows' wording) instead of opening an editor.
 // SOW-265: a published row also carries a View button that opens the live public page in a new tab,
 // reusing the shared URL scheme so the table and the editor's "View Public Entry" cannot diverge.
 
 import { GbtiElement, define, esc } from '../base.mjs';
 import { publicUrlFor } from '../public-url.mjs';
+import { agentPromptFor } from '../handbook-core.mjs';
 
 class GbtiContentList extends GbtiElement {
   async render() {
@@ -19,19 +20,15 @@ class GbtiContentList extends GbtiElement {
       this.css() +
         `<div class="panel">
            <h2>My content</h2>
-           ${items.length === 0 ? `<p class="muted">No content yet. Use the Author tab to create your first post.</p>` : ''}
+           ${items.length === 0 ? `<p class="muted">No content yet. Ask your AI agent to publish your first article.</p>` : ''}
            <ul class="list">${items.map((it, i) => this.rowHtml(it, i)).join('')}</ul>
          </div>`,
     );
     this.$$('button[data-i]').forEach((b) =>
       b.addEventListener('click', async () => {
         const it = items[Number(b.dataset.i)];
-        try {
-          const full = await this.client.getContentItem({ path: it.path });
-          this.emit('gbti-edit', { type: it.type, ...full });
-        } catch (err) {
-          b.textContent = err.message;
-        }
+        const prompt = agentPromptFor(it, { key: String(it.status || '').toLowerCase() === 'published' ? 'live' : 'draft' });
+        try { await navigator.clipboard.writeText(prompt); b.textContent = 'Copied'; } catch { window.prompt('Copy this for your agent:', prompt); }
       }),
     );
     // SOW-265: open the live public page in a new tab (published rows only). Absolute URL, so this
@@ -55,7 +52,7 @@ class GbtiContentList extends GbtiElement {
       : '';
     return `<li class="row" style="justify-content:space-between">
       <span><strong>${esc(it.title)}</strong> <span class="muted">${esc(it.type || '')}</span> ${status} ${vis}</span>
-      <span class="rowacts" style="display:inline-flex;gap:6px;flex:none">${view}<button class="ghost" data-i="${i}">Edit</button></span>
+      <span class="rowacts" style="display:inline-flex;gap:6px;flex:none">${view}<button class="ghost" data-i="${i}" title="Copy a sentence to give your AI agent">Copy agent prompt</button></span>
     </li>`;
   }
 }

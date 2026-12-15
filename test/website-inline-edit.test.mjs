@@ -22,7 +22,6 @@ import { readHooks, canEditInPlace } from '../client-ui/src/inline.mjs';
 
 const read = (rel) => fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const CLIENT = read('../src/lib/workbench-client.ts');
-const HOOKS = read('../src/components/EditHooks.astro');
 const LOCKED = read('../src/components/LockedBody.astro');
 
 /** The identity literal the website client's status() promises, parsed from the source. */
@@ -46,20 +45,17 @@ test('the website identity satisfies the in-place edit gate for the OWNER, and o
   assert.equal(canEditInPlace(mine, null), false, 'a signed-out visitor must never pass the gate');
 });
 
-test('EditHooks actually imports the element, so the panel can exist on the website at all', () => {
-  // The element is rendered by this component unconditionally for member-owned content. Rendering it without
-  // defining it anywhere is the state this SOW is fixing, so assert the import, not just the markup.
-  assert.match(HOOKS, /<gbti-edit-panel/, 'EditHooks no longer renders the element');
-  assert.match(HOOKS, /elements\/gbti-edit-panel\.mjs/, 'EditHooks renders the element but never imports it');
-});
-
-test('the upgrade is gated on a real WEB session, not merely on a member signal', () => {
-  // An extension-only signal carries no cookie session, so it cannot authenticate the publish call. Upgrading
-  // on the signal alone would hand a member an Edit button whose save fails at the Worker.
-  assert.match(HOOKS, /readCookie\('gbti_csrf'\)/, 'the upgrade must require the web session cookie');
-  // And nothing is imported for a visitor: the dynamic imports must sit behind the guard, never at top level.
-  const topLevelElementImport = /^\s*import\s+['"][^'"]*gbti-edit-panel\.mjs['"]/m.test(HOOKS);
-  assert.equal(topLevelElementImport, false, 'the element must be imported lazily, not on every page load');
+// sow-508 (owner, 2026-12-15): articles, projects and prompts are published through the member's AI agent, so the
+// inline panel is retired. These replace the sow-271 tests that proved the website upgraded it.
+test('the inline edit panel is retired: no component renders it and no bundle defines it', () => {
+  for (const gone of ['../src/components/EditHooks.astro', '../client-ui/src/elements/gbti-edit-panel.mjs']) {
+    assert.equal(fs.existsSync(fileURLToPath(new URL(gone, import.meta.url))), false, `${gone} is back`);
+  }
+  assert.doesNotMatch(read('../client-ui/src/index.mjs'), /gbti-edit-panel\.mjs|mountInlineEditor/, 'the bundle entry defines the panel again');
+  for (const page of ['../src/pages/articles/[slug].astro', '../src/pages/projects/[slug].astro', '../src/pages/prompts/[slug].astro']) {
+    const src = read(page);
+    assert.doesNotMatch(src, /<EditHooks|import EditHooks|<gbti-edit-panel/, `${page} mounts the inline editor again`);
+  }
 });
 
 test('LockedBody upgrades the decrypt element ITSELF, not via whichever sibling happens to be present', () => {
