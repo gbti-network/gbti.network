@@ -1,5 +1,5 @@
 // sow-396 (owner, 2026-09-24; placement A chosen 2026-10-02): "Submit content" in the extension. A member picks what
-// to create: articles, projects and prompts open the website editor in a new tab, a share opens the extension's own
+// to create: articles, projects and prompts open the agent setup on the website (sow-508), a share opens the extension's own
 // share box. An account that cannot publish is told why, in the approved wording, and is never offered a button that
 // would take money and change nothing. The design of record is the canvas "Extension Submit Content".
 import { test } from 'node:test';
@@ -51,7 +51,9 @@ test('the chooser: four choices, links that open a new tab, Share as a button, a
   }
   assert.match(html, /<button class="sc-choice" type="button" data-sc-choice="share">/);
   assert.equal(count(html, /class="sc-choice"/g), 4);
-  assert.equal(count(html, /Opens the website editor/g), 3);
+  assert.equal(count(html, /Opens the agent setup/g), 3);
+  assert.doesNotMatch(html, /editor/i, 'sow-508: nothing in the chooser offers an editor');
+  assert.match(html, /Your AI agent publishes articles, projects and prompts/);
   assert.equal(count(html, /Opens the share box here/g), 1);
   assert.ok(html.includes(`href="${HOW_PUBLISHING_URL}"`), 'How publishing works');
   assert.match(html, /role="dialog" aria-modal="true" aria-labelledby="sc-title"/);

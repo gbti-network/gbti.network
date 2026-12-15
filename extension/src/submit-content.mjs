@@ -2,10 +2,9 @@
 // "Submit content" dialog, opened from the top-bar button at the right end of every extension page's controls (the
 // button itself is in shell.mjs controlsHtml).
 //
-// The extension stays a READER (sow-204, sow-406): articles, projects and prompts are written on the website, so three
-// of the four choices open the website editor in a new tab through the WorkBench's own `#new=<type>` deep link
-// (parseWorkspaceNew, client-ui/src/workspace-core.mjs). Only a share is posted from here, through the share box the
-// extension already has (openComposeModal in shell.mjs).
+// The extension stays a READER (sow-204, sow-406). Articles, projects and prompts are published through the member's
+// AI agent (sow-508), so three of the four choices open the WorkBench's agent setup on gbti.network in a new tab. Only
+// a share is posted from here, through the share box the extension already has (openComposeModal in shell.mjs).
 //
 // An account that cannot publish is told why instead, in the owner's approved wording (2026-09-19), which lives in ONE
 // place: lockedAccountCopy (client/src/membership.mjs). This module never carries a second copy of it.
@@ -33,7 +32,7 @@ export const SUBMIT_CHOICES = Object.freeze([
  * Which dialog a press of the button shows, from the shell's /api/status reply. Pure.
  *   - no status yet (pressed before the membership check answered): 'loading';
  *   - paid, or a check that failed ('unknown', or no membership at all): 'choose'. The interface fails OPEN here on
- *     purpose (the canvas ruling): the website editor and the publish gate still decide what can be published;
+ *     purpose (the canvas ruling): the agent tools and the publish gate still decide what can be published;
  *   - a free account: 'join'; a lapsed member: 'renew' (upgradePromptKind);
  *   - 'trialing', a tier that no longer exists (owner, 2026-09-22), is told what membership adds, like a free account;
  *   - anything else (a restricted account): 'restricted', which offers no button, because paying lifts no restriction.
@@ -70,7 +69,7 @@ export const PENCIL_SVG = SVG.pencil;
 const howLink = (cls) => `<a class="${cls}" href="${HOW_PUBLISHING_URL}" target="_blank" rel="noopener">How publishing works ${svg('out')}</a>`;
 
 function choiceHtml(ch) {
-  const tag = ch.href ? `Opens the website editor ${svg('out')}` : 'Opens the share box here';
+  const tag = ch.href ? `Opens the agent setup ${svg('out')}` : 'Opens the share box here';
   const inner = `<span class="sc-tile">${svg(ch.icon)}</span>
       <span class="sc-txt"><b class="sc-title">${escHtml(ch.title)}</b><span class="sc-desc">${escHtml(ch.desc)}</span><span class="sc-tag">${tag}</span></span>
       <span class="sc-chev">${svg('chev')}</span>`;
@@ -89,7 +88,7 @@ export function submitDialogHtml(kind, membership) {
   if (kind === 'choose') {
     return `<div class="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-title" data-sc-kind="choose">${head}
     <h2 id="sc-title">What would you like to create?</h2>
-    <p class="sc-lead">Articles, projects and prompts open the editor on gbti.network in a new tab. A share is posted from here.</p>
+    <p class="sc-lead">Your AI agent publishes articles, projects and prompts, so those open its setup on gbti.network in a new tab. A share is posted from here.</p>
     <ul class="sc-choices">${SUBMIT_CHOICES.map(choiceHtml).join('')}</ul>
     <div class="sc-foot">${howLink('sc-how')}</div>
   </div>`;

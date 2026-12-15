@@ -34539,7 +34539,7 @@ ${BLOCKED_PILL_CSS}
   var PENCIL_SVG = SVG2.pencil;
   var howLink = (cls) => `<a class="${cls}" href="${HOW_PUBLISHING_URL}" target="_blank" rel="noopener">How publishing works ${svg5("out")}</a>`;
   function choiceHtml(ch) {
-    const tag = ch.href ? `Opens the website editor ${svg5("out")}` : "Opens the share box here";
+    const tag = ch.href ? `Opens the agent setup ${svg5("out")}` : "Opens the share box here";
     const inner = `<span class="sc-tile">${svg5(ch.icon)}</span>
       <span class="sc-txt"><b class="sc-title">${escHtml2(ch.title)}</b><span class="sc-desc">${escHtml2(ch.desc)}</span><span class="sc-tag">${tag}</span></span>
       <span class="sc-chev">${svg5("chev")}</span>`;
@@ -34551,7 +34551,7 @@ ${BLOCKED_PILL_CSS}
     if (kind2 === "choose") {
       return `<div class="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-title" data-sc-kind="choose">${head}
     <h2 id="sc-title">What would you like to create?</h2>
-    <p class="sc-lead">Articles, projects and prompts open the editor on gbti.network in a new tab. A share is posted from here.</p>
+    <p class="sc-lead">Your AI agent publishes articles, projects and prompts, so those open its setup on gbti.network in a new tab. A share is posted from here.</p>
     <ul class="sc-choices">${SUBMIT_CHOICES.map(choiceHtml).join("")}</ul>
     <div class="sc-foot">${howLink("sc-how")}</div>
   </div>`;
