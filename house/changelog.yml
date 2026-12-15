@@ -16,6 +16,25 @@
 # The deployment SOP (.data/ops/deployment-ops/README.md) tells the agent to APPEND one entry here on every
 # version bump or notable build, and to keep extension/manifest.json version and src/lib/extension.ts in sync.
 entries:
+  - version: 0.8.0
+    build: 42
+    date: 2026-12-15
+    type: release
+    title: Version 0.8.0, publish through your AI agent, and new article blocks
+    notes:
+      - Articles, projects and prompts are now published through your AI agent. On those items, Edit in the reader and in the ... menu becomes Open in WorkBench, where you can see your work and preview it. A share is still edited here.
+      - In Submit content, Article, Project and Prompt open the agent setup on gbti.network. A share is still posted from here.
+      - Articles in the reader show the new blocks, such as questions that open in place, a grid of linked cards with pictures, bar charts (a font chart draws each name in its own font), two or three pictures side by side at one height, and podcast players for SoundCloud, Spotify, Apple Podcasts or an uploaded recording.
+      - Tables in the reader look like the published article's, with ruled rows and no box. A table marked to stay unsorted no longer shows as plain text.
+      - Footnotes, and callouts marked small, read in smaller type.
+      - The From the author note in a discussion is a neutral card, as on the website.
+      - The Shares tab shows your last list at once while it refreshes, and the extension keeps it fresh in the background, so the first visit of the day no longer waits several seconds.
+      - A share whose link goes through a GBTI partner link shows the site it really leads to, with that site's icon.
+      - "A member's social links work when the profile field holds a label or an address without https, such as X: @name."
+      - The agent server in the package attaches images, such as a project's icon, cover and gallery and the pictures in an article or prompt. Each tool states its type's image rules, and a new list_fields tool lists every field a type takes.
+      - The agent server also keeps the author note with a draft, says unknown rather than no when it cannot read your membership, reports a draft as not live, warns about a field a type does not take, returns a draft's preview link and a publish's live link, and offers every new article block in list_components.
+      - Community tools let an agent list and read entries, answer polls (anonymously unless you say public), post with pictures, react, and edit or delete your posts.
+      - For superadmins, the agent publishes the network's shared drafts as the network's content and asks which one when your own draft has the same name, prepare_listing takes image files and can prepare a prompt as well as a project, and the Social Queue can move a task marked done by mistake back to To do and lists each weekly newsletter's posts.
   - version: 0.7.0
     build: 41
     date: 2026-10-22
