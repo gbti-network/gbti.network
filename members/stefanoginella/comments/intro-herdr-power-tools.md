@@ -2,7 +2,7 @@
 id: intro-herdr-power-tools
 targetType: project
 targetSlug: herdr-power-tools
-createdAt: '2026-12-15T16:12:09.473Z'
+createdAt: '2026-12-15T16:16:30.830Z'
 status: published
 visibility: public
 authorNote: true
