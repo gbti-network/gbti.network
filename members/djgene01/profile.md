@@ -8,7 +8,7 @@ visibility: public
 avatar: https://avatars.githubusercontent.com/u/71153468?s=460&v=4
 links:
   github: https://github.com/djgene01
-  x: 'https://x.com/X: @BushCoderZA'
+  x: https://x.com/BushCoderZA
 ---
 
 Eugene Bosman is a member of the GBTI Network.

@@ -27471,7 +27471,8 @@ ${link}` : ""}`;
     if (/^https?:\/\//i.test(value)) return value;
     if (k === "discord") return value;
     if (k === "website") return "https://" + value.replace(/^\/+/, "");
-    const handle = value.replace(/^@+/, "");
+    if (/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*$/i.test(value)) return "https://" + value;
+    const handle = value.replace(/^[A-Za-z][A-Za-z .-]{0,30}:\s*/, "").replace(/^@+/, "").trim();
     const base = SOCIAL_URL_BASE[k];
     return base ? base + handle : value;
   }

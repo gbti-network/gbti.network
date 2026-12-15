@@ -111,7 +111,12 @@ export function buildSocialUrl(key, raw) {
   if (/^https?:\/\//i.test(value)) return value;
   if (k === 'discord') return value; // handles are not reliably linkable
   if (k === 'website') return 'https://' + value.replace(/^\/+/, '');
-  const handle = value.replace(/^@+/, '');
+  // An address pasted without its scheme ("x.com/jane") is already the full address. Building on it produced
+  // https://x.com/x.com/jane.
+  if (/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*$/i.test(value)) return 'https://' + value;
+  // A pasted label is not part of the handle: "X: @BushCoderZA" became https://x.com/X: @BushCoderZA on a live profile
+  // (2026-12-15). No platform here allows a colon in a handle, so a leading "<word>:" is always a label.
+  const handle = value.replace(/^[A-Za-z][A-Za-z .-]{0,30}:\s*/, '').replace(/^@+/, '').trim();
   const base = SOCIAL_URL_BASE[k];
   return base ? base + handle : value;
 }
