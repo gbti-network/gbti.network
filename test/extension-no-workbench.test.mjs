@@ -150,7 +150,8 @@ test('the reader\'s Edit link leaves the extension for the website WorkBench', a
     const r = Object.create(GbtiReader.prototype);
     r._author = { house: false, username: 'ali', entry: null, canFollow: true, following: false, isSelf: true };
     const html = r._authorCardHtml({ type: 'post', author: 'ali', slug: 'hello' });
-    assert.match(html, /href="https:\/\/gbti\.network\/workbench\/#tab=post&amp;edit=members%2Fali%2Fposts%2Fhello%2Findex\.md" target="_blank" rel="noopener">Edit on gbti\.network<\/a>/);
+    // sow-508: an article opens the member's list in the WorkBench handbook, where they copy the sentence for their agent.
+    assert.match(html, /href="https:\/\/gbti\.network\/workbench\/#tab=post" target="_blank" rel="noopener">Open in WorkBench<\/a>/);
   } finally {
     if (had) Object.defineProperty(globalThis, 'location', had); else delete globalThis.location;
   }

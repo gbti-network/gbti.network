@@ -14,7 +14,7 @@
 // in the WorkBench editor (a new tab from the extension, which has no WorkBench of its own). So an owner who is not a
 // superadmin now sees the "..." button too, holding Edit alone, and the button is named "More actions" for everyone.
 import { GbtiElement, define, esc } from '../base.mjs';
-import { modPathFor, menuActions, flagKeyFor, canEditItem, editHrefFor, workbenchTarget } from '../mod-actions-core.mjs';
+import { modPathFor, menuActions, flagKeyFor, canEditItem, editHrefFor, editLabelFor, workbenchTarget } from '../mod-actions-core.mjs';
 import { isLockedMembership } from '../../../client/src/membership.mjs';
 
 const SITE = 'https://gbti.network';
@@ -133,7 +133,7 @@ class GbtiModActions extends GbtiElement {
     const edit = this._editLink();
     if (!actions.length && !edit) { this._unlisten(); this.set(''); return; } // neither owner nor superadmin, or no path
     const editRow = edit
-      ? `<a class="mi mi-edit" role="menuitem" data-edit href="${esc(edit.href)}"${edit.newTab ? ' target="_blank" rel="noopener"' : ''}>Edit</a>`
+      ? `<a class="mi mi-edit" role="menuitem" data-edit href="${esc(edit.href)}"${edit.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(editLabelFor(this.dataset.gbtiType))}</a>` // sow-508
         + (actions.length ? '<div class="sep" role="separator"></div>' : '')
       : '';
     const rows = editRow + actions.map((a) => `${a === 'remove' && actions.length > 1 ? '<div class="sep" role="separator"></div>' : ''}`

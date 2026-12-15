@@ -129,4 +129,18 @@ export function wireEditAffordance(selector: string, ownerAttr: string, allow: (
   const apply = (identity: MemberSignal | null) => { btn.hidden = !allow(identity, owner); };
   apply(currentIdentity(readMemberSignal()));
   onMemberSignal(apply);
+  // sow-508: the owner's button copies a sentence for their AI agent (articles, projects and prompts are changed through
+  // the agent now). A blocked clipboard shows the sentence to copy by hand; with no script the link opens the WorkBench.
+  const promptText = btn.getAttribute('data-agent-prompt');
+  if (!promptText) return;
+  btn.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const label = btn.querySelector('[data-edit-label]');
+    try {
+      await navigator.clipboard.writeText(promptText);
+      if (label) { label.textContent = 'Copied. Paste it to your agent'; setTimeout(() => { label.textContent = 'Copy agent prompt'; }, 2500); }
+    } catch {
+      window.prompt('Copy this and paste it to your AI agent', promptText);
+    }
+  });
 }

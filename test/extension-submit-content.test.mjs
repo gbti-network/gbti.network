@@ -28,14 +28,17 @@ test('each membership gets its own dialog', () => {
   assert.equal(submitDialogKind({ membership: 'something-new' }), 'restricted', 'an unrecognised locked status offers no button');
 });
 
-test('the three website choices open the editor the WorkBench already knows how to start', () => {
+// sow-508 (owner, 2026-12-15): articles, projects and prompts are published through the member's AI agent, so the three
+// website choices open the WorkBench handbook's setup section, never an editor.
+test('the three website choices open the WorkBench setup section, where the agent is connected', () => {
   const byKey = Object.fromEntries(SUBMIT_CHOICES.map((c) => [c.key, c]));
   assert.deepEqual(SUBMIT_CHOICES.map((c) => c.title), ['Article', 'Project', 'Prompt & Skill', 'Share'], 'the canvas order');
   for (const type of ['post', 'project', 'prompt']) {
     const url = new URL(byKey[type].href);
     assert.equal(url.origin, 'https://gbti.network');
     assert.equal(url.pathname, '/workbench/');
-    assert.equal(parseWorkspaceNew(url.hash), type, `${type} opens a blank ${type} editor`);
+    assert.equal(url.hash, '#start', `${type} opens the setup section`);
+    assert.equal(parseWorkspaceNew(url.hash), null, 'no editor deep link');
   }
   assert.equal(byKey.share.href, null, 'a share is posted from the extension, not the website');
 });
@@ -44,7 +47,7 @@ test('the chooser: four choices, links that open a new tab, Share as a button, a
   const html = submitDialogHtml('choose', 'paid');
   assert.match(html, /<h2 id="sc-title">What would you like to create\?<\/h2>/);
   for (const type of ['post', 'project', 'prompt']) {
-    assert.match(html, new RegExp(`<a class="sc-choice" href="https://gbti\\.network/workbench/#new=${type}" target="_blank" rel="noopener" data-sc-choice="${type}">`));
+    assert.match(html, new RegExp(`<a class="sc-choice" href="https://gbti\\.network/workbench/#start" target="_blank" rel="noopener" data-sc-choice="${type}">`));
   }
   assert.match(html, /<button class="sc-choice" type="button" data-sc-choice="share">/);
   assert.equal(count(html, /class="sc-choice"/g), 4);

@@ -91,14 +91,18 @@ export function workbenchTarget(loc) {
 }
 
 /**
- * The WorkBench link that opens this item in its editor, or null when it cannot be opened there. `base` is the
- * WorkBench page: '/workbench/' on the website, 'https://gbti.network/workbench/' from the extension.
+ * The WorkBench link for this item, or null. `base` is the WorkBench page: '/workbench/' on the website,
+ * 'https://gbti.network/workbench/' from the extension. A share opens in the share editor. An article, project or
+ * prompt opens the member's list of that type in the WorkBench handbook: since sow-508 (owner, 2026-12-15) those change
+ * through the member's AI agent, and the list is where they copy the sentence for it.
  */
 export function editHrefFor({ type, author, slug, id } = {}, base = '/workbench/') {
   const tab = EDIT_TAB[type];
   if (!tab || HOUSE.has(lc(author)) || !LOWER.test(String(author || ''))) return null;
   if (type === 'share') return LOWER.test(String(id || '')) ? `${base}#tab=share&edit-share=${id}` : null;
   if (!LOWER.test(String(slug || ''))) return null;
-  const path = modPathFor({ type, author, slug });
-  return path ? `${base}#tab=${tab}&edit=${encodeURIComponent(path)}` : null;
+  return modPathFor({ type, author, slug }) ? `${base}#tab=${tab}` : null;
 }
+
+/** The label for that link: a share is edited; anything else is opened in the WorkBench, where the agent changes it. */
+export const editLabelFor = (type) => (type === 'share' ? 'Edit' : 'Open in WorkBench');

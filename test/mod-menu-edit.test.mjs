@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { setClient } from '../client-ui/src/index.mjs';
 import { GbtiModActions } from '../client-ui/src/elements/gbti-mod-actions.mjs';
 import { readFileSync } from 'node:fs';
-import { canEditItem, editHrefFor, workbenchTarget } from '../client-ui/src/mod-actions-core.mjs';
-import { parseWorkspaceEdit, parseWorkspaceEditShare } from '../client-ui/src/workspace-core.mjs';
+import { canEditItem, editHrefFor, editLabelFor, workbenchTarget } from '../client-ui/src/mod-actions-core.mjs';
+import { parseWorkspaceEditShare } from '../client-ui/src/workspace-core.mjs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 /** Run fn with globalThis.location set as a page on that address would have it. */
@@ -43,19 +43,19 @@ test('the WorkBench is the site\'s own on gbti.network, and the website\'s in a 
   assert.deepEqual(workbenchTarget(null), away);
 });
 
-test('the link opens the item itself, and the WorkBench reads it back to the same item', () => {
-  const post = editHrefFor({ type: 'post', author: 'alice', slug: 'hello' });
-  assert.equal(post, '/workbench/#tab=post&edit=members%2Falice%2Fposts%2Fhello%2Findex.md');
-  assert.equal(parseWorkspaceEdit(post.slice(post.indexOf('#'))), 'members/alice/posts/hello/index.md');
-  const project = editHrefFor({ type: 'project', author: 'alice', slug: 'tool' }, 'https://gbti.network/workbench/');
-  assert.equal(project, 'https://gbti.network/workbench/#tab=project&edit=members%2Falice%2Fprojects%2Ftool%2Findex.md');
-  assert.equal(parseWorkspaceEdit(project.slice(project.indexOf('#'))), 'members/alice/projects/tool/index.md');
-  assert.match(editHrefFor({ type: 'product', author: 'alice', slug: 'tool' }), /#tab=project&edit=members%2Falice%2Fprojects%2Ftool/, 'a legacy product is a project');
-  const prompt = editHrefFor({ type: 'prompt', author: 'alice', slug: 'qa-skill' });
-  assert.equal(parseWorkspaceEdit(prompt.slice(prompt.indexOf('#'))), 'members/alice/prompts/qa-skill/index.md');
+// sow-508 (owner, 2026-12-15): an article, project or prompt opens the member's list of that type in the WorkBench
+// handbook (they change it through their AI agent); a share still opens in the share editor.
+test('the link opens the WorkBench list for an article, project or prompt, and the share editor for a share', () => {
+  assert.equal(editHrefFor({ type: 'post', author: 'alice', slug: 'hello' }), '/workbench/#tab=post');
+  assert.equal(editHrefFor({ type: 'project', author: 'alice', slug: 'tool' }, 'https://gbti.network/workbench/'), 'https://gbti.network/workbench/#tab=project');
+  assert.equal(editHrefFor({ type: 'product', author: 'alice', slug: 'tool' }), '/workbench/#tab=project', 'a legacy product is a project');
+  assert.equal(editHrefFor({ type: 'prompt', author: 'alice', slug: 'qa-skill' }), '/workbench/#tab=prompt');
+  for (const t of ['post', 'project', 'prompt']) assert.doesNotMatch(editHrefFor({ type: t, author: 'alice', slug: 'x' }), /edit=/, 'no editor deep link');
   const share = editHrefFor({ type: 'share', author: 'alice', id: '20261008132645-smoked-fish' });
   assert.equal(share, '/workbench/#tab=share&edit-share=20261008132645-smoked-fish');
   assert.equal(parseWorkspaceEditShare(share.slice(share.indexOf('#'))), '20261008132645-smoked-fish');
+  assert.equal(editLabelFor('share'), 'Edit');
+  assert.equal(editLabelFor('post'), 'Open in WorkBench');
 });
 
 test('no link where the WorkBench could not open the item', () => {
@@ -92,7 +92,7 @@ test('the owner who is not a superadmin gets the "..." button with Edit alone', 
   const { el, html } = element({ viewer: 'alice' });
   el.render();
   const out = html();
-  assert.match(out, /<a class="mi mi-edit" role="menuitem" data-edit href="\/workbench\/#tab=post&amp;edit=members%2Falice%2Fposts%2Fhello%2Findex\.md">Edit<\/a>/);
+  assert.match(out, /<a class="mi mi-edit" role="menuitem" data-edit href="\/workbench\/#tab=post">Open in WorkBench<\/a>/); // sow-508
   assert.deepEqual(acts(out), [], 'no moderation rows');
   assert.doesNotMatch(out, /class="sep"/, 'no separator under a lone Edit');
   assert.match(out, /aria-label="More actions"/);

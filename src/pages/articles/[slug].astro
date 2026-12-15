@@ -13,7 +13,6 @@ import { contentFlagsOf } from '../../lib/content-flags'; // sow-189
 import ContributionCredits from '../../components/blog/ContributionCredits.astro';
 import ContentFooter from '../../components/ContentFooter.astro';
 import DeployStatusNotice from '../../components/DeployStatusNotice.astro';
-import EditHooks from '../../components/EditHooks.astro';
 import TouchSignal from '../../components/TouchSignal.astro';
 import { refCodeForAuthor } from '../../lib/referral';
 import { defaultFeatureImage } from '../../lib/feature-image';
@@ -128,7 +127,7 @@ const jsonLd = unindexed || stub ? undefined : [
       are one width and the article's sidebar ends with the closing column (comments and the follow card) instead of
       running on beside the related cards. */}
   <div class="wrap art-rel"><RelatedPosts post={post} /></div>
-  <EditHooks type="post" owner={d.author} slug={d.slug} />
+  {/* sow-508: no in-page editor; an owner changes this through their AI agent (the Copy agent prompt button). */}
   <TouchSignal type="post" ownerId={refCodeForAuthor(d.author)} slug={d.slug} />
 </BaseLayout>
 

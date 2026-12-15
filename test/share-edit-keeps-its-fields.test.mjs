@@ -54,9 +54,10 @@ test('the reader gives a share\'s author an Edit link straight into the share ed
     assert.match(card(true, share), /<a class="follow edit" href="\/workbench\/#tab=share&amp;edit-share=20260928191738-chatgpt">Edit share<\/a>/);
     assert.doesNotMatch(card(false, share), /edit-share=/, 'another member sees Follow, not Edit');
     assert.doesNotMatch(card(true, { type: 'share', author: 'ali' }), /edit-share=/, 'no id, no link');
-    // 2026-10-08 (owner): an article opens itself in the editor, as the "..." menu's Edit does, not only its tab.
-    assert.match(card(true, { type: 'post', author: 'ali', slug: 'hello' }), /href="\/workbench\/#tab=post&amp;edit=members%2Fali%2Fposts%2Fhello%2Findex\.md">Edit in workspace</);
-    assert.match(card(true, { type: 'post', author: 'ali' }), /href="\/workbench\/#tab=post">Edit in workspace</, 'no slug: the tab, as before');
+    // sow-508 (owner, 2026-12-15): an article opens the member's list in the WorkBench handbook; they change it through
+    // their AI agent, so no editor opens.
+    assert.match(card(true, { type: 'post', author: 'ali', slug: 'hello' }), /href="\/workbench\/#tab=post">Open in WorkBench</);
+    assert.match(card(true, { type: 'post', author: 'ali' }), /href="\/workbench\/#tab=post">Open in WorkBench</, 'no slug: the tab, as before');
   } finally {
     if (had) Object.defineProperty(globalThis, 'location', had); else delete globalThis.location;
   }

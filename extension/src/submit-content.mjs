@@ -21,9 +21,11 @@ export const HOW_PUBLISHING_URL = `${SITE}/submit-content/`;
 
 /** The four choices, in the canvas's order and words. `href` null means the choice is handled here (the share box). */
 export const SUBMIT_CHOICES = Object.freeze([
-  Object.freeze({ key: 'post', title: 'Article', desc: 'A tutorial, a write-up or an opinion for the network.', href: `${SITE}/workbench/#new=post`, icon: 'pencil' }),
-  Object.freeze({ key: 'project', title: 'Project', desc: 'Something you built: a plugin, an app, a tool.', href: `${SITE}/workbench/#new=project`, icon: 'box' }),
-  Object.freeze({ key: 'prompt', title: 'Prompt & Skill', desc: 'A prompt or an agent skill others can reuse.', href: `${SITE}/workbench/#new=prompt`, icon: 'bot' }),
+  // sow-508 (owner, 2026-12-15): articles, projects and prompts are published through the member's AI agent, so these
+  // three open the WorkBench handbook's setup section instead of an editor.
+  Object.freeze({ key: 'post', title: 'Article', desc: 'A tutorial, a write-up or an opinion for the network.', href: `${SITE}/workbench/#start`, icon: 'pencil' }),
+  Object.freeze({ key: 'project', title: 'Project', desc: 'Something you built: a plugin, an app, a tool.', href: `${SITE}/workbench/#start`, icon: 'box' }),
+  Object.freeze({ key: 'prompt', title: 'Prompt & Skill', desc: 'A prompt or an agent skill others can reuse.', href: `${SITE}/workbench/#start`, icon: 'bot' }),
   Object.freeze({ key: 'share', title: 'Share', desc: 'A link worth reading, with a note on why.', href: null, icon: 'link' }),
 ]);
 

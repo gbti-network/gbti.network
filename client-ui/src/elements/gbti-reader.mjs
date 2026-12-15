@@ -553,7 +553,7 @@ class GbtiReader extends GbtiElement {
       : editHrefFor({ type: it.type, author: it.author, slug: targetSlugFor(it), id: it.id }, ws.base)
         || (['post', 'project', 'prompt'].includes(it.type) ? `${ws.base}#tab=${it.type}` : null);
     if (a.isSelf) follow = editHref
-      ? `<a class="follow edit" href="${esc(editHref)}"${wsOut}>${ws.newTab ? 'Edit on gbti.network' : (it.type === 'share' ? 'Edit share' : 'Edit in workspace')}</a>`
+      ? `<a class="follow edit" href="${esc(editHref)}"${wsOut}>${it.type === 'share' ? (ws.newTab ? 'Edit on gbti.network' : 'Edit share') : 'Open in WorkBench'}</a>` // sow-508: articles, projects and prompts change through the agent
       : '';
     else if (a.canFollow) follow = `<button class="follow${a.following ? ' on' : ''}" data-follow type="button">${a.following ? 'Following' : 'Follow'}</button>`;
     else follow = `<a class="follow muted" href="${SITE}/membership/" target="_blank" rel="noopener" title="Members can follow other members">Follow</a>`;

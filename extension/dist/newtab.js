@@ -12644,9 +12644,11 @@ ${link}` : ""}`;
   var SITE7 = "https://gbti.network";
   var HOW_PUBLISHING_URL = `${SITE7}/submit-content/`;
   var SUBMIT_CHOICES = Object.freeze([
-    Object.freeze({ key: "post", title: "Article", desc: "A tutorial, a write-up or an opinion for the network.", href: `${SITE7}/workbench/#new=post`, icon: "pencil" }),
-    Object.freeze({ key: "project", title: "Project", desc: "Something you built: a plugin, an app, a tool.", href: `${SITE7}/workbench/#new=project`, icon: "box" }),
-    Object.freeze({ key: "prompt", title: "Prompt & Skill", desc: "A prompt or an agent skill others can reuse.", href: `${SITE7}/workbench/#new=prompt`, icon: "bot" }),
+    // sow-508 (owner, 2026-12-15): articles, projects and prompts are published through the member's AI agent, so these
+    // three open the WorkBench handbook's setup section instead of an editor.
+    Object.freeze({ key: "post", title: "Article", desc: "A tutorial, a write-up or an opinion for the network.", href: `${SITE7}/workbench/#start`, icon: "pencil" }),
+    Object.freeze({ key: "project", title: "Project", desc: "Something you built: a plugin, an app, a tool.", href: `${SITE7}/workbench/#start`, icon: "box" }),
+    Object.freeze({ key: "prompt", title: "Prompt & Skill", desc: "A prompt or an agent skill others can reuse.", href: `${SITE7}/workbench/#start`, icon: "bot" }),
     Object.freeze({ key: "share", title: "Share", desc: "A link worth reading, with a note on why.", href: null, icon: "link" })
   ]);
   function submitDialogKind(status) {
@@ -15751,9 +15753,9 @@ ${listStyleProseCss(".doc-blocks")}
     if (!tab || HOUSE.has(lc(author)) || !LOWER.test(String(author || ""))) return null;
     if (type === "share") return LOWER.test(String(id || "")) ? `${base}#tab=share&edit-share=${id}` : null;
     if (!LOWER.test(String(slug || ""))) return null;
-    const path = modPathFor({ type, author, slug });
-    return path ? `${base}#tab=${tab}&edit=${encodeURIComponent(path)}` : null;
+    return modPathFor({ type, author, slug }) ? `${base}#tab=${tab}` : null;
   }
+  var editLabelFor = (type) => type === "share" ? "Edit" : "Open in WorkBench";
 
   // client-ui/src/comment-echo-core.mjs
   function pendingRows(items) {
@@ -20611,7 +20613,7 @@ ${listStyleProseCss(".doc-blocks")}
         this.set("");
         return;
       }
-      const editRow = edit ? `<a class="mi mi-edit" role="menuitem" data-edit href="${esc2(edit.href)}"${edit.newTab ? ' target="_blank" rel="noopener"' : ""}>Edit</a>` + (actions.length ? '<div class="sep" role="separator"></div>' : "") : "";
+      const editRow = edit ? `<a class="mi mi-edit" role="menuitem" data-edit href="${esc2(edit.href)}"${edit.newTab ? ' target="_blank" rel="noopener"' : ""}>${esc2(editLabelFor(this.dataset.gbtiType))}</a>` + (actions.length ? '<div class="sep" role="separator"></div>' : "") : "";
       const rows = editRow + actions.map((a) => `${a === "remove" && actions.length > 1 ? '<div class="sep" role="separator"></div>' : ""}<button class="mi mi-${a}" type="button" role="menuitem" data-act="${a}">${ACTION_LABEL[a]}</button>`).join("");
       this.set(this.css(CSS12) + `<button class="dots" type="button" data-dots aria-label="More actions" title="More actions" aria-haspopup="menu" aria-expanded="${this._open}">${DOTS}</button><div class="menu" role="menu" aria-label="More actions"${this._open ? "" : " hidden"}>${rows}</div>` + (this._said ? `<span class="said" role="status">${this._said}</span>` : ""));
       this.$("[data-dots]")?.addEventListener("click", (e) => {
@@ -34742,7 +34744,7 @@ ${BLOCKED_PILL_CSS}
       const ws = workbenchTarget(typeof location !== "undefined" ? location : null);
       const wsOut = ws.newTab ? ' target="_blank" rel="noopener"' : "";
       const editHref = !a.isSelf ? null : editHrefFor({ type: it2.type, author: it2.author, slug: targetSlugFor(it2), id: it2.id }, ws.base) || (["post", "project", "prompt"].includes(it2.type) ? `${ws.base}#tab=${it2.type}` : null);
-      if (a.isSelf) follow = editHref ? `<a class="follow edit" href="${esc2(editHref)}"${wsOut}>${ws.newTab ? "Edit on gbti.network" : it2.type === "share" ? "Edit share" : "Edit in workspace"}</a>` : "";
+      if (a.isSelf) follow = editHref ? `<a class="follow edit" href="${esc2(editHref)}"${wsOut}>${it2.type === "share" ? ws.newTab ? "Edit on gbti.network" : "Edit share" : "Open in WorkBench"}</a>` : "";
       else if (a.canFollow) follow = `<button class="follow${a.following ? " on" : ""}" data-follow type="button">${a.following ? "Following" : "Follow"}</button>`;
       else follow = `<a class="follow muted" href="${SITE25}/membership/" target="_blank" rel="noopener" title="Members can follow other members">Follow</a>`;
       const links = e.links || {};

@@ -35,14 +35,10 @@ const labelOf = CATEGORY_LABELS;
           <button type="button" class="on" data-pv-as="visitor">As a visitor</button>
           <button type="button" data-pv-as="member">As a member</button>
         </div>
-        <!-- sow-235: editing is OFF by default, so the default preview renders byte-identically to what it
-             always did. The control is revealed for any draft whose path this page resolved, which is both a
-             committed repo draft and a privately saved draft, since all of them save through one client.saveDraft
-             call. A draft with no path stays read-only. -->
-        <div class="pv-view pv-edit-ctl" role="group" aria-label="Edit" hidden data-pv-editctl>
-          <button type="button" data-pv-edit-toggle>Edit</button>
-          <button type="button" data-pv-save hidden>Save draft</button>
-        </div>
+        <!-- sow-508 (owner, 2026-12-15): Preview is view-only. Articles, projects and prompts change through the
+             member's AI agent, so the sow-235 Edit and Save draft controls are gone; preview-edit.ts finds no control
+             and stays off. -->
+
         <span class="pv-note pv-edit-msg" data-pv-edit-msg></span>
       </div>
     </div>
