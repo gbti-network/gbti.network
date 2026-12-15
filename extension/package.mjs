@@ -127,6 +127,9 @@ export function requiredFiles(manifest, htmlSources = {}) {
   return req;
 }
 
+/** The agent server's own download, served beside the zip at /extension/<this name>. */
+export const MCP_DOWNLOAD_NAME = 'gbti-network-mcp.mjs';
+
 // ---- package the extension ----
 export function packageExtension({ root = ROOT, write = true } = {}) {
   const extDir = path.join(root, 'extension');
@@ -157,12 +160,16 @@ export function packageExtension({ root = ROOT, write = true } = {}) {
     webStoreUrl: WEB_STORE_URL,
     bytes: buf.length,
     mcp: MCP_FILE, // sow-225: where the MCP server sits inside the zip
+    // 2026-12-15 (owner): the same server as its own download, so setting up an agent never looks like it needs
+    // the Chrome extension. check-extension proves it is byte-identical to the zip's copy.
+    mcpDownload: `/extension/${MCP_DOWNLOAD_NAME}`,
   };
   if (write) {
     const outDir = path.join(root, 'public/extension');
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, zipName), buf);
     fs.writeFileSync(path.join(outDir, 'latest.json'), JSON.stringify(latest, null, 2) + '\n');
+    fs.writeFileSync(path.join(outDir, MCP_DOWNLOAD_NAME), fs.readFileSync(mcpPath));
   }
   return { ...latest, buf, entries: entries.length };
 }
@@ -171,5 +178,5 @@ export function packageExtension({ root = ROOT, write = true } = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await import('./build.mjs');
   const r = packageExtension();
-  console.log(`packaged extension v${r.version}: public/extension/gbti-network-extension.zip (${(r.bytes / 1024).toFixed(0)} KB, ${r.entries} files) + latest.json`);
+  console.log(`packaged extension v${r.version}: public/extension/gbti-network-extension.zip (${(r.bytes / 1024).toFixed(0)} KB, ${r.entries} files) + latest.json + ${MCP_DOWNLOAD_NAME}`);
 }

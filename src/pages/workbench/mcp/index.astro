@@ -6,7 +6,7 @@
 // src/lib/mcp-guide.ts). The numbered-step markup is the extension page's.
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { extensionZipUrl, EXTENSION } from '../../../lib/extension';
-import { MCP_FILE_IN_PACKAGE, claudeCodeAddCommand, agentConfigJson, mcpPrompt, mcpToolNames, mcpToolGroups } from '../../../lib/mcp-guide';
+import { MCP_FILE_IN_PACKAGE, MCP_DOWNLOAD, claudeCodeAddCommand, agentConfigJson, mcpPrompt, mcpToolNames, mcpToolGroups } from '../../../lib/mcp-guide';
 import { tierDisplay } from '../../../lib/tiers'; // sow-323: the plan NAME comes from the registry, never spelled here
 const groups = mcpToolGroups(mcpToolNames());
 const toolCount = groups.reduce((n, g) => n + g.tools.length, 0);
@@ -28,9 +28,10 @@ const paidLabel = tierDisplay('member')?.label ?? 'paid member'; // the fallback
         <div class="step" id="get-package">
           <div class="step-rail"><span class="step-num">1</span><span class="step-line"></span></div>
           <div class="step-body">
-            <h3>Get the extension package</h3>
-            <p>Download the extension package (version {EXTENSION.version}) and unzip it somewhere you will keep. The MCP server is the one file at <span class="kbd">{MCP_FILE_IN_PACKAGE}</span> inside it. You do not need to load the extension into Chrome for the server to work; the folder is enough.</p>
-            <div class="step-shot"><a class="btn btn-primary" href={extensionZipUrl} download>Download the extension package</a></div>
+            <h3>Download the agent server</h3>
+            <p>The agent server is one file. Save it in a folder you will keep. You do not need the Chrome extension for it: Chrome never loads this file.</p>
+            <div class="step-shot"><a class="btn btn-primary" href={MCP_DOWNLOAD} download>Download the agent server</a></div>
+            <p class="body-sm muted mt12">The same file also ships inside the <a class="link" href={extensionZipUrl} download>extension package</a> (version {EXTENSION.version}), at <span class="kbd">{MCP_FILE_IN_PACKAGE}</span>.</p>
           </div>
         </div>
         <div class="step">

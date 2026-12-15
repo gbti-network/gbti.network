@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readZipEntries, requiredFiles } from '../extension/package.mjs';
+import { readZipEntries, requiredFiles, MCP_DOWNLOAD_NAME } from '../extension/package.mjs';
 import { WEB_STORE_URL } from '../src/lib/extension-store.mjs';
 import { findingsInZipBuffer } from './check-no-secrets.mjs';
 
@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Pure check: given the manifest, the parsed latest.json, and the raw zip bytes, return a list of problems
  *  (empty = consistent). Kept dependency-light + filesystem-free so it is unit-testable with fixtures. */
-export function checkExtension({ manifest, latest, zipBuf, zipName = 'gbti-network-extension.zip', webStoreUrl = WEB_STORE_URL }) {
+export function checkExtension({ manifest, latest, zipBuf, zipName = 'gbti-network-extension.zip', webStoreUrl = WEB_STORE_URL, mcpBuf }) {
   const errors = [];
   if (!latest || typeof latest !== 'object') return ['public/extension/latest.json is missing or not an object'];
   if (latest.version !== manifest.version) errors.push(`latest.json version ${JSON.stringify(latest.version)} != manifest version ${JSON.stringify(manifest.version)}`);
@@ -60,6 +60,21 @@ export function checkExtension({ manifest, latest, zipBuf, zipName = 'gbti-netwo
       errors.push('the manifest.json inside the served zip differs from extension/manifest.json (stale package: run npm run build:extension)');
     }
   }
+  // 2026-12-15 (owner): the agent server is also its own download. It must be the very file the zip carries, so the
+  // two downloads cannot drift. `mcpBuf` is null when the file is missing; the CLI always passes it.
+  if (mcpBuf !== undefined) errors.push(...checkMcpDownload({ latest, entries, mcpBuf }));
+  return errors;
+}
+
+/** The standalone agent server: named by latest.json, present, and byte-identical to the zip's mcp/ copy. */
+export function checkMcpDownload({ latest, entries, mcpBuf }) {
+  const errors = [];
+  const want = `/extension/${MCP_DOWNLOAD_NAME}`;
+  if (latest?.mcpDownload !== want) errors.push(`latest.json mcpDownload ${JSON.stringify(latest?.mcpDownload)} != ${want}`);
+  if (!mcpBuf || !mcpBuf.length) return [...errors, `public${want} is missing, so the agent server has no download of its own (run npm run build:extension)`];
+  const inZip = (entries || []).find((e) => e.name === latest?.mcp);
+  if (!inZip) errors.push(`the served zip has no ${JSON.stringify(latest?.mcp)} to compare the agent server download with`);
+  else if (!Buffer.from(inZip.data).equals(mcpBuf)) errors.push(`public${want} differs from ${latest.mcp} inside the zip (stale download: run npm run build:extension)`);
   return errors;
 }
 
@@ -73,8 +88,12 @@ export function checkExtension({ manifest, latest, zipBuf, zipName = 'gbti-netwo
  * sow-348: the copy the site serves (dist/extension/) must be byte-identical to the one checked above, so every
  * check, the credential scan included, is about what visitors download. Returns a list of problems.
  */
-export function checkServedCopies({ zipBuf, latestText, servedZip, servedLatest }) {
+export function checkServedCopies({ zipBuf, latestText, servedZip, servedLatest, mcpBuf, servedMcp }) {
   const errors = [];
+  if (mcpBuf !== undefined) {
+    if (!servedMcp) errors.push(`dist/extension/${MCP_DOWNLOAD_NAME} is missing, so the site serves no agent server download`);
+    else if (!mcpBuf || !servedMcp.equals(mcpBuf)) errors.push(`dist/extension/${MCP_DOWNLOAD_NAME} differs from the checked public/extension copy`);
+  }
   if (!servedZip) errors.push('dist/extension/gbti-network-extension.zip is missing, so the site serves no download');
   else if (!zipBuf || !servedZip.equals(zipBuf)) errors.push('dist/extension/gbti-network-extension.zip differs from the checked public/extension copy');
   if (servedLatest == null) errors.push('dist/extension/latest.json is missing');
@@ -128,8 +147,10 @@ function run() {
   const latestText = fs.readFileSync(latestPath, 'utf8');
   const latest = JSON.parse(latestText);
   const zipBuf = fs.existsSync(zipPath) ? fs.readFileSync(zipPath) : null;
+  const mcpPath = path.join(ROOT, 'public/extension', MCP_DOWNLOAD_NAME);
+  const mcpBuf = fs.existsSync(mcpPath) ? fs.readFileSync(mcpPath) : null;
 
-  const errors = checkExtension({ manifest, latest, zipBuf });
+  const errors = checkExtension({ manifest, latest, zipBuf, mcpBuf });
   if (errors.length) {
     console.error('check:extension FAILED (the served extension artifacts are stale or inconsistent):');
     for (const e of errors) console.error(`  - ${e}`);
@@ -142,7 +163,7 @@ function run() {
     const readOrNull = (p) => (fs.existsSync(p) ? fs.readFileSync(p) : null);
     const servedLatest = readOrNull(path.join(distDir, 'extension/latest.json'));
     const pageErrors = [
-      ...checkServedCopies({ zipBuf, latestText, servedZip: readOrNull(path.join(distDir, 'extension/gbti-network-extension.zip')), servedLatest: servedLatest && servedLatest.toString('utf8') }),
+      ...checkServedCopies({ zipBuf, latestText, servedZip: readOrNull(path.join(distDir, 'extension/gbti-network-extension.zip')), servedLatest: servedLatest && servedLatest.toString('utf8'), mcpBuf, servedMcp: readOrNull(path.join(distDir, 'extension', MCP_DOWNLOAD_NAME)) }),
       ...checkInstallSurfaces(builtHtmlPages(distDir)),
     ];
     if (pageErrors.length) {
@@ -153,7 +174,7 @@ function run() {
     surfaces = 'served copy matches, store-only install pages';
   }
   const fileCount = readZipEntries(zipBuf).length;
-  console.log(`✓ extension distribution guard passed (v${latest.version}, ${(zipBuf.length / 1024).toFixed(0)} KB, ${fileCount} files, latest.json consistent, ${surfaces})`);
+  console.log(`✓ extension distribution guard passed (v${latest.version}, ${(zipBuf.length / 1024).toFixed(0)} KB, ${fileCount} files, latest.json consistent, agent server download matches the zip, ${surfaces})`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run();

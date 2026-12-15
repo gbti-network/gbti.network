@@ -1,24 +1,32 @@
 // sow-225: the MCP install story, single-sourced for the extension page and the WorkBench guide page. Every
 // claim here was performed on 2026-09-09 against the bundled server (extension/mcp/gbti-network-mcp.mjs): it
 // answered the initialize handshake as gbti-network 0.1.0 on protocol 2024-11-05 and listed its tools. The
-// server ships INSIDE the extension package under mcp/ (extension/package.mjs); there is no npm package.
+// server ships INSIDE the extension package under mcp/ (extension/package.mjs) and, since 2026-12-15, as its own
+// one-file download beside it (MCP_DOWNLOAD); there is no npm package.
 import fs from 'node:fs';
 import path from 'node:path';
 
 /** Where the server sits inside the unzipped extension package. Mirrors extension/package.mjs MCP_FILE. */
 export const MCP_FILE_IN_PACKAGE = 'mcp/gbti-network-mcp.mjs';
 
+/** The agent server as its own download (one file, written beside the package by extension/package.mjs). */
+export const MCP_DOWNLOAD = '/extension/gbti-network-mcp.mjs';
+export const MCP_DOWNLOAD_URL = `https://gbti.network${MCP_DOWNLOAD}`;
+
+/** Where the member saved that file: the path they fill in. */
+const SERVER_PATH = '<the-folder-you-saved-it-in>/gbti-network-mcp.mjs';
+
 /** The one-line Claude Code registration, with the path a member fills in. */
-export const claudeCodeAddCommand = `claude mcp add gbti-network -- node <path-to-the-unzipped-extension>/${MCP_FILE_IN_PACKAGE}`;
+export const claudeCodeAddCommand = `claude mcp add gbti-network -- node ${SERVER_PATH}`;
 
 /** The generic agent config (Claude Desktop, Cursor, and the rest read this shape). */
-export const agentConfigJson = JSON.stringify({ mcpServers: { 'gbti-network': { command: 'node', args: [`<path-to-the-unzipped-extension>/${MCP_FILE_IN_PACKAGE}`] } } }, null, 2);
+export const agentConfigJson = JSON.stringify({ mcpServers: { 'gbti-network': { command: 'node', args: [SERVER_PATH] } } }, null, 2);
 
 /** The prompt a member pastes into Claude Code. A line array so the placeholders read cleanly. */
 export const mcpPrompt = [
   'Set up the GBTI Network MCP server in Claude Code so you can publish and maintain my GBTI content.',
   '',
-  '1. Register it as an MCP server. The server ships inside the GBTI extension package; from the unzipped folder run:',
+  `1. Download the server, one file, from ${MCP_DOWNLOAD_URL} into a folder I will keep (it needs Node 20 or newer; the Chrome extension is not needed). Then register it as an MCP server:`,
   `     ${claudeCodeAddCommand}`,
   '',
   '2. Sign me in: call the login tool, give me the GitHub device URL and code, and after I authorize, call login_confirm. Confirm with whoami.',

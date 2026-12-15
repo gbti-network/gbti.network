@@ -27,7 +27,7 @@ test('the WorkBench is the handbook: setup, your content view-only, components a
   assert.doesNotMatch(src, /#new=|data-wb-new|data-wb-mcp/, 'no New buttons and no MCP tile: the setup section replaces them');
   for (const id of ['start', 'first', 'content', 'components', 'fields']) assert.ok(src.includes(`id="${id}"`), `the ${id} section`);
   assert.ok(src.includes('<gbti-workspace view-only></gbti-workspace>'), 'the member list, view-only');
-  assert.match(src, /<strong>1\. Get the server<\/strong>/, 'steps numbered in plain text (no circles: owner, 2026-12-15)');
+  assert.match(src, /<strong>1\. Download the agent server<\/strong>/, 'steps numbered in plain text (no circles: owner, 2026-12-15)');
   assert.ok(src.includes('COMPONENTS.map(') && src.includes('renderMarkdown('), 'components come from the catalogue, drawn by the shared renderer');
   assert.ok(src.includes('fieldTableHtml(t)') && src.includes('imageRulesFor(t)'), 'fields and image rules come from the shared lists');
   assert.match(read('src/lib/handbook-fields.mjs'), /FIELDS\[type\]/, 'the field tables read the drift-tested form list');

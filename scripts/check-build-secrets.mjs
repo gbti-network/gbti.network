@@ -87,8 +87,9 @@ export function checkBuildSecrets({ root, distDir = path.join(root, 'dist'), env
       // references this marker as CODE (the editor's markdown cheatsheet + the WorkBench adapter's split
       // detection), so exclude application bundles (.js/.css/.map) from this CONTENT-leak scan — a genuine
       // leak surfaces in a rendered .html page or a content .json, never in an app chunk. The known-value +
-      // MEMBER_CONTENT_KEY scans above still cover every file type, including these bundles.
-      if (!/\.(js|css|map)$/i.test(f) && txt.includes('<!-- members-only -->')) {
+      // MEMBER_CONTENT_KEY scans above still cover every file type, including these bundles. `.mjs` is the agent
+      // server's own download (2026-12-15), a node bundle whose publish splitter names the marker as code.
+      if (!/\.(m?js|css|map)$/i.test(f) && txt.includes('<!-- members-only -->')) {
         errors.push(`the members-only marker leaked into build output: ${rel} (a publish failed to split the body; the gated section may be exposed). See SOW-016.`);
       }
     }

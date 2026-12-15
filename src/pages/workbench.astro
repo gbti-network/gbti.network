@@ -9,7 +9,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HomeShareModal from '../components/home/HomeShareModal.astro'; // sow-225: the shared share bar + modal
 import Prose from '../components/blog/Prose.astro';
-import { claudeCodeAddCommand, mcpPrompt } from '../lib/mcp-guide';
+import { claudeCodeAddCommand, mcpPrompt, MCP_DOWNLOAD } from '../lib/mcp-guide';
 import { COMPONENTS } from '../../client/src/components-catalog.mjs';
 import { renderMarkdown } from '../../client/src/markdown.mjs';
 import { fieldTableHtml } from '../lib/handbook-fields.mjs';
@@ -50,7 +50,7 @@ const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']
         <section id="start" class="hb-sec">
           <h2 class="h2">Connect your agent</h2>
           <ol class="hb-steps">
-            <li><strong>1. Get the server</strong><span>It ships inside the GBTI extension package. Unzip it anywhere.</span><a class="btn btn-ghost" href="/workbench/mcp/#get-package">Get the package</a></li>
+            <li><strong>1. Download the agent server</strong><span>One file. Save it in a folder you will keep. It runs with Node 20 or newer, and you do not need the Chrome extension.</span><a class="btn btn-ghost" href={MCP_DOWNLOAD} download>Download the agent server</a></li>
             <li><strong>2. Add it to your agent</strong><span>In Claude Code, run:</span><pre class="hb-code"><code>{claudeCodeAddCommand}</code></pre></li>
             <li><strong>3. Sign in</strong><span>Ask your agent, then approve the sign-in it shows you:</span><pre class="hb-code"><code>Sign in to GBTI Network</code></pre></li>
           </ol>
