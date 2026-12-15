@@ -24,7 +24,9 @@ import { validateHostedRequest, hostedBranchFor, contentItemsIn } from '../../me
 // there unchanged so the prepared-listing claim commits through the same path.
 import { readMembersIndex, commitHostedFiles } from './hosted-commit.mjs';
 import { readTopicsVocab } from './topic-suggest.mjs'; // the share category must be a real topic
-import { loadHouseYaml } from './membership-admin-files.mjs'; // a project's licence must be on house/licenses.yml
+import { loadHouseYaml, loadRawFile } from './membership-admin-files.mjs'; // a project's licence must be on house/licenses.yml
+import { touchesAgentContent, isGenuineStatusFlip, AGENT_ONLY_MESSAGE } from '../../membership/agent-only.mjs'; // sow-508
+import { flipContentStatus } from '../../client/src/content-ops.mjs';
 import { checkAudioEntries, resolveAudioEntry } from './hosted-audio.mjs'; // sow-483: recordings travel by reference
 
 /**
@@ -89,6 +91,16 @@ export async function membershipAuthor(request, env, deps = {}) {
 
   let instToken;
   try { instToken = await getInstallationToken(env, deps); } catch { return { status: 500, body: { error: 'misconfigured', message: 'the publishing app is not configured' } }; }
+
+  // sow-508 (owner, 2026-12-15): a website session does not write articles, projects or prompts; the member's agent
+  // does (a bearer request). Unpublish stays, verified as a genuine status flip of the file on main.
+  if (paid.via === 'cookie' && touchesAgentContent(payload?.files)) {
+    const one = Array.isArray(payload.files) && payload.files.length === 1 ? payload.files[0] : null;
+    const cur = one && /\.md$/.test(String(one.path ?? '')) ? await loadRawFile(fetchImpl, instToken, upstream, String(one.path)).catch(() => null) : null;
+    if (!isGenuineStatusFlip(payload.files, cur?.raw ?? null, flipContentStatus)) {
+      return { status: 403, body: { error: 'agent_only', message: AGENT_ONLY_MESSAGE } };
+    }
+  }
 
   // Resolve the member's folder from the LIVE members-index on canonical main (what the gate reads).
   const idx = await readMembersIndex({ fetchImpl, instToken, upstream });

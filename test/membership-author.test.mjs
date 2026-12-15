@@ -332,11 +332,64 @@ test('sow-158 Phase 3a: a website (cookie) caller publishes with NO bearer re-ch
   let fetchUserCalled = false;
   const fetchUserSpy = async () => { fetchUserCalled = true; return { githubLogin: 'atwellpub', githubId: '2002207' }; };
   const reqNoBearer = { headers: { get: () => null }, json: async () => goodBody }; // no Authorization header
-  const r = await membershipAuthor(reqNoBearer, env, { kv: fakeKv(), fetchImpl: ghFetch(rec), signJwt, authorize: paidCookie, fetchUser: fetchUserSpy, limiter: allow });
-  assert.equal(r.status, 200);
-  assert.equal(r.body.ok, true);
-  assert.equal(r.body.branch, 'hosted/2002207/my-first-post', 'server-inserted github_id in the hosted branch');
+  // sow-508: an ARTICLE from a website session is now refused (the agent publishes those), so this drives a share,
+  // which a website session still posts, to keep proving the cookie path skips the bearer re-check.
+  const shareBody = { itemId: 'share-20261215101500-a-link', title: 'Share', files: [{ path: 'members/atwellpub/shares/20261215101500-a-link.md', content: '---\ntype: share\nid: 20261215101500-a-link\nauthor: atwellpub\nurl: https://example.com/\ntitle: A link\nstatus: published\nvisibility: public\ncreatedAt: 2026-12-15T10:15:00.000Z\n---\n\nWorth a read.\n' }] };
+  const reqShare = { headers: { get: () => null }, json: async () => shareBody };
+  const r = await membershipAuthor(reqShare, env, { kv: fakeKv(), fetchImpl: ghFetch(rec), signJwt, authorize: paidCookie, fetchUser: fetchUserSpy, limiter: allow });
+  assert.notEqual(r.body?.error, 'agent_only', 'a share is not agent-only');
   assert.equal(fetchUserCalled, false, 'the cookie path does NOT re-verify a bearer token');
+  const article = await membershipAuthor(reqNoBearer, env, { kv: fakeKv(), fetchImpl: ghFetch(rec), signJwt, authorize: paidCookie, fetchUser: fetchUserSpy, limiter: allow });
+  assert.equal(article.status, 403);
+  assert.equal(article.body.error, 'agent_only');
+  assert.match(article.body.message, /published through your AI agent/);
+});
+
+// ---- sow-508: a website session does not write articles, projects or prompts; Unpublish still works ----
+
+const LIVE_PATH = 'members/atwellpub/posts/my-first-post/index.md';
+const LIVE_TEXT = '---\ntitle: My first post\nslug: my-first-post\nauthor: atwellpub\nstatus: published\n---\n\nhello\n';
+const withMain = (rec, text) => async (url, init = {}) => {
+  if (url.includes(`/contents/${LIVE_PATH}?ref=main`)) return { ok: true, status: 200, async json() { return { content: b64(text) }; } };
+  return ghFetch(rec)(url, init);
+};
+const cookiePaid = async () => ({ ok: true, githubId: '2002207', via: 'cookie' });
+const asCookie = (body) => ({ headers: { get: () => null }, json: async () => body });
+
+test('sow-508: Unpublish from the website passes, verified as the file on main with only its status changed', async () => {
+  const { flipContentStatus } = await import('../client/src/content-ops.mjs');
+  const flip = flipContentStatus(LIVE_TEXT, 'draft').content;
+  const r = await membershipAuthor(asCookie({ itemId: 'my-first-post', title: 'Unpublish', files: [{ path: LIVE_PATH, content: flip }] }), env,
+    { kv: fakeKv(), fetchImpl: withMain([], LIVE_TEXT), signJwt, authorize: cookiePaid, fetchUser: userMe, limiter: allow });
+  assert.notEqual(r.body?.error, 'agent_only', 'a genuine flip is allowed');
+});
+
+test('sow-508: a website request that calls itself a flip but changes anything else is refused', async () => {
+  const { flipContentStatus } = await import('../client/src/content-ops.mjs');
+  const sneaky = flipContentStatus(LIVE_TEXT, 'draft').content.replace('hello', 'hello, and a quiet edit');
+  const r = await membershipAuthor(asCookie({ itemId: 'my-first-post', title: 'Unpublish', files: [{ path: LIVE_PATH, content: sneaky }] }), env,
+    { kv: fakeKv(), fetchImpl: withMain([], LIVE_TEXT), signJwt, authorize: cookiePaid, fetchUser: userMe, limiter: allow });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error, 'agent_only');
+  const two = await membershipAuthor(asCookie({ itemId: 'my-first-post', title: 'x', files: [{ path: LIVE_PATH, content: flipContentStatus(LIVE_TEXT, 'draft').content }, { path: 'members/atwellpub/posts/my-first-post/images/a.png', contentBase64: 'iVBORw0KGgo=' }] }), env,
+    { kv: fakeKv(), fetchImpl: withMain([], LIVE_TEXT), signJwt, authorize: cookiePaid, fetchUser: userMe, limiter: allow });
+  assert.equal(two.body.error, 'agent_only', 'a flip carries one file and nothing else');
+});
+
+test('sow-508: a legacy single-file item can be unpublished from the website too', async () => {
+  const { flipContentStatus } = await import('../client/src/content-ops.mjs');
+  const flat = 'members/atwellpub/posts/my-first-post.md';
+  const fetchFlat = async (url, init = {}) => url.includes(`/contents/${flat}?ref=main`)
+    ? { ok: true, status: 200, async json() { return { content: b64(LIVE_TEXT) }; } } : ghFetch([])(url, init);
+  const r = await membershipAuthor(asCookie({ itemId: 'my-first-post', title: 'Unpublish', files: [{ path: flat, content: flipContentStatus(LIVE_TEXT, 'draft').content }] }), env,
+    { kv: fakeKv(), fetchImpl: fetchFlat, signJwt, authorize: cookiePaid, fetchUser: userMe, limiter: allow });
+  assert.notEqual(r.body?.error, 'agent_only');
+});
+
+test('sow-508: the agent (a bearer request) still publishes an article', async () => {
+  const rec = [];
+  const r = await membershipAuthor(req(goodBody), env, deps(rec));
+  assert.equal(r.status, 200, 'the bearer path is the agent, and it is unchanged');
 });
 
 // ---- sow-183: GET /membership/author/targets -- the Author-reassignment picker source (superadmin-only) ----
