@@ -73,7 +73,7 @@ tiers:
       - label: See the member-only Shares stream
         description: Read the members-only side of the Shares stream, not just the public links every visitor sees.
       - label: Publish articles, projects and prompts, public by default or for members only
-        description: Write in the WorkBench and publish to the network. Your work is live when you publish it, and you choose whether it is public or for members only.
+        description: Write and publish to the network through your AI agent. Your work is live when you publish it, and you choose whether it is public or for members only.
     revenue: Supporters share in the [revenue program](/revenue-model/).
 
   # sow-323: NOT OFFERED since 2026-09-12. The owner collapsed the two paid plans into one, so nothing sells or
