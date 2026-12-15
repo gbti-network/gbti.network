@@ -5,6 +5,7 @@
 import { esc } from '../base.mjs';
 import { glyphFor } from '../cat-glyph.mjs';
 import { contentState, previewHrefFor, agentPromptFor } from '../handbook-core.mjs';
+export { viewOnlyEditorState } from '../handbook-core.mjs'; // the workspace reads it through this module
 
 export const VIEW_ROWS_CSS = `
   :host([view-only]) .tabs, :host([view-only]) .profile { display: none !important; }

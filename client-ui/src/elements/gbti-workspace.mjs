@@ -22,7 +22,7 @@ import { openPreparedInto, preparedChanged } from '../prepared-editor.mjs'; // s
 import { WORKSPACE_CSS as CSS } from './workspace-css.mjs'; // the stylesheet, split out at the 900-line limit
 import { withWorkspaceData } from './workspace-data.mjs'; // the loaders and caches, split out at the 900-line limit
 import { checkDraftBehind, staleDraftRowMessage, openPublishedInto, rowDraftParts, BEHIND_ROW_CSS } from '../draft-behind.mjs'; // sow-482: a draft the article moved past
-import { viewRowHtml, wireCopyPrompts, VIEW_ROWS_CSS } from './workspace-view-rows.mjs'; // sow-508: the handbook's view-only rows
+import { viewRowHtml, wireCopyPrompts, VIEW_ROWS_CSS, viewOnlyEditorState } from './workspace-view-rows.mjs'; // sow-508: the handbook's view-only rows
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, // SOW-052: the WorkBench hub (tiles + counts; PRs needing attention for a superadmin, sow-404)
@@ -215,11 +215,11 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
     if (left != null) strip.scrollLeft = left;
   }
 
-  // sow-508: the handbook sets view-only: no editor opens (a #new= / #edit= / #draft= link included), the page menu picks the tab.
+  // sow-508: view-only (the handbook) opens no editor except a superadmin's prepared listing (viewOnlyEditorState).
   _viewOnly() { return typeof this.hasAttribute === 'function' && this.hasAttribute('view-only'); }
 
   render() {
-    if (this._viewOnly()) { this._editing = null; this._restore = null; if (this._tab === 'overview') this._tab = 'post'; }
+    if (this._viewOnly()) { ({ editing: this._editing, restore: this._restore } = viewOnlyEditorState(this._editing, this._restore)); if (this._tab === 'overview') this._tab = 'post'; }
     this._clearPolls(); // SOW-072 P3: a re-render replaces the rows (and fires on a client/sign-out change) -> stop the
     // poll; the PR tab re-arms it via _ensureTab -> _loadPrStatuses, and a sign-out leaves it stopped.
     // SOW-112 QA fix: consume the #edit= / #draft= deep-link once the client is available (render fires on

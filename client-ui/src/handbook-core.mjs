@@ -51,3 +51,13 @@ export const STARTER_PROMPTS = Object.freeze([
   'List my GitHub project on GBTI Network as a project page, with its icon and screenshots.',
   'Save my code review prompt to GBTI Network as a prompt.',
 ]);
+
+/**
+ * What the view-only WorkBench keeps of the workspace's editor state. Every article, project and prompt editor is
+ * closed (they change through the agent), except a superadmin's prepared listing (sow-427): a new one (`prepared` on
+ * the blank editor) or a saved one being reopened (`prepare` on the restore). The admin page opens those here, and the
+ * editor itself refuses prepared mode to anyone who is not a superadmin.
+ */
+export function viewOnlyEditorState(editing, restore) {
+  return { editing: editing?.prepared ? editing : null, restore: restore?.prepare ? restore : null };
+}

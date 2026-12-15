@@ -232,8 +232,11 @@ const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']
       saved: 'Saved', subs: 'Following', earnings: 'Earnings', prs: 'Pull requests',
     };
     const CONTENT_TABS = new Set(['post', 'project', 'prompt']);
+    // sow-508: the admin page opens a prepared listing here (a new one or a saved one, both carry prepare=), under Projects.
+    const PREPARED_LINK = /(?:^#|&)prepare=/;
     function currentTab(): string {
       const m = /(?:^#|&)tab=([a-z]+)/.exec(location.hash);
+      if (!m && PREPARED_LINK.test(location.hash)) return 'project'; // a superadmin's prepared listing opens under Projects
       return m && TAB_TITLES[m[1]] ? m[1] : 'post';
     }
     function syncSection(scroll = false) {
@@ -249,8 +252,9 @@ const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']
       });
       if (scroll) document.getElementById('content')?.scrollIntoView({ block: 'start' });
     }
-    window.addEventListener('hashchange', () => { if (/tab=/.test(location.hash)) syncSection(true); });
-    syncSection(/tab=/.test(location.hash));
+    const scrolls = () => /tab=/.test(location.hash) || PREPARED_LINK.test(location.hash);
+    window.addEventListener('hashchange', () => { if (scrolls()) syncSection(true); });
+    syncSection(scrolls());
 
     // Copy buttons (the setup prompt, the starter prompts). A blocked clipboard shows the text to copy by hand.
     document.querySelectorAll<HTMLButtonElement>('[data-copy-text]').forEach((b) => b.addEventListener('click', async () => {

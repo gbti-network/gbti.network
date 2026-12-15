@@ -59,3 +59,20 @@ test('the starter prompts are shippable copy', () => {
     assert.match(q, /GBTI Network/);
   }
 });
+
+// sow-508 regression: the admin page opens a prepared listing in the WorkBench (/workbench/#new=project&prepare=1 and
+// /workbench/#prepare=<id>). View-only closed every editor, those links included, so they opened nothing.
+test('view-only keeps a superadmin prepared listing open and closes every other editor', async () => {
+  const { viewOnlyEditorState } = await import('../client-ui/src/handbook-core.mjs');
+  const { editingFromHash, preparedRestore } = await import('../client-ui/src/workspace-core.mjs');
+  const fresh = editingFromHash('#new=project&prepare=1');
+  assert.equal(viewOnlyEditorState(fresh, null).editing, fresh, 'a new prepared listing stays open');
+  const saved = preparedRestore('#prepare=ABCD2345EFGH6789');
+  assert.ok(saved, 'the fixture id must parse as a listing id');
+  assert.equal(viewOnlyEditorState(null, saved).restore, saved, 'a saved listing reopens');
+  assert.equal(viewOnlyEditorState(editingFromHash('#new=project'), null).editing, null, 'a plain new project closes');
+  assert.equal(viewOnlyEditorState(editingFromHash('#new=post'), null).editing, null, 'a new article closes');
+  assert.equal(viewOnlyEditorState(null, { edit: 'members/ali/posts/x/index.md' }).restore, null, 'an #edit= link closes');
+  assert.equal(viewOnlyEditorState(null, { draft: { type: 'post', slug: 'x' } }).restore, null, 'a #draft= link closes');
+  assert.deepEqual(viewOnlyEditorState(null, null), { editing: null, restore: null });
+});

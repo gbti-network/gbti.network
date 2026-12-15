@@ -28576,6 +28576,9 @@ ${link}` : ""}`;
     "List my GitHub project on GBTI Network as a project page, with its icon and screenshots.",
     "Save my code review prompt to GBTI Network as a prompt."
   ]);
+  function viewOnlyEditorState(editing, restore) {
+    return { editing: editing?.prepared ? editing : null, restore: restore?.prepare ? restore : null };
+  }
 
   // client-ui/src/elements/workspace-view-rows.mjs
   var VIEW_ROWS_CSS = `
@@ -28816,14 +28819,13 @@ ${link}` : ""}`;
       const left = tabScrollLeft({ scrollLeft: strip.scrollLeft, clientWidth: strip.clientWidth, scrollWidth: strip.scrollWidth, left: on.offsetLeft, width: on.offsetWidth });
       if (left != null) strip.scrollLeft = left;
     }
-    // sow-508: the handbook sets view-only: no editor opens (a #new= / #edit= / #draft= link included), the page menu picks the tab.
+    // sow-508: view-only (the handbook) opens no editor except a superadmin's prepared listing (viewOnlyEditorState).
     _viewOnly() {
       return typeof this.hasAttribute === "function" && this.hasAttribute("view-only");
     }
     render() {
       if (this._viewOnly()) {
-        this._editing = null;
-        this._restore = null;
+        ({ editing: this._editing, restore: this._restore } = viewOnlyEditorState(this._editing, this._restore));
         if (this._tab === "overview") this._tab = "post";
       }
       this._clearPolls();
