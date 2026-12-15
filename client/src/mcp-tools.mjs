@@ -12,6 +12,9 @@ import {
   OperationError,
   CLIENT_VERSION,
   getStatus,
+  whoami, // sow-509
+  agentDraftView, // sow-509
+  draftPreviewUrl, // sow-509
   listContent,
   getContentItem,
   validateContent,
@@ -35,6 +38,8 @@ import {
 } from './operations.mjs';
 import { startDeviceLogin, confirmDeviceLogin, logout } from './mcp-auth.mjs';
 import { listComponents } from './components-catalog.mjs';
+import { FIELDS } from './form-fields.mjs'; // sow-509: the field lists in the descriptions come from the drift-tested form list
+import { imageRulesText, imageRulesFor, IMAGE_FILE_RULES } from './image-requirements.mjs'; // sow-509: one image table
 // sow-271: resolve the retired `product` type name at the MCP BOUNDARY, so nothing downstream has to know it
 // ever existed. Accepting it in TYPE_ENUM alone is not enough: the SUBDIR maps carry an alias but the TYPES
 // allow-lists in github-reader.mjs and repo-fs.mjs do not, so a legacy value would pass the schema and then
@@ -51,6 +56,17 @@ const obj = (properties, required = []) => ({ type: 'object', properties, requir
 const TYPE_ENUM = { type: 'string', enum: ['post', 'project', 'product', 'prompt', 'profile'] };
 // SOW-106: the REQUIRED author intent. "published" merges to the network (public); "draft" saves it privately.
 const STATUS_ENUM = { type: 'string', enum: ['draft', 'published'], description: 'REQUIRED: "published" merges and goes live on the network; "draft" saves it privately for review.' };
+// sow-509 (Stefano, points 4 and 7): every field each type takes, generated so it cannot go stale (* = required), and the
+// images argument with that type's image requirements, from client/src/image-requirements.mjs.
+const agentDrafts = (r) => ({ ...r, drafts: (r?.drafts || []).map(agentDraftView) });
+const fieldNames = (type) => (FIELDS[type] || []).map((f) => f.key + (f.required ? '*' : '')).join(', ');
+const IMAGES_PARAM = {
+  type: 'array',
+  description: 'Images this item uses. Each is { name, path } (a file on this computer; preferred) or { name, dataBase64 }. name is a lowercase file name you refer to as ./images/<name> in a field (icon, featuredImage, gallery[].src...) or in the body as ![alt](./images/<name>). They are kept with the item and published with it.',
+  items: { type: 'object', properties: { name: { type: 'string' }, path: { type: 'string' }, dataBase64: { type: 'string' } }, required: ['name'], additionalProperties: false },
+};
+const fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
+const AUTHOR_NOTE_SENTENCE = ' Optional `authorNote` (markdown): your from-the-author note, published as your public intro comment in the same pull request, and kept with a draft until it is published.';
 const COMMENT_TARGET = { type: 'string', enum: ['post', 'project', 'prompt', 'share', 'news'] }; // SOW-072
 // sow-193: `path` + `scope`, which authorContent forwards to publish()/saveDraft() now. `path` is what turns a
 // re-publish under a changed slug into a RENAME (one PR that moves the item and 301s the old URL) instead of a
@@ -118,9 +134,9 @@ export const TOOLS = [
   },
   {
     name: 'whoami',
-    description: 'Return the signed-in identity, membership/auth status, and client settings.',
+    description: 'Return the signed-in identity, membership/auth status, and client settings. The membership is read from the network first; if it cannot be read, canPublish and canStageDrafts are null (not false): try the action, and the server refuses clearly if a paid membership is needed.',
     inputSchema: obj({}),
-    handler: (ctx) => getStatus(ctx),
+    handler: (ctx) => whoami(ctx),
   },
   {
     name: 'list_my_content',
@@ -139,19 +155,20 @@ export const TOOLS = [
     name: 'list_components',
     description: 'List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, row, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.',
     inputSchema: obj({}),
-    handler: () => listComponents(),
+    // sow-509 (Stefano, point 9): say plainly what happens to video and where images go.
+    handler: () => ({ ...listComponents(), images: IMAGE_FILE_RULES.text, video: 'Video is embed-only: use the embed block with a YouTube, Vimeo, TikTok or Rumble link (or a project\'s video field). A video file is refused, and a raw <video> tag is removed when the page is built.' }),
   },
   {
     name: 'validate_content',
-    description: 'Validate a content object against the schema WITHOUT publishing. Returns { valid, path | error, issues }, plus `warnings` for any malformed component block (see list_components).',
-    inputSchema: obj({ type: TYPE_ENUM, input: { type: 'object' }, body: { type: 'string' } }, ['type', 'input']),
-    handler: (ctx, args) => validateContent(ctx, { type: canonicalType(args?.type) || undefined, input: args?.input, body: args?.body }),
+    description: 'Validate a content object against the schema WITHOUT publishing. Returns { valid, path | error, issues, hints }, plus `warnings` for a malformed component block (see list_components), a field the type does not take (it would be dropped), and a raw <video> tag (removed when the page is built). A video file used as an image is an error: video is embed-only. Pass the same `images` you will send to the add tool and each is checked against its field: format, the 1 MB limit, its pixel size and its shape.',
+    inputSchema: obj({ type: TYPE_ENUM, input: { type: 'object' }, body: { type: 'string' }, images: IMAGES_PARAM }, ['type', 'input']),
+    handler: (ctx, args) => validateContent(ctx, { type: canonicalType(args?.type) || undefined, input: args?.input, body: args?.body, images: args?.images }),
   },
   {
     name: 'publish_content',
-    description: 'Author a content object. REQUIRED `status`: "published" merges it (public, goes live on the network) and returns the PR number + url; "draft" saves it privately for review (no PR, nothing public). Forces author/owner fields; goes through the gate. For a new project/prompt, pass `authorNote` (markdown) to seed the required SOW-014 from-the-author intro comment into the SAME PR. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
+    description: 'Author a content object. REQUIRED `status`: "published" merges it (public, goes live on the network) and returns the PR number + url; "draft" saves it privately for review (no PR, nothing public). Forces author/owner fields; goes through the gate. Optional `authorNote` (markdown): your from-the-author intro comment, in the same pull request. Optional `images`, as on the add tools. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
     inputSchema: obj(
-      { type: TYPE_ENUM, input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM },
+      { type: TYPE_ENUM, input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM },
       ['type', 'input', 'status'],
     ),
     // sow-271: this one forwards `args` WHOLE, so the type has to be canonicalized here rather than relying
@@ -163,20 +180,20 @@ export const TOOLS = [
   // signed-in member; publishing is paid-only). Call validate_content first if unsure which fields are required.
   {
     name: 'add_prompt',
-    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience. SOW-014: a new prompt needs a from-the-author intro, so pass `authorNote` (markdown) and it publishes as your public intro comment in the SAME PR.',
-    inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM }, ['input', 'status']),
+    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages('prompt'),
+    inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'prompt' }),
   },
   {
     name: 'add_product',
-    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon (repo image path), featuredImage (16:10 repo image path); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience. SOW-014: a new project needs a from-the-author intro, so pass `authorNote` (markdown) and it publishes as your public intro comment in the SAME PR. (Attach images via the repo first; an MCP image-upload tool is a follow-on.)',
-    inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM }, ['input', 'status']),
+    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages('project'),
+    inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'project' }),
   },
   {
     name: 'add_post',
-    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.',
-    inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM }, ['input', 'status']),
+    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages('post'),
+    inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'post' }),
   },
   // sow-193: the DRAFT lifecycle. These four operations existed and were tested since SOW-082 but none was
@@ -186,6 +203,25 @@ export const TOOLS = [
   {
     // sow-454: an agent could not discover the category tree, the link types or the licence ids from ANY of
     // the other tools, so all three were guesses that validate_content could only refuse after the fact.
+    // sow-509 (Stefano, point 7): an agent found requires, platforms, version, iconLarge, bannerPreset, sidebarPosition,
+    // gallery captions and a link's primary only by reading the schema source. This lists every field per type, from the
+    // same drift-tested list the editor used, with each type's image requirements.
+    name: 'list_fields',
+    description: 'List every field an article (post), project or prompt takes: name, label, kind, whether it is required, its allowed values and a hint, plus that type\'s image requirements (which image fields, their shape and size, and the file rules). Call it before authoring instead of guessing; validate_content warns about a field the type does not take. No sign-in needed.',
+    inputSchema: obj({ type: { type: 'string', enum: ['post', 'project', 'product', 'prompt'] } }),
+    handler: (_ctx, args) => {
+      const types = args?.type ? [canonicalType(args.type)] : ['post', 'project', 'prompt'];
+      const out = {};
+      for (const t of types) {
+        out[t] = {
+          fields: (FIELDS[t] || []).map((f) => ({ name: f.key, label: f.label, kind: f.kind, required: Boolean(f.required), ...(f.options ? { options: f.options } : {}), ...(f.hint ? { hint: f.hint } : {}) })),
+          images: imageRulesFor(t).map((r) => ({ field: r.field, required: r.required, ...(r.ratio ? { ratio: `${r.ratio[0]}:${r.ratio[1]}` } : {}), ...(r.minEdge ? { minEdge: r.minEdge } : {}), ...(r.minLongEdge ? { minLongEdge: r.minLongEdge } : {}), rule: r.text })),
+        };
+      }
+      return { types: out, imageFiles: IMAGE_FILE_RULES.text };
+    },
+  },
+  {
     name: 'list_vocabulary',
     description: 'List the controlled vocabularies an author must match EXACTLY: the category tree as ordered `categories` paths, the valid link `type` values, and the licence ids. Call this BEFORE authoring a project, prompt or post rather than guessing: a value outside these lists fails validation on publish. Read-only, and it reads the same files the site build reads, so it is never out of date.',
     inputSchema: obj({}),
@@ -193,15 +229,20 @@ export const TOOLS = [
   },
   {
     name: 'list_drafts',
-    description: 'List your staged drafts (items saved with status:"draft" and not yet published). Optional `type` filter. Each row carries its type, slug, title, and whether it still validates against the current schema.',
+    description: 'List your drafts (items saved with status:"draft" and not yet published). Optional `type` filter. Each row carries its type, slug, title, state ("draft, not live"), live: false, the previewUrl where you review it, and whether it still validates against the current schema. A draft is never live until you publish it.',
     inputSchema: obj({ type: TYPE_ENUM }),
-    handler: (ctx, args) => listDrafts(ctx, { type: canonicalType(args?.type) || undefined }),
+    // sow-509: each row reads as what it is (never live), not by the frontmatter's status.
+    handler: async (ctx, args) => agentDrafts(await listDrafts(ctx, { type: canonicalType(args?.type) || undefined })),
   },
   {
     name: 'read_draft',
-    description: 'Read one staged draft (frontmatter + body) by `type` and `slug`, so you can revise it before publishing.',
+    description: 'Read one draft (frontmatter, body and any authorNote) by `type` and `slug`, so you can revise it before publishing. state says it is not live; frontmatter.status is only the status it will publish with.',
     inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' } }, ['type', 'slug']),
-    handler: async (ctx, args) => readDraft(ctx, await draftTarget(ctx, args)),
+    handler: async (ctx, args) => {
+      const target = await draftTarget(ctx, args);
+      const r = await readDraft(ctx, target);
+      return { ...r, state: target?.store === 'repo' ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)', live: false, previewUrl: draftPreviewUrl(target.type, target.slug) }; // sow-509
+    },
   },
   {
     name: 'publish_draft',

@@ -31,7 +31,9 @@ const client = (fetch) => createRepoClient({ token: 'tok', upstream: 'gbti-netwo
 test('the client has no way to write to GitHub', () => {
   const repo = client(async () => ({}));
   const methods = Object.keys(repo).filter((k) => typeof repo[k] === 'function').sort();
-  assert.deepEqual(methods, ['gateStatus', 'getAuthUser', 'getFileContent', 'listCommits', 'listMyPulls', 'listOpenPulls']);
+  // sow-509: fileExists and getFileBase64 are READS of the same Worker file route getFileContent uses (a publish asks
+  // whether an image is already committed, and a rename reads its bytes to move it).
+  assert.deepEqual(methods, ['fileExists', 'gateStatus', 'getAuthUser', 'getFileBase64', 'getFileContent', 'listCommits', 'listMyPulls', 'listOpenPulls']);
 });
 
 test('identity and commit history are read from GitHub with the member token', async () => {

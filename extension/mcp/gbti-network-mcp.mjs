@@ -5915,7 +5915,7 @@ function handleIntersectionResults(result, left, right) {
       result.issues.push(iss);
     }
   }
-  const bothKeys = [...unrecKeys].filter(([, f]) => f.l && f.r).map(([k]) => k);
+  const bothKeys = [...unrecKeys].filter(([, f2]) => f2.l && f2.r).map(([k]) => k);
   if (bothKeys.length && unrecIssue) {
     result.issues.push({ ...unrecIssue, keys: bothKeys });
   }
@@ -12800,8 +12800,8 @@ var $ZodRegistry = class {
     if (p) {
       const pm = { ...this.get(p) ?? {} };
       delete pm.id;
-      const f = { ...pm, ...this._map.get(schema) };
-      return Object.keys(f).length ? f : void 0;
+      const f2 = { ...pm, ...this._map.get(schema) };
+      return Object.keys(f2).length ? f2 : void 0;
     }
     return this._map.get(schema);
   }
@@ -17404,10 +17404,10 @@ function stripTrackingParamsInText(input) {
   const lines3 = src.split("\n");
   let fence = 0;
   for (let i = 0; i < lines3.length; i++) {
-    const f = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines3[i]);
-    if (f) {
-      if (!fence) fence = f[1].length;
-      else if (f[1].length >= fence && !f[2].trim()) fence = 0;
+    const f2 = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines3[i]);
+    if (f2) {
+      if (!fence) fence = f2[1].length;
+      else if (f2[1].length >= fence && !f2[2].trim()) fence = 0;
       continue;
     }
     if (fence) continue;
@@ -17836,16 +17836,16 @@ function createReader(repoPath) {
         } catch {
           continue;
         }
-        for (const f of files) {
-          if (!/\.(md|mdx)$/.test(f)) continue;
+        for (const f2 of files) {
+          if (!/\.(md|mdx)$/.test(f2)) continue;
           let parsed;
           try {
-            parsed = parseContentFile(fs2.readFileSync(path2.join(sharesDir, f), "utf8"));
+            parsed = parseContentFile(fs2.readFileSync(path2.join(sharesDir, f2), "utf8"));
           } catch {
             continue;
           }
           if ((parsed.frontmatter?.status ?? "published") !== "published") continue;
-          out.push(shareSummary(`members/${u.name}/shares/${f}`, parsed.frontmatter, parsed.body));
+          out.push(shareSummary(`members/${u.name}/shares/${f2}`, parsed.frontmatter, parsed.body));
         }
       }
       out.sort(byShareNewest);
@@ -17874,18 +17874,18 @@ function createReader(repoPath) {
         } catch {
           return;
         }
-        for (const f of files) {
-          if (!/\.(md|mdx)$/.test(f)) continue;
+        for (const f2 of files) {
+          if (!/\.(md|mdx)$/.test(f2)) continue;
           let parsed;
           try {
-            parsed = parseContentFile(fs2.readFileSync(path2.join(commentsDir, f), "utf8"));
+            parsed = parseContentFile(fs2.readFileSync(path2.join(commentsDir, f2), "utf8"));
           } catch {
             continue;
           }
           const fm = parsed.frontmatter || {};
           if ((fm.status ?? "published") !== "published") continue;
           if (fm.targetType !== targetType || !slugs.has(fm.targetSlug)) continue;
-          out.push(commentSummary(`${relPrefix}/comments/${f}`, fm, parsed.body));
+          out.push(commentSummary(`${relPrefix}/comments/${f2}`, fm, parsed.body));
         }
       };
       readCommentsDir(path2.join(repoPath, "house", "comments"), "house");
@@ -18246,6 +18246,16 @@ function createRepoClient({ token, upstream, fetch = globalThis.fetch, baseUrl =
     async getFileContent(path5, ref = "main") {
       const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path5)}&ref=${encodeURIComponent(ref)}`);
       return p.text ?? null;
+    },
+    /** sow-509: a committed file's RAW base64 (an image is binary, so its `text` is not the bytes), or null. */
+    async getFileBase64(path5, ref = "main") {
+      const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path5)}&ref=${encodeURIComponent(ref)}`);
+      return p.base64 ?? null;
+    },
+    /** sow-509: whether a file is on main. `exists` covers a file past 1 MB, whose content GitHub does not send. */
+    async fileExists(path5, ref = "main") {
+      const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path5)}&ref=${encodeURIComponent(ref)}`);
+      return Boolean(p.exists || p.text != null);
     }
   };
 }
@@ -18374,10 +18384,76 @@ import fs3 from "node:fs";
 import path3 from "node:path";
 
 // src/lib/workbench-client-core.mjs
+var IMAGE_FIELD_KEYS = ["coverImage", "image", "banner", "featuredImage", "icon", "iconLarge"];
+var IMAGE_LIST_FIELD = "gallery";
 var NETWORK_PATH_RE = new RegExp(`^members/${NETWORK_CONTENT_OWNER}/(posts|projects|products|prompts)/[a-z0-9][a-z0-9-]*/index\\.md$`);
+var CANONICAL_IMAGE_RE = /^\.\/images\/([A-Za-z0-9][A-Za-z0-9._-]*)$/;
+function referencedImages(frontmatter) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const take = (field, v) => {
+    const m = CANONICAL_IMAGE_RE.exec(String(v ?? "").trim());
+    if (!m || seen.has(m[1])) return;
+    seen.add(m[1]);
+    out.push({ field, name: m[1] });
+  };
+  for (const k of IMAGE_FIELD_KEYS) take(k, frontmatter?.[k]);
+  const list = frontmatter?.[IMAGE_LIST_FIELD];
+  if (Array.isArray(list)) for (const row2 of list) take(IMAGE_LIST_FIELD, typeof row2 === "string" ? row2 : row2?.src);
+  return out;
+}
+var BODY_IMAGE_RE = /\]\(\.\/images\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\)/g;
+function bodyImageRefs(markdown) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const m of String(markdown ?? "").matchAll(BODY_IMAGE_RE)) {
+    if (seen.has(m[1])) continue;
+    seen.add(m[1]);
+    out.push({ name: m[1] });
+  }
+  return out;
+}
+function planImageRefs(frontmatterRefs, bodyRefs) {
+  const fm = Array.isArray(frontmatterRefs) ? frontmatterRefs : [];
+  const body = Array.isArray(bodyRefs) ? bodyRefs : [];
+  const fmNames = new Set(fm.map((r) => r?.name));
+  return [
+    ...fm.map((r) => ({ name: r.name, move: true })),
+    ...body.filter((r) => !fmNames.has(r?.name)).map((r) => ({ name: r.name, move: false }))
+  ];
+}
+async function planPublishImage(ref, { fromSession, fromStore, fromOldFolder, onMain } = {}) {
+  const b64 = (fromSession ? fromSession(ref) : null) || (fromStore ? await fromStore(ref) : null) || (fromOldFolder ? await fromOldFolder(ref) : null);
+  if (b64) return { action: "commit", contentBase64: b64 };
+  if (onMain && await onMain(ref)) return { action: "skip" };
+  const name = ref?.name || "that image";
+  return { action: "refuse", message: `the image ${name} is no longer staged; choose it again before publishing` };
+}
+async function planPublishImageFiles(ref, { fromSession, fromStore, onMain } = {}) {
+  const oldPath = ref?.oldPath && ref.oldPath !== ref?.commitPath ? String(ref.oldPath) : null;
+  const oldBase64 = ref?.oldBase64 || null;
+  const plan = await planPublishImage(ref, {
+    fromSession,
+    fromStore,
+    fromOldFolder: oldPath ? () => oldBase64 : null,
+    onMain
+  });
+  if (plan.action === "refuse") return { action: "refuse", files: [], message: plan.message };
+  const files = [];
+  if (plan.action === "commit") files.push({ path: ref.commitPath, contentBase64: plan.contentBase64 });
+  if (oldPath && oldBase64) files.push({ path: oldPath, content: null });
+  return { action: plan.action, files };
+}
+function base64Bytes(b64) {
+  const s = String(b64 ?? "");
+  if (!s) return 0;
+  const pad = s.endsWith("==") ? 2 : s.endsWith("=") ? 1 : 0;
+  return Math.floor(s.length / 4 * 3 - pad);
+}
 
 // membership/draft-images.mjs
 var DRAFT_IMAGE_MAX_BYTES = 1048576;
+var DRAFT_IMAGES_MAX_COUNT = 40;
 var DRAFT_IMAGES_MAX_TOTAL_BYTES = 20 * 1048576;
 var ITEM_TOKEN_RE = new RegExp(`^(post|project|product|prompt|profile):${SLUG_PATTERN}$`);
 
@@ -18613,6 +18689,20 @@ function getStatus(ctx2) {
     canBrowse: canBrowse(membership),
     canCurate: ctx2.canCurate?.() ?? false
     // SOW-046 C: news -> Discord publish (UX hint; Worker re-checks)
+  };
+}
+async function whoami(ctx2) {
+  try {
+    await membershipOf(ctx2);
+  } catch {
+  }
+  const s = getStatus(ctx2);
+  if (s.membership !== "unknown") return s;
+  return {
+    ...s,
+    canPublish: null,
+    canStageDrafts: null,
+    note: "Your membership could not be read just now. Go ahead and try the action: the server checks it and refuses clearly if a paid membership is needed."
   };
 }
 async function membershipOf(ctx2) {
@@ -18885,20 +18975,20 @@ var SPECIMEN_FONTS = Object.freeze([
   { name: "Times New Roman", file: "liberation-serif", family: "Liberation Serif", lookalike: true },
   { name: "PingFang SC", file: "noto-sans-sc", family: "Noto Sans SC", lookalike: true },
   { name: "Proxima Nova", file: "montserrat", family: "Montserrat", lookalike: true }
-].map((f) => Object.freeze(f)));
-var SPECIMEN_FILES = Object.freeze([...new Set(SPECIMEN_FONTS.map((f) => f.file))].map((file2) => Object.freeze({
+].map((f2) => Object.freeze(f2)));
+var SPECIMEN_FILES = Object.freeze([...new Set(SPECIMEN_FONTS.map((f2) => f2.file))].map((file2) => Object.freeze({
   file: file2,
-  family: SPECIMEN_FONTS.find((f) => f.file === file2).family,
+  family: SPECIMEN_FONTS.find((f2) => f2.file === file2).family,
   serif: file2 === "liberation-serif"
 })));
-var BY_NAME = new Map(SPECIMEN_FONTS.map((f) => [f.name.toLowerCase(), f]));
+var BY_NAME = new Map(SPECIMEN_FONTS.map((f2) => [f2.name.toLowerCase(), f2]));
 function specimenFont(label) {
   const key = String(label ?? "").replace(/\*+\s*$/, "").trim().replace(/\s+/g, " ").toLowerCase();
   return BY_NAME.get(key) || null;
 }
 function specimenClass(label) {
-  const f = specimenFont(label);
-  return f ? `gbti-font-${f.file}` : "";
+  const f2 = specimenFont(label);
+  return f2 ? `gbti-font-${f2.file}` : "";
 }
 
 // client/src/content-bars.mjs
@@ -18987,23 +19077,23 @@ function parseBar(body) {
 }
 function parseFacts(body) {
   const rows = [];
-  const bad = [];
+  const bad2 = [];
   for (const l of lines2(body)) {
     const { k, v } = keyValue(l);
     if (!k) {
-      bad.push(l);
+      bad2.push(l);
       continue;
     }
     const m = v.match(/^(.*?)\s*\{bar\}\s*$/);
     const value = m ? m[1].trim() : v;
     rows.push({ k, v: value, bar: m ? parsePercent(value) : null, barAsked: !!m });
   }
-  return { rows, bad };
+  return { rows, bad: bad2 };
 }
 function parseStats(body) {
   let caption = "";
   const stats = [];
-  const bad = [];
+  const bad2 = [];
   for (const l of lines2(body)) {
     const { k, v } = keyValue(l);
     if (k && k.toLowerCase() === "caption") {
@@ -19011,12 +19101,12 @@ function parseStats(body) {
       continue;
     }
     if (!k || !v) {
-      bad.push(l);
+      bad2.push(l);
       continue;
     }
     stats.push({ value: k, label: v });
   }
-  return { caption, stats, bad };
+  return { caption, stats, bad: bad2 };
 }
 function parseButton(body) {
   const ls = lines2(body);
@@ -19137,7 +19227,7 @@ function checkComponentBlocks(md) {
     if (name === "callout" && meta3) {
       const [variant, ...flags] = meta3.split(/\s+/);
       if (!["info", "note", "warning", "tip"].includes(variant)) warn(`callout variant "${variant}" is not one of info, note, warning, tip; it shows as note`);
-      for (const f of flags) if (f !== "small") warn(`callout option "${f}" is not known; only "small" is`);
+      for (const f2 of flags) if (f2 !== "small") warn(`callout option "${f2}" is not known; only "small" is`);
     }
     if (name === "embed") {
       if (meta3 && meta3 !== "lightbox") warn(`embed option "${meta3}" is not known; only "lightbox" is`);
@@ -19151,10 +19241,10 @@ function checkComponentBlocks(md) {
       for (const u of b.unknown) warn(`bar line "${u}" is not label:, value: or note:`);
     }
     if (name === "facts") {
-      const f = parseFacts(text);
-      if (!f.rows.length) warn('facts is empty; write one "Label: value" per line');
-      for (const l of f.bad) warn(`facts line "${l}" has no "Label:" before its value`);
-      for (const r of f.rows) if (r.barAsked && r.bar == null) warn(`facts row "${r.k}" asks for {bar} but "${r.v}" is not a percentage`);
+      const f2 = parseFacts(text);
+      if (!f2.rows.length) warn('facts is empty; write one "Label: value" per line');
+      for (const l of f2.bad) warn(`facts line "${l}" has no "Label:" before its value`);
+      for (const r of f2.rows) if (r.barAsked && r.bar == null) warn(`facts row "${r.k}" asks for {bar} but "${r.v}" is not a percentage`);
     }
     if (name === "stats") {
       const st = parseStats(text);
@@ -19193,11 +19283,11 @@ function checkComponentBlocks(md) {
       else if (!r.body) warn("reveal has nothing after ---, so there is nothing to open");
     }
     if (name === "faq") {
-      const f = parseFaq(text);
+      const f2 = parseFaq(text);
       if (meta3) warn(`faq takes no options after its name (got "${meta3}")`);
-      if (!f.items.length) warn('faq needs at least one question: a line starting with "Q:", with its answer on the lines below');
-      if (f.lead.length) warn(`faq line "${f.lead[0]}" comes before the first "Q:" and belongs to no question; it is left out`);
-      for (const it of f.items) {
+      if (!f2.items.length) warn('faq needs at least one question: a line starting with "Q:", with its answer on the lines below');
+      if (f2.lead.length) warn(`faq line "${f2.lead[0]}" comes before the first "Q:" and belongs to no question; it is left out`);
+      for (const it of f2.items) {
         if (!it.q) warn('faq has a "Q:" line with no question after it; it is left out');
         else if (!it.answer) warn(`faq question "${it.q}" has no answer under it`);
         if (/\[\^[^\]]+\]/.test(it.q)) warn(`faq question "${it.q}" has a footnote marker, which shows as text in a question; put it in the answer`);
@@ -19375,944 +19465,8 @@ async function skillFileBeside(indexPath, frontmatter, readFile, decrypt) {
   return text == null ? {} : { skillFile: text };
 }
 
-// client/src/hosted-publish.mjs
-function branchName(type, slug, scope = "member") {
-  if (type === "profile") return "gbti/profile";
-  const prefix = scope === "house" ? "gbti/house-" : "gbti/";
-  return `${prefix}${type}-${slug}`;
-}
-function hostedItemId(type, slug) {
-  return type === "profile" ? "profile" : `${type}-${slug}`;
-}
-function hostedPublishFiles(ctx2, { branch, files, title }) {
-  const itemId = String(branch || "").replace(/^gbti\//, "");
-  return hostedAuthor({
-    token: ctx2.store?.get?.("githubToken"),
-    itemId,
-    files,
-    title,
-    signupBase: SIGNUP_BASE,
-    fetchImpl: ctx2.fetch ?? globalThis.fetch
-  });
-}
-async function hostedAuthor({ token, itemId, files, title, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
-  if (!token) throw new Error("sign in to publish");
-  const res = await fetchImpl(`${String(signupBase).replace(/\/$/, "")}/membership/author`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ itemId, files, title })
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || !body.ok) throw new Error(body.message || `hosted publish failed (${res.status})`);
-  return { prNumber: body.number, prUrl: body.html_url, branch: body.branch, fork: null, updated: !!body.already, hosted: true };
-}
-
-// client/src/drafts-client.mjs
-var trimBase2 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
-var DraftsClientError = class extends Error {
-};
-async function call2(method, body, { token, signupBase, fetch = globalThis.fetch }) {
-  if (!token || !signupBase) throw new DraftsClientError("not signed in");
-  const res = await fetch(trimBase2(signupBase) + "/membership/drafts", {
-    method,
-    headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
-    ...body ? { body: JSON.stringify(body) } : {}
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new DraftsClientError(data?.message || data?.error || `drafts request failed (${res.status})`);
-  return data;
-}
-async function workerListDrafts(opts) {
-  return call2("GET", null, opts);
-}
-async function workerPutDraft({ draft, ...opts }) {
-  return call2("POST", { op: "put", draft }, opts);
-}
-async function workerDeleteDraft({ type, slug, path: path5, ...opts }) {
-  return call2("POST", { op: "delete", type, slug, ...path5 ? { path: path5 } : {} }, opts);
-}
-
-// client/src/repo-drafts-client.mjs
-var trimBase3 = (b) => String(b || "").replace(/\/$/, "");
-var RepoDraftsClientError = class extends Error {
-};
-async function workerListRepoDrafts({ token, signupBase, fetch = globalThis.fetch } = {}) {
-  if (!token || !signupBase) throw new RepoDraftsClientError("not signed in");
-  const res = await fetch(trimBase3(signupBase) + "/membership/repo-drafts", { headers: { Authorization: "Bearer " + token } });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new RepoDraftsClientError(data?.message || data?.error || `repo-drafts request failed (${res.status})`);
-  return data;
-}
-
-// client/src/repo-drafts-core.mjs
-function mapRepoDraftItem(item = {}) {
-  const type = item?.type;
-  const slug = item?.slug;
-  return {
-    type,
-    slug,
-    branch: null,
-    path: typeof item?.path === "string" ? item.path : null,
-    pendingSlug: null,
-    title: typeof item?.title === "string" && item.title ? item.title : slug || type || "",
-    visibility: item?.visibility === "members" ? "members" : "public",
-    status: "draft",
-    owner: item?.owner ?? null,
-    valid: true,
-    invalidReason: null,
-    pull: null,
-    store: "repo"
-  };
-}
-function mergeRepoDrafts(existing = [], repoItems = [], { type = null } = {}) {
-  const rows = Array.isArray(existing) ? [...existing] : [];
-  const seen = new Set(rows.map((d) => `${d?.type}:${d?.slug}`));
-  for (const item of Array.isArray(repoItems) ? repoItems : []) {
-    if (!item || !item.type || !item.slug) continue;
-    if (type && item.type !== type) continue;
-    const key = `${item.type}:${item.slug}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    rows.push(mapRepoDraftItem(item));
-  }
-  return rows;
-}
-
-// membership/prompt-kind.mjs
-var PROMPT_KINDS = Object.freeze(["prompt", "skill"]);
-var KIND_LABEL = Object.freeze({ prompt: "Prompt", skill: "Skill" });
-function kindForPublish(inputKind, priorKind) {
-  if (inputKind !== void 0 && inputKind !== null && inputKind !== "") return inputKind;
-  return PROMPT_KINDS.includes(priorKind) ? priorKind : void 0;
-}
-
-// client/src/operations-publish.mjs
-var RENAME_URL_BASE = { post: "/articles", project: "/projects", product: "/projects", prompt: "/prompts" };
-var SLUG_RE = new RegExp(`^${SLUG_PATTERN}$`);
-function renameOriginOf({ path: path5, username, type }) {
-  const m = OWN_STATUS_PATH_RE.exec(String(path5 || ""));
-  if (!m) return null;
-  if (m[1] !== String(username).toLowerCase()) return null;
-  if (m[2].slice(0, -1) !== type) return null;
-  return { oldSlug: m[3], oldPath: String(path5) };
-}
-async function introMoveFiles(ctx2, { username, type, oldSlug, newSlug }) {
-  if (!["project", "prompt"].includes(type)) return [];
-  const oldIntro = `members/${username}/comments/intro-${oldSlug}.md`;
-  const introText = await ctx2.reader?.readFile?.(oldIntro);
-  if (introText == null) return [];
-  const intro = parseContentFile(introText);
-  const introFm = { ...intro.frontmatter ?? {}, id: `intro-${newSlug}`, targetSlug: newSlug };
-  return [
-    { path: `members/${username}/comments/intro-${newSlug}.md`, content: serializeContentFile(introFm, intro.body) },
-    { path: oldIntro, content: null }
-  ];
-}
-var OWN_STATUS_PATH_RE = /^members\/([a-z0-9][a-z0-9-]*)\/(posts|projects|products|prompts)\/([a-z0-9][a-z0-9-]*)\/index\.md$/;
-async function setOwnContentStatus(ctx2, { path: rel, status } = {}) {
-  const id = requireIdentity(ctx2);
-  if (status !== "published" && status !== "draft") {
-    throw new OperationError("bad-request", 'status must be "published" or "draft"');
-  }
-  const houseTarget = isNetworkContentPath(rel);
-  let type, slug, branch;
-  if (houseTarget) {
-    const hm = NETWORK_CONTENT_PATH_RE.exec(String(rel || ""));
-    if (!hm) throw new OperationError("bad-request", "invalid house content path");
-    await requireSuperadminForHouse(ctx2);
-    type = hm[1].slice(0, -1);
-    slug = String(rel).split("/")[2];
-    branch = `gbti/status-house-${type}-${slug}`;
-  } else {
-    const m = OWN_STATUS_PATH_RE.exec(String(rel || ""));
-    if (!m) throw new OperationError("bad-request", "path must be members/<you>/(posts|projects|products|prompts)/<slug>/index.md");
-    if (m[1] !== String(id.username).toLowerCase()) {
-      throw new OperationError("forbidden", "you may only change the status of your own content");
-    }
-    type = m[2].slice(0, -1);
-    slug = m[3];
-    branch = `gbti/status-${type}-${slug}`;
-  }
-  const membership = await membershipOf(ctx2);
-  if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Changing a published item requires a paid membership.", { membership });
-  }
-  const text = await ctx2.reader?.readFile?.(rel);
-  if (text == null) throw new OperationError("not-found", `no such file: ${rel}`);
-  const flip = flipContentStatus(text, status);
-  if (!flip.changed) return { ok: true, noop: true, status };
-  const verb = status === "draft" ? "Unpublish" : "Republish";
-  const pr = await hostedPublishFiles(ctx2, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}` });
-  return { ...pr, ok: true, status };
-}
-async function publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile } = {}) {
-  const id = requireIdentity(ctx2);
-  const repo = requireRepo(ctx2);
-  const houseTarget = scope === "house" || isNetworkContentPath(path5);
-  const targetScope = houseTarget ? "house" : "member";
-  if (houseTarget) await requireSuperadminForHouse(ctx2);
-  const membership = await membershipOf(ctx2);
-  if (isBlockedFromPublishing(membership)) {
-    throw new OperationError(
-      "membership-required",
-      "Publishing on gbti.network requires a paid membership. Save it as a draft to keep it privately, then upgrade at https://gbti.network and publish it.",
-      { membership }
-    );
-  }
-  const origin = houseTarget ? null : renameOriginOf({ path: path5, username: id.username, type });
-  let oldFm = null;
-  if (origin) {
-    const oldText = await ctx2.reader?.readFile?.(origin.oldPath);
-    if (oldText != null) oldFm = parseContentFile(oldText).frontmatter ?? {};
-  }
-  const effInput = { ...input ?? {} };
-  const renaming = Boolean(oldFm) && typeof effInput.slug === "string" && effInput.slug !== origin.oldSlug;
-  if (oldFm) {
-    const keep = Array.isArray(oldFm.redirectFrom) ? oldFm.redirectFrom : [];
-    const oldUrl = renaming ? `${RENAME_URL_BASE[type]}/${origin.oldSlug}/` : null;
-    const merged = [.../* @__PURE__ */ new Set([...keep, ...Array.isArray(effInput.redirectFrom) ? effInput.redirectFrom : [], ...oldUrl ? [oldUrl] : []])];
-    if (merged.length) effInput.redirectFrom = merged;
-    if (renaming && oldFm.publishedAt) effInput.publishedAt = oldFm.publishedAt;
-  }
-  let priorFm = oldFm;
-  if (["post", "project", "prompt"].includes(type)) {
-    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    if (!priorFm && typeof effInput.slug === "string" && effInput.slug) {
-      const canonical = contentPath(type, id.username, effInput.slug, targetScope);
-      let text = null;
-      try {
-        text = await ctx2.reader?.readFile?.(canonical) ?? null;
-      } catch {
-        text = null;
-      }
-      if (text == null) {
-        try {
-          text = await repo.getFileContent(canonical) ?? null;
-        } catch {
-          text = null;
-        }
-      }
-      if (text != null) {
-        try {
-          priorFm = parseContentFile(text).frontmatter ?? {};
-        } catch {
-          priorFm = null;
-        }
-      }
-    }
-    const priorPublished = Boolean(priorFm && priorFm.status === "published" && priorFm.publishedAt);
-    if (priorPublished) {
-      if (!effInput.publishedAt) effInput.publishedAt = priorFm.publishedAt;
-      effInput.updatedAt = nowIso;
-    } else if (!effInput.publishedAt) {
-      effInput.publishedAt = nowIso;
-    }
-    if (type === "prompt") {
-      const k = kindForPublish(effInput.kind, priorFm?.kind);
-      if (k) effInput.kind = k;
-    }
-    if (effInput.visibility === void 0 && priorFm && (priorFm.visibility === "members" || priorFm.visibility === "public")) {
-      effInput.visibility = priorFm.visibility;
-      if (effInput.publicStub === void 0 && typeof priorFm.publicStub === "boolean") effInput.publicStub = priorFm.publicStub;
-    }
-  }
-  delete effInput.encryptedSkill;
-  const build = (extra = {}) => {
-    try {
-      return buildContentFile({ type, username: id.username, input: { ...effInput, ...extra, status: effInput.status || "published" }, body, scope: targetScope });
-    } catch (err) {
-      throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
-    }
-  };
-  let built = build();
-  if (renaming) {
-    const collision = await repo.getFileContent(built.path).catch(() => null);
-    if (collision != null) throw new OperationError("bad-request", `the permalink "${built.slug}" is already taken`);
-  }
-  const token = ctx2.store?.get?.("githubToken");
-  const encrypt = (plaintext, assetId) => encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-  const lockedNudge = (err) => err instanceof MemberContentLockedError ? new OperationError("membership-required", "Publishing member-only content requires a paid membership. Your draft is saved; upgrade at https://gbti.network and publish.", { membership }) : err;
-  let skillPlan;
-  try {
-    skillPlan = await skillFilesForPublish({
-      type,
-      built,
-      oldIndexPath: renaming ? origin.oldPath : priorFm ? built.path : null,
-      priorKind: priorFm?.kind,
-      priorEncryptedSkill: priorFm?.encryptedSkill,
-      moved: renaming,
-      skillFile,
-      readFile: (p) => readCanonical(ctx2, repo, p),
-      encrypt
-    });
-  } catch (err) {
-    throw lockedNudge(err);
-  }
-  if (skillPlan.refusal) throw new OperationError("invalid-content", skillPlan.refusal);
-  if (skillPlan.pointer) built = build({ encryptedSkill: skillPlan.pointer });
-  let plan;
-  try {
-    plan = await planMemberFiles({ built, body, encrypt });
-  } catch (err) {
-    throw lockedNudge(err);
-  }
-  const introFile = buildIntroCommentFile({ username: id.username, built, authorNote, now: ctx2.now?.() });
-  const desc = describeContentPublish(built, { hasIntro: Boolean(introFile) });
-  const ttl = title ?? desc.title;
-  const renameFiles = [];
-  if (renaming) {
-    const onMain = await ctx2.reader?.readFile?.(origin.oldPath) != null;
-    if (!onMain) throw new OperationError("bad-request", "the original item could not be found on the network; refresh and try the rename again");
-    renameFiles.push({ path: origin.oldPath, content: null });
-    if (typeof oldFm?.encryptedBody === "string" && oldFm.encryptedBody) renameFiles.push({ path: oldFm.encryptedBody, content: null });
-    if (!introFile) {
-      renameFiles.push(...await introMoveFiles(ctx2, { username: id.username, type, oldSlug: origin.oldSlug, newSlug: built.slug }));
-    } else {
-      const oldIntro = `members/${id.username}/comments/intro-${origin.oldSlug}.md`;
-      if (await ctx2.reader?.readFile?.(oldIntro) != null) renameFiles.push({ path: oldIntro, content: null });
-    }
-  }
-  const staleEnc = renaming ? [] : staleEncDeletes(priorFm?.encryptedBody, plan, built);
-  const files = (plan ? plan.files : [{ path: built.path, content: built.markdown }]).concat(introFile ? [introFile] : []).concat(skillPlan.files).concat(renameFiles).concat(staleEnc);
-  const r = await hostedAuthor({
-    token: ctx2.store?.get?.("githubToken"),
-    itemId: hostedItemId(built.type, renaming ? origin.oldSlug : built.slug),
-    files,
-    title: ttl,
-    signupBase: SIGNUP_BASE,
-    fetchImpl: ctx2.fetch ?? globalThis.fetch
-  });
-  for (const staleSlug of [...new Set([built.slug, renaming ? origin.oldSlug : null].filter(Boolean))]) {
-    try {
-      await workerDeleteDraft({
-        type,
-        slug: staleSlug,
-        token: ctx2.store?.get?.("githubToken"),
-        signupBase: SIGNUP_BASE,
-        fetch: ctx2.fetch ?? globalThis.fetch
-      });
-    } catch {
-    }
-  }
-  return renaming ? { ...r, renamed: { from: origin.oldSlug, to: built.slug } } : r;
-}
-async function readCanonical(ctx2, repo, rel) {
-  let text = null;
-  try {
-    text = await ctx2.reader?.readFile?.(rel) ?? null;
-  } catch {
-    text = null;
-  }
-  if (text == null) {
-    try {
-      text = await repo.getFileContent(rel) ?? null;
-    } catch {
-      text = null;
-    }
-  }
-  return text;
-}
-function describeContentPublish(built, { hasIntro } = {}) {
-  const LABEL = { post: "article", project: "project", prompt: "prompt", profile: "profile" };
-  const label = LABEL[built?.type] ?? built?.type ?? "content";
-  if (built?.type === "profile") {
-    const t = `Update the ${built.username} member profile`;
-    return { title: t, message: t, body: `Update the ${built.username} member profile.` };
-  }
-  const name = built?.frontmatter?.title || built?.slug || label;
-  const title = `Publish ${label}: ${name}`;
-  const blurb = built?.frontmatter?.shortDescription || built?.frontmatter?.excerpt || "";
-  const cats = Array.isArray(built?.frontmatter?.categories) ? built.frontmatter.categories.join(" > ") : "";
-  const lines3 = [`## ${name}`, ""];
-  if (blurb) lines3.push(blurb, "");
-  lines3.push(`- Type: ${label}`);
-  if (cats) lines3.push(`- Category: ${cats}`);
-  lines3.push(`- Path: \`${built?.path ?? ""}\``);
-  if (hasIntro) lines3.push("- Includes the from-the-author intro comment.");
-  lines3.push("", "_Published through the GBTI Network client._");
-  return { title, message: title, body: lines3.join("\n") };
-}
-function buildIntroCommentFile({ username, built, authorNote, now } = {}) {
-  const note = String(authorNote ?? "").trim();
-  if (!note || !built?.slug || !AUTHOR_NOTE_TYPES.has(built.type)) return null;
-  const introBuilt = buildCommentFile({
-    username,
-    // SOW-145: a house project/prompt intro lands at house/comments/ with author 'gbti' (mirrors the item scope).
-    scope: built.scope || "member",
-    input: {
-      id: `intro-${built.slug}`,
-      targetType: built.type,
-      targetSlug: built.slug,
-      createdAt: now ?? (/* @__PURE__ */ new Date()).toISOString(),
-      status: "published",
-      visibility: "public",
-      authorNote: true
-    },
-    body: note
-  });
-  return { path: introBuilt.path, content: introBuilt.markdown };
-}
-async function planMemberFiles({ built, body, encrypt }) {
-  if (!built?.slug) return null;
-  if (built.type === "share" || built.type === "comment") body = stripTrackingParamsInText(body);
-  const vis = built.frontmatter?.visibility ?? "public";
-  let publicPart = "";
-  let memberPart = null;
-  if (vis === "members") {
-    const split = splitMemberMarkdown(body);
-    if (split.memberPart) {
-      publicPart = split.publicPart;
-      memberPart = split.memberPart;
-    } else {
-      memberPart = String(body ?? "").replace(MEMBER_MARKER, "").trim();
-      if (!memberPart) return null;
-    }
-  } else {
-    const split = splitMemberMarkdown(body);
-    if (split.memberPart == null) return null;
-    publicPart = split.publicPart;
-    memberPart = split.memberPart;
-    if (!memberPart) {
-      return { files: [{ path: built.path, content: serializeContentFile(built.frontmatter, publicPart) }] };
-    }
-  }
-  const { assetId, path: encPath } = encAssetFor(built.type, built.username, built.slug, built.scope);
-  const envelope = await encrypt(memberPart, assetId);
-  const markdown = serializeContentFile({ ...built.frontmatter, encryptedBody: encPath }, publicPart);
-  return {
-    files: [
-      { path: built.path, content: markdown },
-      { path: encPath, content: JSON.stringify(envelope) }
-    ],
-    encPath,
-    assetId
-  };
-}
-
-// client/src/operations-drafts.mjs
-async function authorContent(ctx2, { type, input, body, status, title, authorNote, path: path5, scope, skillFile } = {}) {
-  if (status !== "draft" && status !== "published") {
-    throw new OperationError("status-required", 'Specify status: "published" to publish (merge and go live on the network) or "draft" to save it privately for review before publishing.');
-  }
-  if (status === "draft") return saveDraft(ctx2, { type, input, body, path: path5, skillFile });
-  return publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile });
-}
-async function saveDraft(ctx2, { type, input, body, path: path5, skillFile } = {}) {
-  const id = requireIdentity(ctx2);
-  const membership = await membershipOf(ctx2);
-  if (membership !== "unknown" && !canStageDrafts(membership)) {
-    throw new OperationError("forbidden", "Saving drafts requires an active trial or paid membership.", { membership });
-  }
-  let built;
-  try {
-    built = buildContentFile({ type, username: id.username, input: { ...input ?? {}, status: input && input.status || "published" }, body });
-  } catch (err) {
-    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
-  }
-  const origin = renameOriginOf({ path: path5, username: id.username, type: built.type });
-  const staging = origin && built.slug !== origin.oldSlug ? origin : null;
-  const branch = branchName(built.type, staging ? staging.oldSlug : built.slug);
-  let fm = {};
-  try {
-    fm = parseContentFile(built.markdown).frontmatter ?? {};
-  } catch {
-    fm = {};
-  }
-  if (built.type === "prompt" && (input?.kind === void 0 || input?.kind === null || input?.kind === "")) delete fm.kind;
-  await workerPutDraft({
-    draft: {
-      type: built.type,
-      slug: staging ? staging.oldSlug : built.slug,
-      pendingSlug: staging ? built.slug : null,
-      path: staging ? staging.oldPath : built.path,
-      frontmatter: fm,
-      body,
-      ...typeof skillFile === "string" ? { skillFile } : {}
-      // sow-109: a skill's SKILL.md text
-    },
-    token: ctx2.store?.get?.("githubToken"),
-    signupBase: SIGNUP_BASE,
-    fetch: ctx2.fetch ?? globalThis.fetch
-  });
-  return { ok: true, branch, type: built.type, slug: built.slug ?? null, path: staging ? staging.oldPath : built.path, state: "staged", hosted: true, ...staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {} };
-}
-async function foldRepoDrafts(ctx2, drafts, type) {
-  let items = [];
-  let contentRef = null;
-  try {
-    const token = ctx2.store?.get?.("githubToken");
-    const r = await workerListRepoDrafts({ token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-    items = Array.isArray(r?.items) ? r.items : [];
-    contentRef = typeof r?.sha === "string" ? r.sha : null;
-  } catch {
-    items = [];
-  }
-  return { drafts: mergeRepoDrafts(drafts, items, { type }), contentRef };
-}
-async function listDrafts(ctx2, { type } = {}) {
-  const id = requireIdentity(ctx2);
-  const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
-  const { drafts: recs } = await workerListDrafts(opts);
-  const drafts = [];
-  for (const r of recs ?? []) {
-    if (type && r.type !== type) continue;
-    let valid = true;
-    let invalidReason = null;
-    try {
-      buildContentFile({ type: r.type, username: id.username, input: r.frontmatter ?? {}, body: r.body ?? "" });
-    } catch (err) {
-      valid = false;
-      invalidReason = err?.message || "this draft no longer matches the current schema";
-    }
-    let rowPath = r.path;
-    if (!rowPath) {
-      try {
-        rowPath = contentPath(r.type, id.username, r.slug);
-      } catch {
-        rowPath = null;
-      }
-    }
-    drafts.push({
-      type: r.type,
-      slug: r.slug,
-      branch: branchName(r.type, r.slug),
-      path: rowPath,
-      pendingSlug: r.pendingSlug ?? null,
-      title: r.frontmatter?.title || r.frontmatter?.displayName || r.slug || r.type,
-      visibility: r.frontmatter?.visibility || "public",
-      status: r.frontmatter?.status || "draft",
-      valid,
-      invalidReason,
-      pull: null,
-      store: "kv"
-      // sow-194: the store discriminator, so a repo draft never collides with a staged one
-    });
-  }
-  return foldRepoDrafts(ctx2, drafts, type);
-}
-async function readDraft(ctx2, { type, slug, store, path: repoPath } = {}) {
-  const id = requireIdentity(ctx2);
-  if (!type) throw new OperationError("bad-request", "type is required");
-  if (store === "repo") {
-    let rel = repoPath;
-    if (!rel) {
-      try {
-        rel = contentPath(type, id.username, slug);
-      } catch {
-        rel = null;
-      }
-    }
-    if (!rel) throw new OperationError("bad-request", "a repo draft needs its path");
-    let text = null;
-    try {
-      text = await ctx2.reader?.readFile?.(rel);
-    } catch {
-      text = null;
-    }
-    if (text == null) throw new OperationError("not-found", `could not read the repo draft: ${rel}`);
-    const { frontmatter, body } = parseContentFile(text);
-    const skill = await skillFileBesideItem(ctx2, rel, frontmatter);
-    if (frontmatter?.encryptedBody) {
-      try {
-        const { text: plain } = await decryptMemberAsset(ctx2, { encPath: frontmatter.encryptedBody });
-        return { path: rel, branch: null, store: "repo", frontmatter, body: plain, ...skill };
-      } catch {
-      }
-    }
-    return { path: rel, branch: null, store: "repo", frontmatter, body, ...skill };
-  }
-  const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
-  const { drafts: recs } = await workerListDrafts(opts);
-  const rec = (recs ?? []).find((r) => r.type === type && r.slug === slug);
-  if (!rec) throw new OperationError("not-found", "no such draft");
-  let recPath = rec.path;
-  if (!recPath) {
-    try {
-      recPath = contentPath(type, id.username, slug);
-    } catch {
-      recPath = null;
-    }
-  }
-  return { path: recPath, branch: branchName(type, slug), frontmatter: rec.frontmatter ?? {}, body: rec.body ?? "", ...typeof rec.skillFile === "string" ? { skillFile: rec.skillFile } : {} };
-}
-async function discardDraft(ctx2, { type, slug, store, path: path5 } = {}) {
-  requireIdentity(ctx2);
-  if (!type) throw new OperationError("bad-request", "type is required");
-  if (store === "repo") throw new OperationError("unsupported", "This draft is committed to the network and cannot be discarded here. Publish it, or open a removal request.");
-  await workerDeleteDraft({ type, slug, ...path5 ? { path: path5 } : {}, token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-  return { ok: true, branch: branchName(type, slug), hosted: true };
-}
-async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}) {
-  const id = requireIdentity(ctx2);
-  if (store === "repo") {
-    let rel = path5;
-    if (!rel) {
-      try {
-        rel = contentPath(type, id.username, slug);
-      } catch {
-        rel = null;
-      }
-    }
-    if (!rel) throw new OperationError("bad-request", "a repo draft needs its path to publish");
-    return setOwnContentStatus(ctx2, { path: rel, status: "published" });
-  }
-  const membership = await membershipOf(ctx2);
-  if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Publishing on gbti.network requires a paid membership. Your draft is saved privately. Upgrade to a paid membership at https://gbti.network, then publish it.", { membership });
-  }
-  const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
-  const { drafts: recs } = await workerListDrafts(opts);
-  const rec = (recs ?? []).find((r2) => r2.type === type && r2.slug === slug);
-  if (!rec) throw new OperationError("not-found", "no such draft");
-  const r = await publish(ctx2, {
-    type,
-    input: { ...rec.frontmatter ?? {}, status: "published" },
-    body: rec.body ?? "",
-    title,
-    ...typeof rec.skillFile === "string" ? { skillFile: rec.skillFile } : {},
-    // sow-109: a skill's file publishes with it
-    ...rec.pendingSlug && rec.path ? { path: rec.path } : {}
-    // a pending rename applies at the publish event (SOW-112)
-  });
-  try {
-    await workerDeleteDraft({ type, slug, ...rec.path ? { path: rec.path } : {}, ...opts });
-  } catch {
-  }
-  return { ...r, ok: true, hosted: true };
-}
-var ENC_PATH_RE = /^(members\/[a-z0-9][a-z0-9-]*|house)\/_enc\/[a-z0-9][a-z0-9._-]*\.enc$/;
-async function decryptMemberAsset(ctx2, { encPath } = {}) {
-  requireIdentity(ctx2);
-  if (!encPath || typeof encPath !== "string") throw new OperationError("bad-request", "encPath is required");
-  if (!ENC_PATH_RE.test(encPath)) throw new OperationError("bad-request", "invalid encrypted-asset path");
-  let raw;
-  try {
-    raw = await ctx2.reader.readFile(encPath);
-  } catch {
-    throw new OperationError("not-found", `could not read the encrypted asset: ${encPath}`);
-  }
-  let envelope;
-  try {
-    envelope = JSON.parse(raw);
-  } catch {
-    throw new OperationError("bad-request", "the encrypted asset is not a valid envelope");
-  }
-  const token = ctx2.store?.get?.("githubToken");
-  try {
-    const text = await decryptViaWorker({ envelope, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-    return { text };
-  } catch (err) {
-    if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "This content is for paid members. Upgrade at https://gbti.network to unlock.");
-    }
-    throw new OperationError("decrypt-failed", err?.message || "could not decrypt the asset");
-  }
-}
-
-// client/src/operations-read.mjs
-async function listContent(ctx2, { type, scope = "member" } = {}) {
-  const id = requireIdentity(ctx2);
-  if (scope === "house") {
-    await requireSuperadminForHouse(ctx2);
-    return { items: await ctx2.reader.list(NETWORK_CONTENT_OWNER, type || void 0, "member") };
-  }
-  return { items: await ctx2.reader.list(id.username, type || void 0, "member") };
-}
-function gateMemberComments(items, membership) {
-  if (canSeeShares(membership ?? "unknown")) return items ?? [];
-  return (items ?? []).filter((c) => String(c?.visibility || "public").toLowerCase() !== "members");
-}
-async function mergeCommentEchoesFor(ctx2, { targetType, targetSlug, deployed }) {
-  const token = ctx2.store?.get?.("githubToken");
-  if (!token || !targetType || !targetSlug) return deployed;
-  const opts = { token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
-  let echoes = [];
-  try {
-    echoes = (await getCommentEchoes({ targetType, targetSlug, ...opts }))?.echoes ?? [];
-  } catch {
-    return deployed;
-  }
-  if (!echoes.length) return deployed;
-  const { comments, reap } = mergeCommentEchoes({ deployed, echoes, viewer: ctx2.identity?.()?.username });
-  if (reap.length) reapCommentEchoes({ targetType, targetSlug, ids: reap, ...opts }).catch(() => {
-  });
-  return comments;
-}
-var COMMENT_TARGET_TYPES = /* @__PURE__ */ new Set(["post", "project", "prompt", "share", "news"]);
-var AUTHOR_NOTE_TYPES = /* @__PURE__ */ new Set(["post", "project", "prompt"]);
-var COMMENTS_INDEX_URL = "https://gbti.network/comments-index.json";
-var COMMENTS_INDEX_TTL_MS = 6e4;
-var commentsIndexCache = null;
-async function fetchCommentsIndex(ctx2) {
-  const now = Date.now();
-  if (commentsIndexCache && now - commentsIndexCache.at < COMMENTS_INDEX_TTL_MS) return commentsIndexCache.items;
-  const f = ctx2.fetch ?? globalThis.fetch;
-  const res = await f(COMMENTS_INDEX_URL, { cache: "no-cache" });
-  if (!res.ok) throw new Error(`comments index ${res.status}`);
-  const data = await res.json();
-  const items = Array.isArray(data?.items) ? data.items : [];
-  commentsIndexCache = { at: now, items };
-  return items;
-}
-async function listComments(ctx2, { targetType, targetSlug, limit, aliases } = {}) {
-  requireIdentity(ctx2);
-  if (!COMMENT_TARGET_TYPES.has(targetType)) throw new OperationError("bad-request", "a valid targetType is required");
-  if (!targetSlug || typeof targetSlug !== "string") throw new OperationError("bad-request", "targetSlug is required");
-  const n = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 200) : 100;
-  let items = null;
-  try {
-    const all = await fetchCommentsIndex(ctx2);
-    const slugs = /* @__PURE__ */ new Set([targetSlug, ...Array.isArray(aliases) ? aliases : []]);
-    items = all.filter((c) => c?.targetType === targetType && slugs.has(c?.targetSlug) && (c?.status ?? "published") === "published").sort(byCommentOldest).slice(0, n);
-  } catch {
-    if (typeof ctx2.reader?.listComments !== "function") return { items: [] };
-    items = await ctx2.reader.listComments(targetType, targetSlug, n, Array.isArray(aliases) ? aliases : []) ?? [];
-  }
-  const gated = gateMemberComments(items, await membershipOf(ctx2));
-  return { items: await mergeCommentEchoesFor(ctx2, { targetType, targetSlug, deployed: gated }) };
-}
-function skillFileBesideItem(ctx2, indexPath, frontmatter) {
-  return skillFileBeside(indexPath, frontmatter, async (p) => {
-    let text = null;
-    try {
-      text = await ctx2.reader?.readFile?.(p) ?? null;
-    } catch {
-      text = null;
-    }
-    if (text == null) {
-      try {
-        text = await ctx2.getRepoClient?.()?.getFileContent?.(p) ?? null;
-      } catch {
-        text = null;
-      }
-    }
-    return text;
-  }, async (encPath) => (await decryptMemberAsset(ctx2, { encPath })).text);
-}
-async function getContentItem(ctx2, args = {}) {
-  const item = await getContentItemFile(ctx2, args);
-  return { ...item, ...await skillFileBesideItem(ctx2, item.path, item.frontmatter) };
-}
-async function getContentItemFile(ctx2, { path: path5 } = {}) {
-  const id = requireIdentity(ctx2);
-  if (!path5) throw new OperationError("bad-request", "path is required");
-  if (isNetworkContentPath(path5) && id.username !== NETWORK_CONTENT_OWNER) {
-    if (!NETWORK_CONTENT_PATH_RE.test(path5)) throw new OperationError("bad-request", "invalid network content path");
-    await requireSuperadminForHouse(ctx2);
-    const text = await ctx2.reader?.readFile?.(path5);
-    if (text == null) throw new OperationError("not-found", "no such network content item");
-    const { frontmatter, body } = parseContentFile(text);
-    return { path: path5, frontmatter, body };
-  }
-  const item = await ctx2.reader.get(id.username, path5);
-  if (item) return item;
-  const own = path5.startsWith(`members/${id.username}/`) && !path5.includes("..") && !path5.includes("\\");
-  let repo = null;
-  try {
-    repo = own ? ctx2.getRepoClient?.() : null;
-  } catch {
-    repo = null;
-  }
-  if (repo?.getFileContent) {
-    const text = await repo.getFileContent(path5);
-    if (text != null) {
-      const { frontmatter, body } = parseContentFile(text);
-      return { path: path5, frontmatter, body };
-    }
-  }
-  throw new OperationError("not-found", "no such item in your folder");
-}
-function validateContent(ctx2, { type, input, body } = {}) {
-  const id = requireIdentity(ctx2);
-  try {
-    const built = buildContentFile({ type, username: id.username, input, body });
-    const warnings = checkComponentBlocks(body);
-    return warnings.length ? { valid: true, path: built.path, warnings } : { valid: true, path: built.path };
-  } catch (err) {
-    if (err instanceof ContentValidationError) return { valid: false, error: err.message, issues: err.issues };
-    return { valid: false, error: err.message };
-  }
-}
-
-// client/src/operations-social.mjs
-var ECHO_WRITE_MS = 4e3;
-async function publishShare(ctx2, { input = {}, body = "", removeEnc = null, title, authorTarget } = {}) {
-  const id = requireIdentity(ctx2);
-  const owner = typeof authorTarget === "string" && /^[a-z0-9][a-z0-9-]*$/i.test(authorTarget) ? authorTarget.toLowerCase() : id.username;
-  const membership = await membershipOf(ctx2);
-  if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Posting Shares on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to post your Share.", { membership });
-  }
-  const createdAt = input.createdAt ?? (ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString());
-  const id_ = input.id ?? shareId(createdAt, input.title);
-  let built;
-  try {
-    const { encryptedBody: _stale, ...clean } = input;
-    built = buildShareFile({ username: owner, input: { ...clean, id: id_, createdAt }, body });
-  } catch (err) {
-    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
-  }
-  const token = ctx2.store?.get?.("githubToken");
-  const encrypt = (plaintext, assetId) => encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-  let plan;
-  try {
-    plan = await planMemberFiles({ built, body, encrypt });
-  } catch (err) {
-    if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "Publishing a members-only Share requires a paid membership. Upgrade at https://gbti.network.", { membership });
-    }
-    throw err;
-  }
-  const files = plan ? plan.files : [{ path: built.path, content: built.markdown }];
-  const isEdit = !!input.id;
-  if (isEdit && typeof removeEnc === "string" && removeEnc.startsWith(`members/${owner}/_enc/`) && !plan?.encPath) files.push({ path: removeEnc, content: null });
-  const shareTitle = title ?? `${isEdit ? "Update Share" : "New Share"}${built.frontmatter.title ? `: ${built.frontmatter.title}` : ""}`;
-  const pr = await hostedPublishFiles(ctx2, { branch: `gbti/share-${id_}`, files, title: shareTitle });
-  return { ...pr, id: id_, path: built.path, visibility: built.frontmatter.visibility ?? "members", status: built.frontmatter.status ?? "published", encrypted: Boolean(plan?.encPath), edited: isEdit };
-}
-var commentSuffix = () => Math.random().toString(36).slice(2, 8);
-async function planAndPublishComment(ctx2, built, body, { title, removeEnc = null } = {}) {
-  const token = ctx2.store?.get?.("githubToken");
-  const encrypt = (plaintext, assetId) => encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-  let plan;
-  try {
-    plan = await planMemberFiles({ built, body, encrypt });
-  } catch (err) {
-    if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "Posting a members-only comment requires a paid membership. Upgrade at https://gbti.network.");
-    }
-    throw err;
-  }
-  const files = plan ? plan.files : [{ path: built.path, content: built.markdown }];
-  if (!plan?.encPath && typeof removeEnc === "string" && removeEnc) files.push({ path: removeEnc, content: null });
-  const pr = await hostedPublishFiles(ctx2, { branch: `gbti/comment-${built.id}`, files, title });
-  return { ...pr, id: built.id, path: built.path, visibility: built.frontmatter.visibility ?? "public", encrypted: Boolean(plan?.encPath) };
-}
-async function publishComment(ctx2, { targetType, targetSlug, body, authorNote, parentId, visibility, title } = {}) {
-  const id = requireIdentity(ctx2);
-  const membership = await membershipOf(ctx2);
-  if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Commenting on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to join the conversation.", { membership });
-  }
-  const createdAt = ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
-  const cid = commentId(createdAt, commentSuffix());
-  const input = { id: cid, targetType, targetSlug, createdAt, status: "published" };
-  const isPublicIntro = authorNote === true && ["post", "project", "prompt"].includes(targetType);
-  input.visibility = visibility === "public" || isPublicIntro ? "public" : "members";
-  if (authorNote) input.authorNote = true;
-  if (parentId) input.parentId = parentId;
-  let built;
-  try {
-    built = buildCommentFile({ username: id.username, input, body });
-  } catch (err) {
-    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
-  }
-  const r = await planAndPublishComment(ctx2, built, body, {
-    title: title ?? `Comment on ${targetType}: ${targetSlug}`
-  });
-  const out = { ...r, targetType: built.frontmatter.targetType, targetSlug: built.frontmatter.targetSlug };
-  const echoToken = ctx2.store?.get?.("githubToken");
-  if (echoToken && out.prNumber) {
-    let timer;
-    await Promise.race([
-      addCommentEcho({
-        echo: { id: cid, targetType: out.targetType, targetSlug: out.targetSlug, body, prNumber: out.prNumber, createdAt },
-        token: echoToken,
-        signupBase: SIGNUP_BASE,
-        fetch: ctx2.fetch ?? globalThis.fetch
-      }),
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, ECHO_WRITE_MS);
-      })
-    ]).catch(() => {
-    });
-    clearTimeout(timer);
-  }
-  return out;
-}
-async function editComment(ctx2, { id, body, authorNote, visibility } = {}) {
-  const idn = requireIdentity(ctx2);
-  if (!id || typeof id !== "string") throw new OperationError("bad-request", "a comment id is required");
-  const membership = await membershipOf(ctx2);
-  if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Editing a comment on gbti.network requires a paid membership. Upgrade at https://gbti.network.", { membership });
-  }
-  const existing = await ctx2.reader.get(idn.username, `members/${idn.username}/comments/${id}.md`);
-  if (!existing) throw new OperationError("not-found", "no such comment in your folder");
-  if (existing.frontmatter?.author && existing.frontmatter.author !== idn.username) {
-    throw new OperationError("not-authorized", "you can only edit your own comments");
-  }
-  const fm = existing.frontmatter ?? {};
-  const updatedAt = ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
-  const effAuthorNote = authorNote !== void 0 ? Boolean(authorNote) : Boolean(fm.authorNote);
-  const isPublicIntro = effAuthorNote && ["post", "project", "prompt"].includes(fm.targetType);
-  const effVisibility = visibility === "public" || visibility === "members" ? visibility : fm.visibility === "public" ? "public" : "members";
-  const input = {
-    id,
-    targetType: fm.targetType,
-    targetSlug: fm.targetSlug,
-    status: fm.status ?? "published",
-    visibility: effVisibility === "public" || isPublicIntro ? "public" : "members",
-    authorNote: effAuthorNote,
-    parentId: fm.parentId,
-    createdAt: fm.createdAt,
-    updatedAt
-  };
-  let built;
-  try {
-    built = buildCommentFile({ username: idn.username, input, body });
-  } catch (err) {
-    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
-  }
-  const staleEnc = input.visibility === "public" && typeof fm.encryptedBody === "string" && fm.encryptedBody.startsWith(`members/${idn.username}/_enc/`) ? fm.encryptedBody : null;
-  const r = await planAndPublishComment(ctx2, built, body, {
-    title: `Edit comment on ${fm.targetType}: ${fm.targetSlug}`,
-    removeEnc: staleEnc
-  });
-  return { ...r, edited: true, targetType: fm.targetType, targetSlug: fm.targetSlug };
-}
-
-// client/src/member-og-client.mjs
-var trimBase4 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
-var OgClientError = class extends Error {
-};
-async function ogPreview({ url: url2, icon = false, token, signupBase, fetch = globalThis.fetch }) {
-  if (!token || !signupBase) throw new OgClientError("not signed in");
-  const res = await fetch(trimBase4(signupBase) + "/membership/og-preview", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify(icon === true ? { url: url2, icon: true } : { url: url2 })
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new OgClientError(data?.message || data?.error || `og-preview request failed (${res.status})`);
-  return data;
-}
-
-// membership/content-types.mjs
-var LEGACY_TYPE_ALIASES = Object.freeze({
-  product: "project"
-  // sow-196, 2026-09-02
-});
-var CONTENT_TYPES = Object.freeze(["post", "project", "prompt", "share", "news"]);
-function canonicalType(type) {
-  const t = typeof type === "string" ? type : "";
-  return Object.prototype.hasOwnProperty.call(LEGACY_TYPE_ALIASES, t) ? LEGACY_TYPE_ALIASES[t] : t;
-}
-
 // client/src/member-admin-client.mjs
-var trimBase5 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase2 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var AdminClientError = class extends Error {
 };
 var PreparedAdminError = class extends AdminClientError {
@@ -20348,12 +19502,12 @@ async function preparedAdminRequest({ token, signupBase, method = "GET", body = 
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) if (v !== null && v !== void 0) params.set(k, String(v));
   const qs = params.toString();
-  return preparedCall(trimBase5(signupBase) + "/membership/admin/prepared" + (qs ? "?" + qs : ""), { token, method, body, fetch }, "prepared listing request");
+  return preparedCall(trimBase2(signupBase) + "/membership/admin/prepared" + (qs ? "?" + qs : ""), { token, method, body, fetch }, "prepared listing request");
 }
 async function stagePreparedImage({ token, signupBase, item, name, dataBase64, fetch = globalThis.fetch }) {
   if (!token || !signupBase) throw new PreparedAdminError("not signed in", { status: 401, code: "unauthorized" });
   return preparedCall(
-    trimBase5(signupBase) + "/membership/draft-image",
+    trimBase2(signupBase) + "/membership/draft-image",
     { token, method: "POST", body: { op: "put", item, name, dataBase64 }, fetch },
     "image staging"
   );
@@ -20361,23 +19515,11 @@ async function stagePreparedImage({ token, signupBase, item, name, dataBase64, f
 async function stagedImageReadable({ token, signupBase, item, name, fetch = globalThis.fetch }) {
   if (!token || !signupBase) throw new PreparedAdminError("not signed in", { status: 401, code: "unauthorized" });
   const q2 = new URLSearchParams({ name: String(name ?? ""), item: String(item ?? "") });
-  const res = await fetch(trimBase5(signupBase) + "/membership/draft-image?" + q2.toString(), { method: "GET", headers: { Authorization: "Bearer " + token } });
+  const res = await fetch(trimBase2(signupBase) + "/membership/draft-image?" + q2.toString(), { method: "GET", headers: { Authorization: "Bearer " + token } });
   if (res.status === 401 || res.status === 403) {
     throw new PreparedAdminError(`reading a staged image failed (${res.status})`, { status: res.status, code: res.status === 401 ? "unauthorized" : "forbidden" });
   }
   return res.status === 200;
-}
-
-// client/src/operations-member.mjs
-async function ogPreview2(ctx2, { url: url2, icon } = {}) {
-  requireIdentity(ctx2);
-  const token = ctx2.store?.get?.("githubToken");
-  try {
-    return await ogPreview({ url: url2, icon: icon === true, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-  } catch (err) {
-    if (err instanceof OgClientError) throw new OperationError("og-preview-failed", err.message);
-    throw err;
-  }
 }
 
 // membership/tiers.mjs
@@ -20449,7 +19591,7 @@ function isListingId(id) {
   return typeof id === "string" && LISTING_ID_RE.test(id);
 }
 var PREPARED_SLUG_MAX = 64;
-var SLUG_RE2 = new RegExp(`^${SLUG_PATTERN}$`);
+var SLUG_RE = new RegExp(`^${SLUG_PATTERN}$`);
 var PREPARABLE_TYPES = Object.freeze(["project", "prompt"]);
 var PREPARED_MAX_IMAGES = 12;
 var MAX_SUGGESTED_NOTE = 2e3;
@@ -20663,6 +19805,1424 @@ async function prStatus(ctx2, { number: number4 } = {}) {
   const n = Number(number4);
   if (!Number.isInteger(n) || n <= 0) throw new OperationError("bad-request", "a positive PR number is required");
   return repo.gateStatus(n);
+}
+
+// client/src/image-dims.mjs
+function base64ToBytes(b64) {
+  const s = String(b64 ?? "").replace(/^data:[^,]*;base64,/i, "").replace(/\s+/g, "");
+  if (!s || !/^[A-Za-z0-9+/]*={0,2}$/.test(s)) return null;
+  try {
+    if (typeof atob === "function") {
+      const bin = atob(s);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    return new Uint8Array(Buffer.from(s, "base64"));
+  } catch {
+    return null;
+  }
+}
+var be16 = (b, i) => b[i] << 8 | b[i + 1];
+var le16 = (b, i) => b[i] | b[i + 1] << 8;
+var be32 = (b, i) => (b[i] << 24 >>> 0) + (b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]);
+var le24 = (b, i) => b[i] | b[i + 1] << 8 | b[i + 2] << 16;
+var ascii = (b, i, n) => String.fromCharCode(...b.subarray(i, i + n));
+var JPEG_SOF = /* @__PURE__ */ new Set([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207]);
+function imageInfo(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : null;
+  if (!b || b.length < 12) return null;
+  if (b[0] === 137 && ascii(b, 1, 3) === "PNG" && b.length >= 24) {
+    return { kind: "png", width: be32(b, 16), height: be32(b, 20) };
+  }
+  if (ascii(b, 0, 3) === "GIF" && b.length >= 10) {
+    return { kind: "gif", width: le16(b, 6), height: le16(b, 8) };
+  }
+  if (b[0] === 255 && b[1] === 216) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 255) {
+        i++;
+        continue;
+      }
+      const marker = b[i + 1];
+      if (marker === 255) {
+        i++;
+        continue;
+      }
+      if (marker === 216 || marker === 1 || marker >= 208 && marker <= 215) {
+        i += 2;
+        continue;
+      }
+      if (JPEG_SOF.has(marker)) return { kind: "jpeg", width: be16(b, i + 7), height: be16(b, i + 5) };
+      i += 2 + be16(b, i + 2);
+    }
+    return null;
+  }
+  if (ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 4) === "WEBP" && b.length >= 30) {
+    const chunk = ascii(b, 12, 4);
+    if (chunk === "VP8 ") return { kind: "webp", width: le16(b, 26) & 16383, height: le16(b, 28) & 16383 };
+    if (chunk === "VP8L") {
+      const b0 = b[21], b1 = b[22], b2 = b[23], b3 = b[24];
+      return { kind: "webp", width: 1 + ((b1 & 63) << 8 | b0), height: 1 + ((b3 & 15) << 10 | b2 << 2 | (b1 & 192) >> 6) };
+    }
+    if (chunk === "VP8X") return { kind: "webp", width: 1 + le24(b, 24), height: 1 + le24(b, 27) };
+    return null;
+  }
+  return null;
+}
+
+// scripts/lib/media-rules.mjs
+var MIN_LONG_EDGE = 1e3;
+var SIZED_ROLES = Object.freeze(["featuredImage", "gallery"]);
+var PODCAST_MAX_BYTES = 20 * 1024 * 1024;
+
+// membership/path-rank.mjs
+var ROLE_RANK = Object.freeze({ [ROLE2.member]: 0, [ROLE2.moderator]: 1, [ROLE2.admin]: 2, [ROLE2.superadmin]: 3 });
+var SUPERADMIN_HOUSE_DIRS = Object.freeze(["house/applets/", "house/images/ctas/"]);
+
+// membership/classify-pr.mjs
+var ROLE_RANK2 = { [ROLE2.member]: 0, [ROLE2.moderator]: 1, [ROLE2.admin]: 2, [ROLE2.superadmin]: 3 };
+var OVERRIDES_GIT_FILES = Object.freeze(["house/bans.yml", "house/grandfathered.yml", "house/coupons.yml"]);
+
+// membership/hosted-author.mjs
+var HOSTED_MAX_FILES = 20;
+var HOSTED_MAX_IMAGE_TOTAL_BYTES = 4194304;
+var IMAGE_PATH_TAIL_RE = /^(?:(?:posts|projects|products|prompts)\/[a-z0-9][a-z0-9-]{0,63}\/)?images\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif)$/;
+var IMAGE_PATH_TAIL_ANYCASE_RE = new RegExp(IMAGE_PATH_TAIL_RE.source, "i");
+var AUDIO_ITEM_RE = new RegExp(`^(post|project|product|prompt):${SLUG_PATTERN}$`);
+var ITEM_ID_RE = new RegExp(`^${ITEM_ID_PATTERN}$`);
+var HOSTED_REF_RE = new RegExp(`^hosted\\/(\\d{1,20})\\/${ITEM_ID_PATTERN}$`);
+var CONTENT_ITEM_DIRS = Object.freeze({ posts: "post", projects: "project", products: "project", prompts: "prompt", shares: "share" });
+var RENAME_URL_DIR = Object.freeze({ post: "articles", project: "projects", prompt: "prompts", share: "shares" });
+
+// client/src/image-requirements.mjs
+var MB = (n) => `${Math.round(n / 1048576 * 10) / 10} MB`;
+var IMAGE_FILE_RULES = Object.freeze({
+  formats: Object.freeze(["png", "jpg", "jpeg", "webp", "gif"]),
+  maxBytes: DRAFT_IMAGE_MAX_BYTES,
+  perPublishBytes: HOSTED_MAX_IMAGE_TOTAL_BYTES,
+  perPublishFiles: HOSTED_MAX_FILES,
+  stagedMaxCount: DRAFT_IMAGES_MAX_COUNT,
+  stagedMaxBytes: DRAFT_IMAGES_MAX_TOTAL_BYTES,
+  text: `Every image: png, jpg, webp or gif (no svg), a lowercase file name of letters, digits, dots, dashes and underscores, at most ${MB(DRAFT_IMAGE_MAX_BYTES)}. Refer to it as ./images/<name>. One publish carries at most ${MB(HOSTED_MAX_IMAGE_TOTAL_BYTES)} of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field.`
+});
+var IMAGE_RULES = Object.freeze({
+  project: Object.freeze([
+    {
+      field: "icon",
+      required: true,
+      ratio: [1, 1],
+      minEdge: 128,
+      text: "icon (required): square, 1:1, 128 by 128 or larger. Shown at 56 px on cards and 96 px on the project page."
+    },
+    {
+      field: "iconLarge",
+      required: false,
+      ratio: [1, 1],
+      minEdge: 192,
+      text: "iconLarge (optional): square, 1:1, 192 by 192 or 256 by 256. A sharper icon for the 96 px slot on the project page; icon is used when it is missing."
+    },
+    {
+      field: "featuredImage",
+      required: true,
+      ratio: [16, 10],
+      minLongEdge: MIN_LONG_EDGE,
+      text: `featuredImage (required): 16:10, ideally 1280 by 800, at least ${MIN_LONG_EDGE} px on the long side. The cover on the homepage, feed cards and link previews.`
+    },
+    {
+      field: "banner",
+      required: false,
+      ratio: [3, 1],
+      text: "banner (optional): 3:1, ideally 1200 by 400, cropped to fill the strip behind the title. Or set bannerPreset to a colour instead."
+    },
+    {
+      field: "gallery",
+      required: false,
+      list: true,
+      minLongEdge: MIN_LONG_EDGE,
+      text: `gallery (optional): screenshots, each { src: "./images/<name>", caption: "<one line>" }, each at least ${MIN_LONG_EDGE} px on the long side.`
+    }
+  ]),
+  post: Object.freeze([
+    {
+      field: "coverImage",
+      required: false,
+      text: "coverImage (optional): the article cover. Set coverAlt (up to 250 characters) to describe it. Body images go in the markdown as ![alt](./images/<name>)."
+    }
+  ]),
+  prompt: Object.freeze([
+    {
+      field: "image",
+      required: false,
+      ratio: [4, 3],
+      text: "image (optional): the lead image, 4:3, ideally 1200 by 900."
+    }
+  ])
+});
+function imageRulesFor(type) {
+  const t = type === "product" ? "project" : type;
+  return IMAGE_RULES[t] ?? [];
+}
+function imageRulesText(type) {
+  const rows = imageRulesFor(type).map((r) => r.text);
+  return [...rows, IMAGE_FILE_RULES.text].join(" ");
+}
+function imageRuleFor(type, field) {
+  return imageRulesFor(type).find((r) => r.field === field) ?? null;
+}
+function checkImage({ type, field, name, bytes, info }) {
+  const errors = [];
+  const publishErrors = [];
+  const warnings = [];
+  const ext = String(name ?? "").toLowerCase().split(".").pop();
+  if (!IMAGE_FILE_RULES.formats.includes(ext)) errors.push(`${name}: use png, jpg, webp or gif.`);
+  if (Number.isFinite(bytes) && bytes > IMAGE_FILE_RULES.maxBytes) {
+    errors.push(`${name} is ${MB(bytes)}; the limit is ${MB(IMAGE_FILE_RULES.maxBytes)}. Export it smaller, for example as webp.`);
+  }
+  const rule = imageRuleFor(type, field);
+  if (!info) {
+    warnings.push(`${name} could not be measured, so its size and shape were not checked. Use a valid png, jpg, webp or gif.`);
+    return { errors, publishErrors, warnings };
+  }
+  const want = { png: "png", jpg: "jpeg", jpeg: "jpeg", gif: "gif", webp: "webp" }[ext];
+  if (want && info.kind !== want) errors.push(`${name} is named .${ext} but the file is ${info.kind.toUpperCase()}. Rename it to match.`);
+  if (!rule) return { errors, publishErrors, warnings };
+  const { width: w, height: h } = info;
+  if (rule.minLongEdge && Math.max(w, h) < rule.minLongEdge) {
+    publishErrors.push(`${field} ${name} is ${w}x${h}; it needs at least ${rule.minLongEdge} px on its longest side, or the site build refuses it.`);
+  }
+  if (rule.minEdge && Math.min(w, h) < rule.minEdge) {
+    warnings.push(`${field} ${name} is ${w}x${h}; ${rule.minEdge} by ${rule.minEdge} or larger looks sharp.`);
+  }
+  if (rule.ratio) {
+    const [rw, rh] = rule.ratio;
+    const off = Math.abs(w / h - rw / rh) / (rw / rh);
+    if (off > 0.03) warnings.push(`${field} ${name} is ${w}x${h}; it shows best at ${rw}:${rh}, so it will be cropped or letterboxed.`);
+  }
+  return { errors, publishErrors, warnings };
+}
+
+// client/src/agent-images.mjs
+var bad = (message) => new OperationError("bad-request", message);
+var VIDEO_RE = /\.(mp4|webm|mov|m4v|avi|mkv|mpg|mpeg|ogv)$/i;
+var IMAGE_EXT_KIND2 = { png: "png", jpg: "jpeg", jpeg: "jpeg", gif: "gif", webp: "webp" };
+var VIDEO_ADVICE = "Video files are never committed: use the embed block in the body, or a project's video field, with a YouTube, Vimeo, TikTok or Rumble link.";
+var isVideoName = (s) => VIDEO_RE.test(String(s ?? "").trim());
+var imageItem = (type, slug) => `${type === "product" ? "project" : type}:${slug}`;
+function readImageArg(ctx2, img, i) {
+  const name = String(img?.name ?? "").trim().replace(/^\.\/images\//, "");
+  if (isVideoName(name) || isVideoName(img?.path)) throw bad(`images[${i}] (${name || img?.path}) is a video. ${VIDEO_ADVICE}`);
+  if (!isListingImageName(name)) {
+    throw bad(`images[${i}].name must be a lowercase png, jpg, webp or gif file name (letters, digits, dots, dashes, underscores), as referenced by ./images/<name>.`);
+  }
+  const hasPath = typeof img?.path === "string" && img.path.trim() !== "";
+  if (hasPath && img?.dataBase64 !== void 0) throw bad(`images[${i}] (${name}) has both dataBase64 and path. Send one.`);
+  let dataBase64;
+  if (hasPath) {
+    if (typeof ctx2.readLocalImage !== "function") throw bad(`Image paths work only in the local agent server. Send ${name} as dataBase64 here.`);
+    let got;
+    try {
+      got = ctx2.readLocalImage(img.path.trim());
+    } catch (err) {
+      throw bad(`The image ${name} could not be read: ${err?.message || "unreadable"}.`);
+    }
+    const want = IMAGE_EXT_KIND2[name.split(".").pop()];
+    if (want && got?.kind && got.kind !== want) throw bad(`The image ${name} is named .${name.split(".").pop()} but the file is ${got.kind.toUpperCase()}. Rename it to match.`);
+    dataBase64 = got?.dataBase64;
+  } else {
+    dataBase64 = String(img?.dataBase64 ?? "").replace(/^data:[^,]*;base64,/i, "").replace(/\s+/g, "");
+  }
+  if (!dataBase64) throw bad(`images[${i}] (${name}) has no dataBase64 or path.`);
+  const raw = base64ToBytes(dataBase64);
+  if (!raw) throw bad(`images[${i}] (${name}) is not valid base64.`);
+  if (raw.length > IMAGE_FILE_RULES.maxBytes) {
+    throw bad(`The image ${name} is ${(raw.length / 1048576).toFixed(1)} MB; the limit is 1 MB per image. Export it smaller, for example as webp.`);
+  }
+  return { name, dataBase64, bytes: raw.length, info: imageInfo(raw) };
+}
+function readImagesArg(ctx2, images) {
+  if (images == null) return [];
+  if (!Array.isArray(images)) throw bad("images is a list of { name, path } or { name, dataBase64 }.");
+  if (images.length > IMAGE_FILE_RULES.stagedMaxCount) throw bad(`Up to ${IMAGE_FILE_RULES.stagedMaxCount} images at a time.`);
+  const out = images.map((img, i) => readImageArg(ctx2, img, i));
+  const seen = /* @__PURE__ */ new Set();
+  for (const img of out) {
+    if (seen.has(img.name)) throw bad(`The image ${img.name} is listed twice. Give each image its own name.`);
+    seen.add(img.name);
+  }
+  return out;
+}
+function fieldsUsingImages(input, body) {
+  const out = /* @__PURE__ */ new Map();
+  for (const r of bodyImageRefs(body)) out.set(r.name, "body");
+  for (const r of referencedImages(input ?? {})) out.set(r.name, r.field);
+  return out;
+}
+function checkImagesForItem(type, input, body, images) {
+  const used = fieldsUsingImages(input, body);
+  const errors = [];
+  const publishErrors = [];
+  const warnings = [];
+  for (const img of images) {
+    const field = used.get(img.name);
+    if (!field) warnings.push(`${img.name} is not used: refer to it as ./images/${img.name} in a field or the body, or it will not be published.`);
+    const r = checkImage({ type, field: field === "body" ? null : field, name: img.name, bytes: img.bytes, info: img.info });
+    errors.push(...r.errors);
+    publishErrors.push(...r.publishErrors);
+    warnings.push(...r.warnings);
+  }
+  return { errors, publishErrors, warnings };
+}
+async function waitUntilReadable(ctx2, { token, item, names, fetch }) {
+  const sleep = typeof ctx2.sleep === "function" ? ctx2.sleep : (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  for (const name of names) {
+    let ready = false;
+    for (let i = 0; i < STAGED_READ_TRIES && !ready; i++) {
+      try {
+        ready = await stagedImageReadable({ token, signupBase: SIGNUP_BASE, item, name, fetch });
+      } catch (err) {
+        throw new OperationError(err?.status === 401 ? "auth-required" : "forbidden", `The image ${name} could not be checked: ${err?.message || "refused"}. Sign in again with the login tool.`);
+      }
+      if (!ready && i < STAGED_READ_TRIES - 1) await sleep(STAGED_READ_WAIT_MS);
+    }
+    if (!ready) throw new OperationError("unavailable", `The image ${name} was staged but never became readable, so nothing was saved. Run the tool again.`);
+  }
+}
+async function stageItemImages(ctx2, { type, slug, images }) {
+  if (!images?.length) return [];
+  const token = ctx2.store?.get?.("githubToken");
+  if (!token) throw new OperationError("auth-required", "Sign in first with the login tool.");
+  const fetch = ctx2.fetch ?? globalThis.fetch;
+  const item = imageItem(type, slug);
+  for (const img of images) {
+    try {
+      await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item, name: img.name, dataBase64: img.dataBase64, fetch });
+    } catch (err) {
+      const msg = err?.body?.message || err?.message || "refused";
+      throw new OperationError(err?.status === 401 ? "auth-required" : "bad-request", `The image ${img.name} could not be staged: ${msg}.`);
+    }
+  }
+  await waitUntilReadable(ctx2, { token, item, names: images.map((i) => i.name), fetch });
+  return images.map((i) => ({ name: i.name, ref: `./images/${i.name}`, bytes: i.bytes, ...i.info ? { width: i.info.width, height: i.info.height } : {} }));
+}
+async function readStagedImage(ctx2, { item, name }) {
+  const token = ctx2.store?.get?.("githubToken");
+  const fetch = ctx2.fetch ?? globalThis.fetch;
+  const q2 = new URLSearchParams({ name, item });
+  try {
+    const res = await fetch(`${SIGNUP_BASE.replace(/\/$/, "")}/membership/draft-image?${q2}`, { method: "GET", headers: { Authorization: `Bearer ${token}` } });
+    if (res.status !== 200) return null;
+    const body = await res.json();
+    return typeof body?.dataBase64 === "string" && body.dataBase64 ? body.dataBase64 : null;
+  } catch {
+    return null;
+  }
+}
+async function clearStagedImages(ctx2, staged) {
+  const token = ctx2.store?.get?.("githubToken");
+  const fetch = ctx2.fetch ?? globalThis.fetch;
+  for (const s of staged ?? []) {
+    try {
+      await fetch(`${SIGNUP_BASE.replace(/\/$/, "")}/membership/draft-image`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "delete", item: s.item, name: s.name })
+      });
+    } catch {
+    }
+  }
+}
+async function imageFilesForPublish(ctx2, repo, { type, built, body, origin = null, renaming = false }) {
+  const imagesDir = `${built.path.replace(/\/[^/]*$/, "")}/images`;
+  const oldImagesDir = renaming && origin ? `${origin.oldPath.replace(/\/[^/]*$/, "")}/images` : null;
+  const items = [imageItem(type, built.slug)];
+  if (origin?.oldSlug && origin.oldSlug !== built.slug) items.push(imageItem(type, origin.oldSlug));
+  const refs = planImageRefs(referencedImages(built.frontmatter ?? {}), bodyImageRefs(body));
+  const results = await Promise.all(refs.map(async (ref) => {
+    const commitPath = `${imagesDir}/${ref.name}`;
+    const oldPath = ref.move && oldImagesDir ? `${oldImagesDir}/${ref.name}` : null;
+    const oldBase64 = oldPath && oldPath !== commitPath && typeof repo.getFileBase64 === "function" ? await repo.getFileBase64(oldPath).catch(() => null) : null;
+    let stagedItem = null;
+    const plan = await planPublishImageFiles({ name: ref.name, commitPath, oldPath, oldBase64 }, {
+      fromStore: async (r) => {
+        for (const item of items) {
+          const b64 = await readStagedImage(ctx2, { item, name: r.name });
+          if (b64) {
+            stagedItem = item;
+            return b64;
+          }
+        }
+        return null;
+      },
+      onMain: async (r) => typeof repo.fileExists === "function" ? repo.fileExists(r.commitPath).catch(() => false) : await repo.getFileContent(r.commitPath).catch(() => null) != null
+    });
+    return { ref, plan, stagedItem };
+  }));
+  const files = [];
+  const staged = [];
+  const refusals = [];
+  for (const { ref, plan, stagedItem } of results) {
+    if (plan.action === "refuse") {
+      refusals.push(ref.name);
+      continue;
+    }
+    files.push(...plan.files);
+    if (plan.action === "commit" && stagedItem) for (const item of items) staged.push({ item, name: ref.name });
+  }
+  if (refusals.length) {
+    throw bad(`${refusals.length === 1 ? "This image is" : "These images are"} neither staged nor already published: ${refusals.join(", ")}. Send ${refusals.length === 1 ? "it" : "them"} in the images argument of the add tool (as { name, path } or { name, dataBase64 }), then publish again.`);
+  }
+  const total = files.reduce((n, f2) => n + (f2.contentBase64 ? base64Bytes(f2.contentBase64) : 0), 0);
+  if (total > IMAGE_FILE_RULES.perPublishBytes) {
+    throw bad(`This publish carries ${(total / 1048576).toFixed(1)} MB of new images; one publish can carry 4 MB. Publish with fewer new images, then add the rest in a second publish.`);
+  }
+  return { files, staged };
+}
+var IMAGE_FIELDS = Object.freeze([...IMAGE_FIELD_KEYS, IMAGE_LIST_FIELD]);
+
+// client/src/hosted-publish.mjs
+function branchName(type, slug, scope = "member") {
+  if (type === "profile") return "gbti/profile";
+  const prefix = scope === "house" ? "gbti/house-" : "gbti/";
+  return `${prefix}${type}-${slug}`;
+}
+function hostedItemId(type, slug) {
+  return type === "profile" ? "profile" : `${type}-${slug}`;
+}
+function hostedPublishFiles(ctx2, { branch, files, title }) {
+  const itemId = String(branch || "").replace(/^gbti\//, "");
+  return hostedAuthor({
+    token: ctx2.store?.get?.("githubToken"),
+    itemId,
+    files,
+    title,
+    signupBase: SIGNUP_BASE,
+    fetchImpl: ctx2.fetch ?? globalThis.fetch
+  });
+}
+async function hostedAuthor({ token, itemId, files, title, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
+  if (!token) throw new Error("sign in to publish");
+  const res = await fetchImpl(`${String(signupBase).replace(/\/$/, "")}/membership/author`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ itemId, files, title })
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.ok) throw new Error(body.message || `hosted publish failed (${res.status})`);
+  return { prNumber: body.number, prUrl: body.html_url, branch: body.branch, fork: null, updated: !!body.already, hosted: true };
+}
+
+// client/src/drafts-client.mjs
+var trimBase3 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var DraftsClientError = class extends Error {
+};
+async function call2(method, body, { token, signupBase, fetch = globalThis.fetch }) {
+  if (!token || !signupBase) throw new DraftsClientError("not signed in");
+  const res = await fetch(trimBase3(signupBase) + "/membership/drafts", {
+    method,
+    headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
+    ...body ? { body: JSON.stringify(body) } : {}
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new DraftsClientError(data?.message || data?.error || `drafts request failed (${res.status})`);
+  return data;
+}
+async function workerListDrafts(opts) {
+  return call2("GET", null, opts);
+}
+async function workerPutDraft({ draft, ...opts }) {
+  return call2("POST", { op: "put", draft }, opts);
+}
+async function workerDeleteDraft({ type, slug, path: path5, ...opts }) {
+  return call2("POST", { op: "delete", type, slug, ...path5 ? { path: path5 } : {} }, opts);
+}
+
+// client/src/repo-drafts-client.mjs
+var trimBase4 = (b) => String(b || "").replace(/\/$/, "");
+var RepoDraftsClientError = class extends Error {
+};
+async function workerListRepoDrafts({ token, signupBase, fetch = globalThis.fetch } = {}) {
+  if (!token || !signupBase) throw new RepoDraftsClientError("not signed in");
+  const res = await fetch(trimBase4(signupBase) + "/membership/repo-drafts", { headers: { Authorization: "Bearer " + token } });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new RepoDraftsClientError(data?.message || data?.error || `repo-drafts request failed (${res.status})`);
+  return data;
+}
+
+// client/src/repo-drafts-core.mjs
+function mapRepoDraftItem(item = {}) {
+  const type = item?.type;
+  const slug = item?.slug;
+  return {
+    type,
+    slug,
+    branch: null,
+    path: typeof item?.path === "string" ? item.path : null,
+    pendingSlug: null,
+    title: typeof item?.title === "string" && item.title ? item.title : slug || type || "",
+    visibility: item?.visibility === "members" ? "members" : "public",
+    status: "draft",
+    owner: item?.owner ?? null,
+    valid: true,
+    invalidReason: null,
+    pull: null,
+    store: "repo"
+  };
+}
+function mergeRepoDrafts(existing = [], repoItems = [], { type = null } = {}) {
+  const rows = Array.isArray(existing) ? [...existing] : [];
+  const seen = new Set(rows.map((d) => `${d?.type}:${d?.slug}`));
+  for (const item of Array.isArray(repoItems) ? repoItems : []) {
+    if (!item || !item.type || !item.slug) continue;
+    if (type && item.type !== type) continue;
+    const key = `${item.type}:${item.slug}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push(mapRepoDraftItem(item));
+  }
+  return rows;
+}
+
+// membership/prompt-kind.mjs
+var PROMPT_KINDS = Object.freeze(["prompt", "skill"]);
+var KIND_LABEL = Object.freeze({ prompt: "Prompt", skill: "Skill" });
+function kindForPublish(inputKind, priorKind) {
+  if (inputKind !== void 0 && inputKind !== null && inputKind !== "") return inputKind;
+  return PROMPT_KINDS.includes(priorKind) ? priorKind : void 0;
+}
+
+// client/src/operations-publish.mjs
+var RENAME_URL_BASE = { post: "/articles", project: "/projects", product: "/projects", prompt: "/prompts" };
+var SLUG_RE2 = new RegExp(`^${SLUG_PATTERN}$`);
+function renameOriginOf({ path: path5, username, type }) {
+  const m = OWN_STATUS_PATH_RE.exec(String(path5 || ""));
+  if (!m) return null;
+  if (m[1] !== String(username).toLowerCase()) return null;
+  if (m[2].slice(0, -1) !== type) return null;
+  return { oldSlug: m[3], oldPath: String(path5) };
+}
+async function introMoveFiles(ctx2, { username, type, oldSlug, newSlug }) {
+  if (!["project", "prompt"].includes(type)) return [];
+  const oldIntro = `members/${username}/comments/intro-${oldSlug}.md`;
+  const introText = await ctx2.reader?.readFile?.(oldIntro);
+  if (introText == null) return [];
+  const intro = parseContentFile(introText);
+  const introFm = { ...intro.frontmatter ?? {}, id: `intro-${newSlug}`, targetSlug: newSlug };
+  return [
+    { path: `members/${username}/comments/intro-${newSlug}.md`, content: serializeContentFile(introFm, intro.body) },
+    { path: oldIntro, content: null }
+  ];
+}
+var OWN_STATUS_PATH_RE = /^members\/([a-z0-9][a-z0-9-]*)\/(posts|projects|products|prompts)\/([a-z0-9][a-z0-9-]*)\/index\.md$/;
+async function setOwnContentStatus(ctx2, { path: rel, status } = {}) {
+  const id = requireIdentity(ctx2);
+  if (status !== "published" && status !== "draft") {
+    throw new OperationError("bad-request", 'status must be "published" or "draft"');
+  }
+  const houseTarget = isNetworkContentPath(rel);
+  let type, slug, branch;
+  if (houseTarget) {
+    const hm = NETWORK_CONTENT_PATH_RE.exec(String(rel || ""));
+    if (!hm) throw new OperationError("bad-request", "invalid house content path");
+    await requireSuperadminForHouse(ctx2);
+    type = hm[1].slice(0, -1);
+    slug = String(rel).split("/")[2];
+    branch = `gbti/status-house-${type}-${slug}`;
+  } else {
+    const m = OWN_STATUS_PATH_RE.exec(String(rel || ""));
+    if (!m) throw new OperationError("bad-request", "path must be members/<you>/(posts|projects|products|prompts)/<slug>/index.md");
+    if (m[1] !== String(id.username).toLowerCase()) {
+      throw new OperationError("forbidden", "you may only change the status of your own content");
+    }
+    type = m[2].slice(0, -1);
+    slug = m[3];
+    branch = `gbti/status-${type}-${slug}`;
+  }
+  const membership = await membershipOf(ctx2);
+  if (isBlockedFromPublishing(membership)) {
+    throw new OperationError("membership-required", "Changing a published item requires a paid membership.", { membership });
+  }
+  const text = await ctx2.reader?.readFile?.(rel);
+  if (text == null) throw new OperationError("not-found", `no such file: ${rel}`);
+  const flip = flipContentStatus(text, status);
+  if (!flip.changed) return { ok: true, noop: true, status };
+  const verb = status === "draft" ? "Unpublish" : "Republish";
+  const pr = await hostedPublishFiles(ctx2, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}` });
+  return { ...pr, ok: true, status };
+}
+async function publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile } = {}) {
+  const id = requireIdentity(ctx2);
+  const repo = requireRepo(ctx2);
+  const houseTarget = scope === "house" || isNetworkContentPath(path5);
+  const targetScope = houseTarget ? "house" : "member";
+  if (houseTarget) await requireSuperadminForHouse(ctx2);
+  const membership = await membershipOf(ctx2);
+  if (isBlockedFromPublishing(membership)) {
+    throw new OperationError(
+      "membership-required",
+      "Publishing on gbti.network requires a paid membership. Save it as a draft to keep it privately, then upgrade at https://gbti.network and publish it.",
+      { membership }
+    );
+  }
+  const origin = houseTarget ? null : renameOriginOf({ path: path5, username: id.username, type });
+  let oldFm = null;
+  if (origin) {
+    const oldText = await ctx2.reader?.readFile?.(origin.oldPath);
+    if (oldText != null) oldFm = parseContentFile(oldText).frontmatter ?? {};
+  }
+  const effInput = { ...input ?? {} };
+  const renaming = Boolean(oldFm) && typeof effInput.slug === "string" && effInput.slug !== origin.oldSlug;
+  if (oldFm) {
+    const keep = Array.isArray(oldFm.redirectFrom) ? oldFm.redirectFrom : [];
+    const oldUrl = renaming ? `${RENAME_URL_BASE[type]}/${origin.oldSlug}/` : null;
+    const merged = [.../* @__PURE__ */ new Set([...keep, ...Array.isArray(effInput.redirectFrom) ? effInput.redirectFrom : [], ...oldUrl ? [oldUrl] : []])];
+    if (merged.length) effInput.redirectFrom = merged;
+    if (renaming && oldFm.publishedAt) effInput.publishedAt = oldFm.publishedAt;
+  }
+  let priorFm = oldFm;
+  if (["post", "project", "prompt"].includes(type)) {
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    if (!priorFm && typeof effInput.slug === "string" && effInput.slug) {
+      const canonical = contentPath(type, id.username, effInput.slug, targetScope);
+      let text = null;
+      try {
+        text = await ctx2.reader?.readFile?.(canonical) ?? null;
+      } catch {
+        text = null;
+      }
+      if (text == null) {
+        try {
+          text = await repo.getFileContent(canonical) ?? null;
+        } catch {
+          text = null;
+        }
+      }
+      if (text != null) {
+        try {
+          priorFm = parseContentFile(text).frontmatter ?? {};
+        } catch {
+          priorFm = null;
+        }
+      }
+    }
+    const priorPublished = Boolean(priorFm && priorFm.status === "published" && priorFm.publishedAt);
+    if (priorPublished) {
+      if (!effInput.publishedAt) effInput.publishedAt = priorFm.publishedAt;
+      effInput.updatedAt = nowIso;
+    } else if (!effInput.publishedAt) {
+      effInput.publishedAt = nowIso;
+    }
+    if (type === "prompt") {
+      const k = kindForPublish(effInput.kind, priorFm?.kind);
+      if (k) effInput.kind = k;
+    }
+    if (effInput.visibility === void 0 && priorFm && (priorFm.visibility === "members" || priorFm.visibility === "public")) {
+      effInput.visibility = priorFm.visibility;
+      if (effInput.publicStub === void 0 && typeof priorFm.publicStub === "boolean") effInput.publicStub = priorFm.publicStub;
+    }
+  }
+  delete effInput.encryptedSkill;
+  const build = (extra = {}) => {
+    try {
+      return buildContentFile({ type, username: id.username, input: { ...effInput, ...extra, status: effInput.status || "published" }, body, scope: targetScope });
+    } catch (err) {
+      throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
+    }
+  };
+  let built = build();
+  if (renaming) {
+    const collision = await repo.getFileContent(built.path).catch(() => null);
+    if (collision != null) throw new OperationError("bad-request", `the permalink "${built.slug}" is already taken`);
+  }
+  const token = ctx2.store?.get?.("githubToken");
+  const encrypt = (plaintext, assetId) => encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+  const lockedNudge = (err) => err instanceof MemberContentLockedError ? new OperationError("membership-required", "Publishing member-only content requires a paid membership. Your draft is saved; upgrade at https://gbti.network and publish.", { membership }) : err;
+  let skillPlan;
+  try {
+    skillPlan = await skillFilesForPublish({
+      type,
+      built,
+      oldIndexPath: renaming ? origin.oldPath : priorFm ? built.path : null,
+      priorKind: priorFm?.kind,
+      priorEncryptedSkill: priorFm?.encryptedSkill,
+      moved: renaming,
+      skillFile,
+      readFile: (p) => readCanonical(ctx2, repo, p),
+      encrypt
+    });
+  } catch (err) {
+    throw lockedNudge(err);
+  }
+  if (skillPlan.refusal) throw new OperationError("invalid-content", skillPlan.refusal);
+  if (skillPlan.pointer) built = build({ encryptedSkill: skillPlan.pointer });
+  let plan;
+  try {
+    plan = await planMemberFiles({ built, body, encrypt });
+  } catch (err) {
+    throw lockedNudge(err);
+  }
+  const introFile = buildIntroCommentFile({ username: id.username, built, authorNote, now: ctx2.now?.() });
+  const desc = describeContentPublish(built, { hasIntro: Boolean(introFile) });
+  const ttl = title ?? desc.title;
+  const renameFiles = [];
+  if (renaming) {
+    const onMain = await ctx2.reader?.readFile?.(origin.oldPath) != null;
+    if (!onMain) throw new OperationError("bad-request", "the original item could not be found on the network; refresh and try the rename again");
+    renameFiles.push({ path: origin.oldPath, content: null });
+    if (typeof oldFm?.encryptedBody === "string" && oldFm.encryptedBody) renameFiles.push({ path: oldFm.encryptedBody, content: null });
+    if (!introFile) {
+      renameFiles.push(...await introMoveFiles(ctx2, { username: id.username, type, oldSlug: origin.oldSlug, newSlug: built.slug }));
+    } else {
+      const oldIntro = `members/${id.username}/comments/intro-${origin.oldSlug}.md`;
+      if (await ctx2.reader?.readFile?.(oldIntro) != null) renameFiles.push({ path: oldIntro, content: null });
+    }
+  }
+  const staleEnc = renaming ? [] : staleEncDeletes(priorFm?.encryptedBody, plan, built);
+  const imagePlan = await imageFilesForPublish(ctx2, repo, { type, built, body, origin, renaming });
+  const files = (plan ? plan.files : [{ path: built.path, content: built.markdown }]).concat(introFile ? [introFile] : []).concat(skillPlan.files).concat(renameFiles).concat(staleEnc).concat(imagePlan.files);
+  const r = await hostedAuthor({
+    token: ctx2.store?.get?.("githubToken"),
+    itemId: hostedItemId(built.type, renaming ? origin.oldSlug : built.slug),
+    files,
+    title: ttl,
+    signupBase: SIGNUP_BASE,
+    fetchImpl: ctx2.fetch ?? globalThis.fetch
+  });
+  for (const staleSlug of [...new Set([built.slug, renaming ? origin.oldSlug : null].filter(Boolean))]) {
+    try {
+      await workerDeleteDraft({
+        type,
+        slug: staleSlug,
+        token: ctx2.store?.get?.("githubToken"),
+        signupBase: SIGNUP_BASE,
+        fetch: ctx2.fetch ?? globalThis.fetch
+      });
+    } catch {
+    }
+  }
+  await clearStagedImages(ctx2, imagePlan.staged);
+  const base2 = RENAME_URL_BASE[built.type] || RENAME_URL_BASE[type];
+  const liveUrl = base2 && built.slug ? `${SITE_BASE}${base2}/${built.slug}/` : null;
+  const out = { ...r, ...liveUrl ? { liveUrl } : {}, ...imagePlan.files.length ? { imagesCommitted: imagePlan.files.filter((f2) => f2.contentBase64).map((f2) => f2.path) } : {} };
+  return renaming ? { ...out, renamed: { from: origin.oldSlug, to: built.slug } } : out;
+}
+async function readCanonical(ctx2, repo, rel) {
+  let text = null;
+  try {
+    text = await ctx2.reader?.readFile?.(rel) ?? null;
+  } catch {
+    text = null;
+  }
+  if (text == null) {
+    try {
+      text = await repo.getFileContent(rel) ?? null;
+    } catch {
+      text = null;
+    }
+  }
+  return text;
+}
+function describeContentPublish(built, { hasIntro } = {}) {
+  const LABEL = { post: "article", project: "project", prompt: "prompt", profile: "profile" };
+  const label = LABEL[built?.type] ?? built?.type ?? "content";
+  if (built?.type === "profile") {
+    const t = `Update the ${built.username} member profile`;
+    return { title: t, message: t, body: `Update the ${built.username} member profile.` };
+  }
+  const name = built?.frontmatter?.title || built?.slug || label;
+  const title = `Publish ${label}: ${name}`;
+  const blurb = built?.frontmatter?.shortDescription || built?.frontmatter?.excerpt || "";
+  const cats = Array.isArray(built?.frontmatter?.categories) ? built.frontmatter.categories.join(" > ") : "";
+  const lines3 = [`## ${name}`, ""];
+  if (blurb) lines3.push(blurb, "");
+  lines3.push(`- Type: ${label}`);
+  if (cats) lines3.push(`- Category: ${cats}`);
+  lines3.push(`- Path: \`${built?.path ?? ""}\``);
+  if (hasIntro) lines3.push("- Includes the from-the-author intro comment.");
+  lines3.push("", "_Published through the GBTI Network client._");
+  return { title, message: title, body: lines3.join("\n") };
+}
+function buildIntroCommentFile({ username, built, authorNote, now } = {}) {
+  const note = String(authorNote ?? "").trim();
+  if (!note || !built?.slug || !AUTHOR_NOTE_TYPES.has(built.type)) return null;
+  const introBuilt = buildCommentFile({
+    username,
+    // SOW-145: a house project/prompt intro lands at house/comments/ with author 'gbti' (mirrors the item scope).
+    scope: built.scope || "member",
+    input: {
+      id: `intro-${built.slug}`,
+      targetType: built.type,
+      targetSlug: built.slug,
+      createdAt: now ?? (/* @__PURE__ */ new Date()).toISOString(),
+      status: "published",
+      visibility: "public",
+      authorNote: true
+    },
+    body: note
+  });
+  return { path: introBuilt.path, content: introBuilt.markdown };
+}
+async function planMemberFiles({ built, body, encrypt }) {
+  if (!built?.slug) return null;
+  if (built.type === "share" || built.type === "comment") body = stripTrackingParamsInText(body);
+  const vis = built.frontmatter?.visibility ?? "public";
+  let publicPart = "";
+  let memberPart = null;
+  if (vis === "members") {
+    const split = splitMemberMarkdown(body);
+    if (split.memberPart) {
+      publicPart = split.publicPart;
+      memberPart = split.memberPart;
+    } else {
+      memberPart = String(body ?? "").replace(MEMBER_MARKER, "").trim();
+      if (!memberPart) return null;
+    }
+  } else {
+    const split = splitMemberMarkdown(body);
+    if (split.memberPart == null) return null;
+    publicPart = split.publicPart;
+    memberPart = split.memberPart;
+    if (!memberPart) {
+      return { files: [{ path: built.path, content: serializeContentFile(built.frontmatter, publicPart) }] };
+    }
+  }
+  const { assetId, path: encPath } = encAssetFor(built.type, built.username, built.slug, built.scope);
+  const envelope = await encrypt(memberPart, assetId);
+  const markdown = serializeContentFile({ ...built.frontmatter, encryptedBody: encPath }, publicPart);
+  return {
+    files: [
+      { path: built.path, content: markdown },
+      { path: encPath, content: JSON.stringify(envelope) }
+    ],
+    encPath,
+    assetId
+  };
+}
+
+// client/src/operations-drafts.mjs
+var draftPreviewUrl = (type, slug) => `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
+function agentDraftView(row2) {
+  if (!row2 || typeof row2 !== "object") return row2;
+  const { status, ...rest } = row2;
+  const committed = row2.store === "repo";
+  return {
+    ...rest,
+    state: committed ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)",
+    live: false,
+    publishesAs: "published",
+    ...row2.slug && row2.type ? { previewUrl: draftPreviewUrl(row2.type, row2.slug) } : {}
+  };
+}
+async function authorContent(ctx2, { type, input, body, status, title, authorNote, path: path5, scope, skillFile, images } = {}) {
+  if (status !== "draft" && status !== "published") {
+    throw new OperationError("status-required", 'Specify status: "published" to publish (merge and go live on the network) or "draft" to save it privately for review before publishing.');
+  }
+  const read = readImagesArg(ctx2, images);
+  let imageReply = {};
+  if (read.length) {
+    const slug = typeof input?.slug === "string" ? input.slug.trim() : "";
+    if (!slug) throw new OperationError("bad-request", "input.slug is required when sending images (they are kept for that item until it is published).");
+    const checks = checkImagesForItem(type, input, body, read);
+    const stops = status === "published" ? [...checks.errors, ...checks.publishErrors] : checks.errors;
+    if (stops.length) throw new OperationError("invalid-content", `Nothing was saved. ${stops.join(" ")}`);
+    const warnings = status === "published" ? checks.warnings : [...checks.publishErrors.map((m) => `Before publishing: ${m}`), ...checks.warnings];
+    const staged = await stageItemImages(ctx2, { type, slug, images: read });
+    imageReply = { images: staged, ...warnings.length ? { imageWarnings: warnings } : {} };
+  }
+  const r = status === "draft" ? await saveDraft(ctx2, { type, input, body, path: path5, skillFile, authorNote }) : await publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile });
+  return { ...r, ...imageReply };
+}
+async function saveDraft(ctx2, { type, input, body, path: path5, skillFile, authorNote } = {}) {
+  const id = requireIdentity(ctx2);
+  const membership = await membershipOf(ctx2);
+  if (membership !== "unknown" && !canStageDrafts(membership)) {
+    throw new OperationError("forbidden", "Saving drafts requires an active trial or paid membership.", { membership });
+  }
+  let built;
+  try {
+    built = buildContentFile({ type, username: id.username, input: { ...input ?? {}, status: input && input.status || "published" }, body });
+  } catch (err) {
+    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
+  }
+  const origin = renameOriginOf({ path: path5, username: id.username, type: built.type });
+  const staging = origin && built.slug !== origin.oldSlug ? origin : null;
+  const branch = branchName(built.type, staging ? staging.oldSlug : built.slug);
+  let fm = {};
+  try {
+    fm = parseContentFile(built.markdown).frontmatter ?? {};
+  } catch {
+    fm = {};
+  }
+  if (built.type === "prompt" && (input?.kind === void 0 || input?.kind === null || input?.kind === "")) delete fm.kind;
+  await workerPutDraft({
+    draft: {
+      type: built.type,
+      slug: staging ? staging.oldSlug : built.slug,
+      pendingSlug: staging ? built.slug : null,
+      path: staging ? staging.oldPath : built.path,
+      frontmatter: fm,
+      body,
+      ...typeof skillFile === "string" ? { skillFile } : {},
+      // sow-109: a skill's SKILL.md text
+      // sow-509 (Stefano, point 3): the author note was accepted and dropped on a draft. The record keeps it on the
+      // store's own terms (absent keeps what is stored, an empty string clears it) and publish_draft publishes it.
+      ...typeof authorNote === "string" ? { authorNote } : {}
+    },
+    token: ctx2.store?.get?.("githubToken"),
+    signupBase: SIGNUP_BASE,
+    fetch: ctx2.fetch ?? globalThis.fetch
+  });
+  const draftSlug = staging ? staging.oldSlug : built.slug;
+  return {
+    ok: true,
+    branch,
+    type: built.type,
+    slug: built.slug ?? null,
+    path: staging ? staging.oldPath : built.path,
+    state: "staged",
+    live: false,
+    hosted: true,
+    ...draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug) } : {},
+    ...staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}
+  };
+}
+async function foldRepoDrafts(ctx2, drafts, type) {
+  let items = [];
+  let contentRef = null;
+  try {
+    const token = ctx2.store?.get?.("githubToken");
+    const r = await workerListRepoDrafts({ token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+    items = Array.isArray(r?.items) ? r.items : [];
+    contentRef = typeof r?.sha === "string" ? r.sha : null;
+  } catch {
+    items = [];
+  }
+  return { drafts: mergeRepoDrafts(drafts, items, { type }), contentRef };
+}
+async function listDrafts(ctx2, { type } = {}) {
+  const id = requireIdentity(ctx2);
+  const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
+  const { drafts: recs } = await workerListDrafts(opts);
+  const drafts = [];
+  for (const r of recs ?? []) {
+    if (type && r.type !== type) continue;
+    let valid = true;
+    let invalidReason = null;
+    try {
+      buildContentFile({ type: r.type, username: id.username, input: r.frontmatter ?? {}, body: r.body ?? "" });
+    } catch (err) {
+      valid = false;
+      invalidReason = err?.message || "this draft no longer matches the current schema";
+    }
+    let rowPath = r.path;
+    if (!rowPath) {
+      try {
+        rowPath = contentPath(r.type, id.username, r.slug);
+      } catch {
+        rowPath = null;
+      }
+    }
+    drafts.push({
+      type: r.type,
+      slug: r.slug,
+      branch: branchName(r.type, r.slug),
+      path: rowPath,
+      pendingSlug: r.pendingSlug ?? null,
+      title: r.frontmatter?.title || r.frontmatter?.displayName || r.slug || r.type,
+      visibility: r.frontmatter?.visibility || "public",
+      status: r.frontmatter?.status || "draft",
+      valid,
+      invalidReason,
+      pull: null,
+      store: "kv"
+      // sow-194: the store discriminator, so a repo draft never collides with a staged one
+    });
+  }
+  return foldRepoDrafts(ctx2, drafts, type);
+}
+async function readDraft(ctx2, { type, slug, store, path: repoPath } = {}) {
+  const id = requireIdentity(ctx2);
+  if (!type) throw new OperationError("bad-request", "type is required");
+  if (store === "repo") {
+    let rel = repoPath;
+    if (!rel) {
+      try {
+        rel = contentPath(type, id.username, slug);
+      } catch {
+        rel = null;
+      }
+    }
+    if (!rel) throw new OperationError("bad-request", "a repo draft needs its path");
+    let text = null;
+    try {
+      text = await ctx2.reader?.readFile?.(rel);
+    } catch {
+      text = null;
+    }
+    if (text == null) throw new OperationError("not-found", `could not read the repo draft: ${rel}`);
+    const { frontmatter, body } = parseContentFile(text);
+    const skill = await skillFileBesideItem(ctx2, rel, frontmatter);
+    if (frontmatter?.encryptedBody) {
+      try {
+        const { text: plain } = await decryptMemberAsset(ctx2, { encPath: frontmatter.encryptedBody });
+        return { path: rel, branch: null, store: "repo", frontmatter, body: plain, ...skill };
+      } catch {
+      }
+    }
+    return { path: rel, branch: null, store: "repo", frontmatter, body, ...skill };
+  }
+  const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
+  const { drafts: recs } = await workerListDrafts(opts);
+  const rec = (recs ?? []).find((r) => r.type === type && r.slug === slug);
+  if (!rec) throw new OperationError("not-found", "no such draft");
+  let recPath = rec.path;
+  if (!recPath) {
+    try {
+      recPath = contentPath(type, id.username, slug);
+    } catch {
+      recPath = null;
+    }
+  }
+  return {
+    path: recPath,
+    branch: branchName(type, slug),
+    frontmatter: rec.frontmatter ?? {},
+    body: rec.body ?? "",
+    ...typeof rec.skillFile === "string" ? { skillFile: rec.skillFile } : {},
+    ...typeof rec.authorNote === "string" ? { authorNote: rec.authorNote } : {}
+    // sow-509: kept with the draft
+  };
+}
+async function discardDraft(ctx2, { type, slug, store, path: path5 } = {}) {
+  requireIdentity(ctx2);
+  if (!type) throw new OperationError("bad-request", "type is required");
+  if (store === "repo") throw new OperationError("unsupported", "This draft is committed to the network and cannot be discarded here. Publish it, or open a removal request.");
+  await workerDeleteDraft({ type, slug, ...path5 ? { path: path5 } : {}, token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+  return { ok: true, branch: branchName(type, slug), hosted: true };
+}
+async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}) {
+  const id = requireIdentity(ctx2);
+  if (store === "repo") {
+    let rel = path5;
+    if (!rel) {
+      try {
+        rel = contentPath(type, id.username, slug);
+      } catch {
+        rel = null;
+      }
+    }
+    if (!rel) throw new OperationError("bad-request", "a repo draft needs its path to publish");
+    return setOwnContentStatus(ctx2, { path: rel, status: "published" });
+  }
+  const membership = await membershipOf(ctx2);
+  if (isBlockedFromPublishing(membership)) {
+    throw new OperationError("membership-required", "Publishing on gbti.network requires a paid membership. Your draft is saved privately. Upgrade to a paid membership at https://gbti.network, then publish it.", { membership });
+  }
+  const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
+  const { drafts: recs } = await workerListDrafts(opts);
+  const rec = (recs ?? []).find((r2) => r2.type === type && r2.slug === slug);
+  if (!rec) throw new OperationError("not-found", "no such draft");
+  const r = await publish(ctx2, {
+    type,
+    input: { ...rec.frontmatter ?? {}, status: "published" },
+    body: rec.body ?? "",
+    title,
+    ...typeof rec.skillFile === "string" ? { skillFile: rec.skillFile } : {},
+    // sow-109: a skill's file publishes with it
+    ...typeof rec.authorNote === "string" && rec.authorNote.trim() ? { authorNote: rec.authorNote } : {},
+    // sow-509: the note saved with the draft
+    ...rec.pendingSlug && rec.path ? { path: rec.path } : {}
+    // a pending rename applies at the publish event (SOW-112)
+  });
+  try {
+    await workerDeleteDraft({ type, slug, ...rec.path ? { path: rec.path } : {}, ...opts });
+  } catch {
+  }
+  return { ...r, ok: true, hosted: true };
+}
+var ENC_PATH_RE = /^(members\/[a-z0-9][a-z0-9-]*|house)\/_enc\/[a-z0-9][a-z0-9._-]*\.enc$/;
+async function decryptMemberAsset(ctx2, { encPath } = {}) {
+  requireIdentity(ctx2);
+  if (!encPath || typeof encPath !== "string") throw new OperationError("bad-request", "encPath is required");
+  if (!ENC_PATH_RE.test(encPath)) throw new OperationError("bad-request", "invalid encrypted-asset path");
+  let raw;
+  try {
+    raw = await ctx2.reader.readFile(encPath);
+  } catch {
+    throw new OperationError("not-found", `could not read the encrypted asset: ${encPath}`);
+  }
+  let envelope;
+  try {
+    envelope = JSON.parse(raw);
+  } catch {
+    throw new OperationError("bad-request", "the encrypted asset is not a valid envelope");
+  }
+  const token = ctx2.store?.get?.("githubToken");
+  try {
+    const text = await decryptViaWorker({ envelope, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+    return { text };
+  } catch (err) {
+    if (err instanceof MemberContentLockedError) {
+      throw new OperationError("membership-required", "This content is for paid members. Upgrade at https://gbti.network to unlock.");
+    }
+    throw new OperationError("decrypt-failed", err?.message || "could not decrypt the asset");
+  }
+}
+
+// client/src/operations-read.mjs
+async function listContent(ctx2, { type, scope = "member" } = {}) {
+  const id = requireIdentity(ctx2);
+  if (scope === "house") {
+    await requireSuperadminForHouse(ctx2);
+    return { items: await ctx2.reader.list(NETWORK_CONTENT_OWNER, type || void 0, "member") };
+  }
+  return { items: await ctx2.reader.list(id.username, type || void 0, "member") };
+}
+function gateMemberComments(items, membership) {
+  if (canSeeShares(membership ?? "unknown")) return items ?? [];
+  return (items ?? []).filter((c) => String(c?.visibility || "public").toLowerCase() !== "members");
+}
+async function mergeCommentEchoesFor(ctx2, { targetType, targetSlug, deployed }) {
+  const token = ctx2.store?.get?.("githubToken");
+  if (!token || !targetType || !targetSlug) return deployed;
+  const opts = { token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
+  let echoes = [];
+  try {
+    echoes = (await getCommentEchoes({ targetType, targetSlug, ...opts }))?.echoes ?? [];
+  } catch {
+    return deployed;
+  }
+  if (!echoes.length) return deployed;
+  const { comments, reap } = mergeCommentEchoes({ deployed, echoes, viewer: ctx2.identity?.()?.username });
+  if (reap.length) reapCommentEchoes({ targetType, targetSlug, ids: reap, ...opts }).catch(() => {
+  });
+  return comments;
+}
+var COMMENT_TARGET_TYPES = /* @__PURE__ */ new Set(["post", "project", "prompt", "share", "news"]);
+var AUTHOR_NOTE_TYPES = /* @__PURE__ */ new Set(["post", "project", "prompt"]);
+var COMMENTS_INDEX_URL = "https://gbti.network/comments-index.json";
+var COMMENTS_INDEX_TTL_MS = 6e4;
+var commentsIndexCache = null;
+async function fetchCommentsIndex(ctx2) {
+  const now = Date.now();
+  if (commentsIndexCache && now - commentsIndexCache.at < COMMENTS_INDEX_TTL_MS) return commentsIndexCache.items;
+  const f2 = ctx2.fetch ?? globalThis.fetch;
+  const res = await f2(COMMENTS_INDEX_URL, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`comments index ${res.status}`);
+  const data = await res.json();
+  const items = Array.isArray(data?.items) ? data.items : [];
+  commentsIndexCache = { at: now, items };
+  return items;
+}
+async function listComments(ctx2, { targetType, targetSlug, limit, aliases } = {}) {
+  requireIdentity(ctx2);
+  if (!COMMENT_TARGET_TYPES.has(targetType)) throw new OperationError("bad-request", "a valid targetType is required");
+  if (!targetSlug || typeof targetSlug !== "string") throw new OperationError("bad-request", "targetSlug is required");
+  const n = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 200) : 100;
+  let items = null;
+  try {
+    const all = await fetchCommentsIndex(ctx2);
+    const slugs = /* @__PURE__ */ new Set([targetSlug, ...Array.isArray(aliases) ? aliases : []]);
+    items = all.filter((c) => c?.targetType === targetType && slugs.has(c?.targetSlug) && (c?.status ?? "published") === "published").sort(byCommentOldest).slice(0, n);
+  } catch {
+    if (typeof ctx2.reader?.listComments !== "function") return { items: [] };
+    items = await ctx2.reader.listComments(targetType, targetSlug, n, Array.isArray(aliases) ? aliases : []) ?? [];
+  }
+  const gated = gateMemberComments(items, await membershipOf(ctx2));
+  return { items: await mergeCommentEchoesFor(ctx2, { targetType, targetSlug, deployed: gated }) };
+}
+function skillFileBesideItem(ctx2, indexPath, frontmatter) {
+  return skillFileBeside(indexPath, frontmatter, async (p) => {
+    let text = null;
+    try {
+      text = await ctx2.reader?.readFile?.(p) ?? null;
+    } catch {
+      text = null;
+    }
+    if (text == null) {
+      try {
+        text = await ctx2.getRepoClient?.()?.getFileContent?.(p) ?? null;
+      } catch {
+        text = null;
+      }
+    }
+    return text;
+  }, async (encPath) => (await decryptMemberAsset(ctx2, { encPath })).text);
+}
+async function getContentItem(ctx2, args = {}) {
+  const item = await getContentItemFile(ctx2, args);
+  return { ...item, ...await skillFileBesideItem(ctx2, item.path, item.frontmatter) };
+}
+async function getContentItemFile(ctx2, { path: path5 } = {}) {
+  const id = requireIdentity(ctx2);
+  if (!path5) throw new OperationError("bad-request", "path is required");
+  if (isNetworkContentPath(path5) && id.username !== NETWORK_CONTENT_OWNER) {
+    if (!NETWORK_CONTENT_PATH_RE.test(path5)) throw new OperationError("bad-request", "invalid network content path");
+    await requireSuperadminForHouse(ctx2);
+    const text = await ctx2.reader?.readFile?.(path5);
+    if (text == null) throw new OperationError("not-found", "no such network content item");
+    const { frontmatter, body } = parseContentFile(text);
+    return { path: path5, frontmatter, body };
+  }
+  const item = await ctx2.reader.get(id.username, path5);
+  if (item) return item;
+  const own = path5.startsWith(`members/${id.username}/`) && !path5.includes("..") && !path5.includes("\\");
+  let repo = null;
+  try {
+    repo = own ? ctx2.getRepoClient?.() : null;
+  } catch {
+    repo = null;
+  }
+  if (repo?.getFileContent) {
+    const text = await repo.getFileContent(path5);
+    if (text != null) {
+      const { frontmatter, body } = parseContentFile(text);
+      return { path: path5, frontmatter, body };
+    }
+  }
+  throw new OperationError("not-found", "no such item in your folder");
+}
+function unknownFieldWarnings(type, input) {
+  const schema = schemaFor(type === "product" ? "project" : type);
+  const shape = schema?.shape;
+  if (!shape || !input || typeof input !== "object") return [];
+  const label = type === "post" ? "an article" : type === "prompt" ? "a prompt" : "a project";
+  return Object.keys(input).filter((k) => !(k in shape)).map((k) => ({
+    field: k,
+    message: `"${k}" is not a field for ${label}, so it would be dropped. Call list_fields for the fields ${label} takes.`
+  }));
+}
+function videoProblems(input, body) {
+  const errors = [];
+  const warnings = [];
+  for (const k of IMAGE_FIELDS) {
+    const vals = k === "gallery" ? Array.isArray(input?.gallery) ? input.gallery.map((g) => typeof g === "string" ? g : g?.src) : [] : [input?.[k]];
+    for (const v of vals) if (typeof v === "string" && isVideoName(v)) errors.push(`${k} is a video file (${v}). ${VIDEO_ADVICE}`);
+  }
+  for (const m of String(body ?? "").matchAll(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g)) {
+    if (isVideoName(m[1])) errors.push(`The body shows a video file as an image (${m[1]}). ${VIDEO_ADVICE}`);
+  }
+  if (/<video[\s>]/i.test(String(body ?? ""))) warnings.push({ field: "body", message: `A <video> tag is removed when the page is built, so it shows nothing. ${VIDEO_ADVICE}` });
+  return { errors, warnings };
+}
+function validateContent(ctx2, { type, input, body, images } = {}) {
+  const id = requireIdentity(ctx2);
+  const extra = [...unknownFieldWarnings(type, input)];
+  const video = videoProblems(input, body);
+  extra.push(...video.warnings);
+  const imageErrors = [...video.errors];
+  if (images != null) {
+    try {
+      const read = readImagesArg(ctx2, images);
+      const checks = checkImagesForItem(type, input, body, read);
+      imageErrors.push(...checks.errors, ...checks.publishErrors);
+      extra.push(...checks.warnings.map((message) => ({ field: "images", message })));
+    } catch (err) {
+      imageErrors.push(err.message);
+    }
+  }
+  try {
+    const built = buildContentFile({ type, username: id.username, input, body });
+    if (imageErrors.length) return { valid: false, path: built.path, error: imageErrors.join(" "), ...extra.length ? { warnings: extra } : {} };
+    const warnings = [...checkComponentBlocks(body), ...extra];
+    return warnings.length ? { valid: true, path: built.path, warnings } : { valid: true, path: built.path };
+  } catch (err) {
+    const hints = (err?.issues || []).map((i) => imageRuleFor(type, String(i?.path?.[0] ?? ""))).filter(Boolean).map((r) => r.text);
+    const more = { ...hints.length ? { hints: [...new Set(hints)] } : {}, ...extra.length ? { warnings: extra } : {} };
+    const error51 = [err.message, ...imageErrors].join(" ");
+    if (err instanceof ContentValidationError) return { valid: false, error: error51, issues: err.issues, ...more };
+    return { valid: false, error: error51, ...more };
+  }
+}
+
+// client/src/operations-social.mjs
+var ECHO_WRITE_MS = 4e3;
+async function publishShare(ctx2, { input = {}, body = "", removeEnc = null, title, authorTarget } = {}) {
+  const id = requireIdentity(ctx2);
+  const owner = typeof authorTarget === "string" && /^[a-z0-9][a-z0-9-]*$/i.test(authorTarget) ? authorTarget.toLowerCase() : id.username;
+  const membership = await membershipOf(ctx2);
+  if (isBlockedFromPublishing(membership)) {
+    throw new OperationError("membership-required", "Posting Shares on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to post your Share.", { membership });
+  }
+  const createdAt = input.createdAt ?? (ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString());
+  const id_ = input.id ?? shareId(createdAt, input.title);
+  let built;
+  try {
+    const { encryptedBody: _stale, ...clean } = input;
+    built = buildShareFile({ username: owner, input: { ...clean, id: id_, createdAt }, body });
+  } catch (err) {
+    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
+  }
+  const token = ctx2.store?.get?.("githubToken");
+  const encrypt = (plaintext, assetId) => encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+  let plan;
+  try {
+    plan = await planMemberFiles({ built, body, encrypt });
+  } catch (err) {
+    if (err instanceof MemberContentLockedError) {
+      throw new OperationError("membership-required", "Publishing a members-only Share requires a paid membership. Upgrade at https://gbti.network.", { membership });
+    }
+    throw err;
+  }
+  const files = plan ? plan.files : [{ path: built.path, content: built.markdown }];
+  const isEdit = !!input.id;
+  if (isEdit && typeof removeEnc === "string" && removeEnc.startsWith(`members/${owner}/_enc/`) && !plan?.encPath) files.push({ path: removeEnc, content: null });
+  const shareTitle = title ?? `${isEdit ? "Update Share" : "New Share"}${built.frontmatter.title ? `: ${built.frontmatter.title}` : ""}`;
+  const pr = await hostedPublishFiles(ctx2, { branch: `gbti/share-${id_}`, files, title: shareTitle });
+  return { ...pr, id: id_, path: built.path, visibility: built.frontmatter.visibility ?? "members", status: built.frontmatter.status ?? "published", encrypted: Boolean(plan?.encPath), edited: isEdit };
+}
+var commentSuffix = () => Math.random().toString(36).slice(2, 8);
+async function planAndPublishComment(ctx2, built, body, { title, removeEnc = null } = {}) {
+  const token = ctx2.store?.get?.("githubToken");
+  const encrypt = (plaintext, assetId) => encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+  let plan;
+  try {
+    plan = await planMemberFiles({ built, body, encrypt });
+  } catch (err) {
+    if (err instanceof MemberContentLockedError) {
+      throw new OperationError("membership-required", "Posting a members-only comment requires a paid membership. Upgrade at https://gbti.network.");
+    }
+    throw err;
+  }
+  const files = plan ? plan.files : [{ path: built.path, content: built.markdown }];
+  if (!plan?.encPath && typeof removeEnc === "string" && removeEnc) files.push({ path: removeEnc, content: null });
+  const pr = await hostedPublishFiles(ctx2, { branch: `gbti/comment-${built.id}`, files, title });
+  return { ...pr, id: built.id, path: built.path, visibility: built.frontmatter.visibility ?? "public", encrypted: Boolean(plan?.encPath) };
+}
+async function publishComment(ctx2, { targetType, targetSlug, body, authorNote, parentId, visibility, title } = {}) {
+  const id = requireIdentity(ctx2);
+  const membership = await membershipOf(ctx2);
+  if (isBlockedFromPublishing(membership)) {
+    throw new OperationError("membership-required", "Commenting on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to join the conversation.", { membership });
+  }
+  const createdAt = ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
+  const cid = commentId(createdAt, commentSuffix());
+  const input = { id: cid, targetType, targetSlug, createdAt, status: "published" };
+  const isPublicIntro = authorNote === true && ["post", "project", "prompt"].includes(targetType);
+  input.visibility = visibility === "public" || isPublicIntro ? "public" : "members";
+  if (authorNote) input.authorNote = true;
+  if (parentId) input.parentId = parentId;
+  let built;
+  try {
+    built = buildCommentFile({ username: id.username, input, body });
+  } catch (err) {
+    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
+  }
+  const r = await planAndPublishComment(ctx2, built, body, {
+    title: title ?? `Comment on ${targetType}: ${targetSlug}`
+  });
+  const out = { ...r, targetType: built.frontmatter.targetType, targetSlug: built.frontmatter.targetSlug };
+  const echoToken = ctx2.store?.get?.("githubToken");
+  if (echoToken && out.prNumber) {
+    let timer;
+    await Promise.race([
+      addCommentEcho({
+        echo: { id: cid, targetType: out.targetType, targetSlug: out.targetSlug, body, prNumber: out.prNumber, createdAt },
+        token: echoToken,
+        signupBase: SIGNUP_BASE,
+        fetch: ctx2.fetch ?? globalThis.fetch
+      }),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, ECHO_WRITE_MS);
+      })
+    ]).catch(() => {
+    });
+    clearTimeout(timer);
+  }
+  return out;
+}
+async function editComment(ctx2, { id, body, authorNote, visibility } = {}) {
+  const idn = requireIdentity(ctx2);
+  if (!id || typeof id !== "string") throw new OperationError("bad-request", "a comment id is required");
+  const membership = await membershipOf(ctx2);
+  if (isBlockedFromPublishing(membership)) {
+    throw new OperationError("membership-required", "Editing a comment on gbti.network requires a paid membership. Upgrade at https://gbti.network.", { membership });
+  }
+  const existing = await ctx2.reader.get(idn.username, `members/${idn.username}/comments/${id}.md`);
+  if (!existing) throw new OperationError("not-found", "no such comment in your folder");
+  if (existing.frontmatter?.author && existing.frontmatter.author !== idn.username) {
+    throw new OperationError("not-authorized", "you can only edit your own comments");
+  }
+  const fm = existing.frontmatter ?? {};
+  const updatedAt = ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
+  const effAuthorNote = authorNote !== void 0 ? Boolean(authorNote) : Boolean(fm.authorNote);
+  const isPublicIntro = effAuthorNote && ["post", "project", "prompt"].includes(fm.targetType);
+  const effVisibility = visibility === "public" || visibility === "members" ? visibility : fm.visibility === "public" ? "public" : "members";
+  const input = {
+    id,
+    targetType: fm.targetType,
+    targetSlug: fm.targetSlug,
+    status: fm.status ?? "published",
+    visibility: effVisibility === "public" || isPublicIntro ? "public" : "members",
+    authorNote: effAuthorNote,
+    parentId: fm.parentId,
+    createdAt: fm.createdAt,
+    updatedAt
+  };
+  let built;
+  try {
+    built = buildCommentFile({ username: idn.username, input, body });
+  } catch (err) {
+    throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
+  }
+  const staleEnc = input.visibility === "public" && typeof fm.encryptedBody === "string" && fm.encryptedBody.startsWith(`members/${idn.username}/_enc/`) ? fm.encryptedBody : null;
+  const r = await planAndPublishComment(ctx2, built, body, {
+    title: `Edit comment on ${fm.targetType}: ${fm.targetSlug}`,
+    removeEnc: staleEnc
+  });
+  return { ...r, edited: true, targetType: fm.targetType, targetSlug: fm.targetSlug };
+}
+
+// client/src/member-og-client.mjs
+var trimBase5 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var OgClientError = class extends Error {
+};
+async function ogPreview({ url: url2, icon = false, token, signupBase, fetch = globalThis.fetch }) {
+  if (!token || !signupBase) throw new OgClientError("not signed in");
+  const res = await fetch(trimBase5(signupBase) + "/membership/og-preview", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(icon === true ? { url: url2, icon: true } : { url: url2 })
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new OgClientError(data?.message || data?.error || `og-preview request failed (${res.status})`);
+  return data;
+}
+
+// membership/content-types.mjs
+var LEGACY_TYPE_ALIASES = Object.freeze({
+  product: "project"
+  // sow-196, 2026-09-02
+});
+var CONTENT_TYPES = Object.freeze(["post", "project", "prompt", "share", "news"]);
+function canonicalType(type) {
+  const t = typeof type === "string" ? type : "";
+  return Object.prototype.hasOwnProperty.call(LEGACY_TYPE_ALIASES, t) ? LEGACY_TYPE_ALIASES[t] : t;
+}
+
+// client/src/operations-member.mjs
+async function ogPreview2(ctx2, { url: url2, icon } = {}) {
+  requireIdentity(ctx2);
+  const token = ctx2.store?.get?.("githubToken");
+  try {
+    return await ogPreview({ url: url2, icon: icon === true, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
+  } catch (err) {
+    if (err instanceof OgClientError) throw new OperationError("og-preview-failed", err.message);
+    throw err;
+  }
 }
 
 // client/src/member-community-client.mjs
@@ -21383,11 +21943,136 @@ function listComponents() {
   };
 }
 
+// client/src/form-fields.mjs
+var f = (key, label, kind, extra = {}) => ({ key, label, kind, ...extra });
+var STATUS2 = f("status", "Status", "enum", { options: ["draft", "published"] });
+var VISIBILITY2 = f("visibility", "Visibility", "enum", { options: ["public", "members"] });
+var TAGS = f("tags", "Tags", "array", { placeholder: "comma,separated" });
+var FIELDS = Object.freeze({
+  post: [
+    f("title", "Title", "text", { required: true }),
+    f("slug", "Slug", "text", { required: true, placeholder: "kebab-case" }),
+    STATUS2,
+    VISIBILITY2,
+    f("publicStub", "Public stub (when members-only)", "boolean"),
+    // SOW-016: true = a public stub page; false = no public page
+    f("excerpt", "Excerpt", "textarea"),
+    f("categories", "Category", "array", { hint: "one place in the category tree" }),
+    // sow-227: chosen in the tree picker, one path
+    TAGS,
+    // sow-179/sow-183: which article layout renders this post. Defaults to journal (see
+    // src/content.config.ts). sow-326 retired 'editorial' as an option site-wide, so it is not offered here
+    // either; a stored value coerces to journal at the schema.
+    f("layout", "Layout", "enum", { options: ["journal", "card"], hint: "How this article page is laid out. Journal: sticky rail beside a single reading column. Card: a centered card, no rail." }),
+    f("coverImage", "Cover image", "image"),
+    f("coverAlt", "Cover image alt text", "text", { placeholder: "Describe the image for screen readers" }),
+    f("video", "Video (YouTube/Vimeo URL)", "text"),
+    f("featured", "Featured", "boolean"),
+    f("publishedAt", "Published at", "date"),
+    f("canonicalUrl", "Canonical URL", "text")
+  ],
+  project: [
+    f("title", "Title", "text", { required: true }),
+    f("slug", "Slug", "text", { required: true, placeholder: "kebab-case" }),
+    f("shortDescription", "Short description", "textarea", { required: true }),
+    f("categories", "Category", "array", { hint: "one place in the category tree" }),
+    STATUS2,
+    VISIBILITY2,
+    f("publicStub", "Public stub (when members-only)", "boolean"),
+    // SOW-016
+    f("pricing", "Pricing", "enum", { options: ["free", "freemium", "paid"] }),
+    f("pricingUrl", "Pricing/upgrade URL", "text"),
+    f("version", "Version", "text", { placeholder: "1.0.0" }),
+    // sow-305: an exact identifier from house/licenses.yml. A text field rather than an enum, because the list
+    // is data and an enum here would be a second copy of it that goes stale. Both fields are ALWAYS shown: a
+    // field revealed only for Custom would be skipped by gather() and its value dropped on save, which is the
+    // failure recorded against showIf below.
+    f("license", "License", "text", { placeholder: "MIT, GPL-3.0, Proprietary, Custom", hint: "Leave blank to show whatever the GitHub repository reports, and nothing when that is unknown." }),
+    f("licenseUrl", "License link", "text", { placeholder: "https://...", hint: "Required for Custom. A standard license links to the repository file or its own page without this." }),
+    f("requires", "Requires", "text", { placeholder: "WordPress 6.0+", hint: "The minimum host or runtime it needs. Shown as Requires on the project page." }),
+    TAGS,
+    f("platforms", "Platforms", "array"),
+    // Per-field aspect ratios, taken from what each render surface actually asks for rather than one shared
+    // 4:3/Hero toggle. `frame` locks the editor preview so it cannot misrepresent the crop. Icon is square and
+    // small, so it also carries the two real display sizes.
+    f("icon", "Icon (small, 1:1)", "image", { required: true, frame: "1/1", previewPx: 96, hint: "Square. Rendered at 56 on cards and 96 on the product page. 128x128 or larger." }),
+    f("iconLarge", "Icon (large, 1:1)", "image", { frame: "1/1", previewPx: 96, hint: "Optional crisper square for the 96px project-page slot on high-density screens. 192x192 or 256x256." }),
+    f("featuredImage", "Featured cover (spotlight)", "image", { required: true, frame: "16/10", hint: "Represents this product wherever it is linked: the homepage, feed cards, and social/link previews (the og:image). Also the page hero if you set no banner. Must be 16:10 (1280x800), it fills the spotlight box without cropping." }),
+    f("banner", "Banner", "image", { frame: "3/1", hint: "Only the wide strip behind the title at the top of THIS product page. Optional, or pick a Banner color instead. 3:1 (1200x400), cropped to fill." }),
+    // sow-174: a curated color alternative to uploading a banner image, mutually exclusive with `banner` in
+    // the editor (rendered as its own swatch row folded into the banner field, not a generic dropdown).
+    f("bannerPreset", "Banner color", "enum", { options: BANNER_PRESET_KEYS }),
+    // sow-172/174: gallery entries carry optional captions, so this is `json`, not `array` -- `array` coerces
+    // through String(), which would flatten a captioned entry to "[object Object]" and destroy the caption
+    // the first time an author re-saved a captioned product.
+    f("gallery", 'Gallery (JSON array of "image.png" or {src,caption})', "json", { placeholder: '["./images/shot-1.webp", {"src": "./images/shot-2.webp", "caption": "The settings panel"}]' }),
+    f("galleryStyle", "Gallery style", "enum", { options: ["grid", "carousel"], hint: "Leave unset to pick by count: 6 or more screenshots use the carousel, fewer use the captioned grid." }),
+    f("sidebarPosition", "Sidebar position", "enum", { options: ["left", "right"], hint: "Which side the Contents rail renders on for this product page." }),
+    f("video", "Video (YouTube/Vimeo URL)", "text"),
+    f("links", "Links (JSON array: {type,url,visibility:public|members,primary,label})", "json"),
+    f("publishedAt", "Published at", "date")
+  ],
+  prompt: [
+    // sow-109: prompt or skill. The WorkBench draws it as the two "What are you sharing?" cards above the body.
+    f("kind", "What are you sharing?", "enum", { options: ["prompt", "skill"] }),
+    f("title", "Title", "text", { required: true }),
+    f("slug", "Slug", "text", { required: true, placeholder: "kebab-case" }),
+    f("shortDescription", "Short description", "textarea", { required: true }),
+    // SOW-025: required by the schema (one-liner on cards + the feed)
+    f("categories", "Category", "array", { hint: "one place in the category tree" }),
+    STATUS2,
+    VISIBILITY2,
+    f("publicStub", "Public stub (when members-only)", "boolean"),
+    // SOW-016
+    f("pricing", "Pricing", "enum", { options: ["free", "freemium", "paid"] }),
+    // sow-368: the value must be one of the labels in house/ai-tools.yml, checked at build. The list is not
+    // repeated here because this module is bundled into the browser and cannot read the file; the build
+    // message names the correct spelling when an author gets one wrong, which teaches it better than a hint.
+    f("targets", "Works with", "array", {
+      placeholder: "Claude Code, Nano Banana",
+      hint: "Which AI tools this runs on. Use the exact names from our tool list; the build tells you the right spelling if one is off."
+    }),
+    TAGS,
+    f("variables", "Variables", "array"),
+    f("exampleOutput", "Example output", "textarea"),
+    // Lead image, offered on every prompt. It was once hidden behind a showIf keyed to the image-gen
+    // target list, and because gather() skips fields that are not visible, a Claude Code prompt did not
+    // merely have the image rejected, it never submitted one. The showIf mechanism itself stays available
+    // to other fields; the prompt image simply no longer uses it.
+    f("image", "Lead image (recommended 4:3)", "image", { placeholder: "1200x900 (4:3) crops cleanest" }),
+    f("sourceUrl", "Source URL", "text"),
+    f("links", "Links (JSON array: {type,url,visibility:public|members,primary,label})", "json"),
+    f("publishedAt", "Published at", "date")
+  ],
+  profile: [
+    f("displayName", "Display name", "text", { required: true }),
+    STATUS2,
+    VISIBILITY2,
+    f("headline", "Headline", "text"),
+    f("avatar", "Avatar", "image"),
+    f("location", "Location", "text"),
+    f("forHire", "For hire", "boolean"),
+    f("directory", "List in member directory", "boolean"),
+    f("skills", "Skills", "array"),
+    f("roles", "Roles", "array"),
+    f("links", "Links (JSON: github/website/x/linkedin/…)", "json")
+  ]
+});
+
 // client/src/mcp-tools.mjs
 var PROTOCOL_VERSION = "2024-11-05";
 var obj = (properties, required2 = []) => ({ type: "object", properties, required: required2, additionalProperties: true });
 var TYPE_ENUM = { type: "string", enum: ["post", "project", "product", "prompt", "profile"] };
 var STATUS_ENUM = { type: "string", enum: ["draft", "published"], description: 'REQUIRED: "published" merges and goes live on the network; "draft" saves it privately for review.' };
+var agentDrafts = (r) => ({ ...r, drafts: (r?.drafts || []).map(agentDraftView) });
+var fieldNames = (type) => (FIELDS[type] || []).map((f2) => f2.key + (f2.required ? "*" : "")).join(", ");
+var IMAGES_PARAM = {
+  type: "array",
+  description: "Images this item uses. Each is { name, path } (a file on this computer; preferred) or { name, dataBase64 }. name is a lowercase file name you refer to as ./images/<name> in a field (icon, featuredImage, gallery[].src...) or in the body as ![alt](./images/<name>). They are kept with the item and published with it.",
+  items: { type: "object", properties: { name: { type: "string" }, path: { type: "string" }, dataBase64: { type: "string" } }, required: ["name"], additionalProperties: false }
+};
+var fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
+var AUTHOR_NOTE_SENTENCE = " Optional `authorNote` (markdown): your from-the-author note, published as your public intro comment in the same pull request, and kept with a draft until it is published.";
 var COMMENT_TARGET = { type: "string", enum: ["post", "project", "prompt", "share", "news"] };
 var PATH_PARAM = { type: "string", description: "The repo path of the EXISTING item you are editing (members/<you>/<type>s/<slug>/index.md). Pass it whenever the item already exists: it preserves publishedAt, carries redirectFrom, and makes a changed slug a rename rather than a duplicate." };
 var SCOPE_PARAM = { type: "string", enum: ["member", "house"], description: 'Target folder. "member" (default) is your own folder; "house" is the non-member house/ content and is superadmin-only, re-checked server-side.' };
@@ -21430,9 +22115,9 @@ var TOOLS = [
   },
   {
     name: "whoami",
-    description: "Return the signed-in identity, membership/auth status, and client settings.",
+    description: "Return the signed-in identity, membership/auth status, and client settings. The membership is read from the network first; if it cannot be read, canPublish and canStageDrafts are null (not false): try the action, and the server refuses clearly if a paid membership is needed.",
     inputSchema: obj({}),
-    handler: (ctx2) => getStatus(ctx2)
+    handler: (ctx2) => whoami(ctx2)
   },
   {
     name: "list_my_content",
@@ -21451,19 +22136,20 @@ var TOOLS = [
     name: "list_components",
     description: "List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, row, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.",
     inputSchema: obj({}),
-    handler: () => listComponents()
+    // sow-509 (Stefano, point 9): say plainly what happens to video and where images go.
+    handler: () => ({ ...listComponents(), images: IMAGE_FILE_RULES.text, video: "Video is embed-only: use the embed block with a YouTube, Vimeo, TikTok or Rumble link (or a project's video field). A video file is refused, and a raw <video> tag is removed when the page is built." })
   },
   {
     name: "validate_content",
-    description: "Validate a content object against the schema WITHOUT publishing. Returns { valid, path | error, issues }, plus `warnings` for any malformed component block (see list_components).",
-    inputSchema: obj({ type: TYPE_ENUM, input: { type: "object" }, body: { type: "string" } }, ["type", "input"]),
-    handler: (ctx2, args) => validateContent(ctx2, { type: canonicalType(args?.type) || void 0, input: args?.input, body: args?.body })
+    description: "Validate a content object against the schema WITHOUT publishing. Returns { valid, path | error, issues, hints }, plus `warnings` for a malformed component block (see list_components), a field the type does not take (it would be dropped), and a raw <video> tag (removed when the page is built). A video file used as an image is an error: video is embed-only. Pass the same `images` you will send to the add tool and each is checked against its field: format, the 1 MB limit, its pixel size and its shape.",
+    inputSchema: obj({ type: TYPE_ENUM, input: { type: "object" }, body: { type: "string" }, images: IMAGES_PARAM }, ["type", "input"]),
+    handler: (ctx2, args) => validateContent(ctx2, { type: canonicalType(args?.type) || void 0, input: args?.input, body: args?.body, images: args?.images })
   },
   {
     name: "publish_content",
-    description: 'Author a content object. REQUIRED `status`: "published" merges it (public, goes live on the network) and returns the PR number + url; "draft" saves it privately for review (no PR, nothing public). Forces author/owner fields; goes through the gate. For a new project/prompt, pass `authorNote` (markdown) to seed the required SOW-014 from-the-author intro comment into the SAME PR. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
+    description: 'Author a content object. REQUIRED `status`: "published" merges it (public, goes live on the network) and returns the PR number + url; "draft" saves it privately for review (no PR, nothing public). Forces author/owner fields; goes through the gate. Optional `authorNote` (markdown): your from-the-author intro comment, in the same pull request. Optional `images`, as on the add tools. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
     inputSchema: obj(
-      { type: TYPE_ENUM, input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM },
+      { type: TYPE_ENUM, input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM },
       ["type", "input", "status"]
     ),
     // sow-271: this one forwards `args` WHOLE, so the type has to be canonicalized here rather than relying
@@ -21475,20 +22161,20 @@ var TOOLS = [
   // signed-in member; publishing is paid-only). Call validate_content first if unsure which fields are required.
   {
     name: "add_prompt",
-    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience. SOW-014: a new prompt needs a from-the-author intro, so pass `authorNote` (markdown) and it publishes as your public intro comment in the SAME PR.',
-    inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM }, ["input", "status"]),
+    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages("prompt"),
+    inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "prompt" })
   },
   {
     name: "add_product",
-    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon (repo image path), featuredImage (16:10 repo image path); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience. SOW-014: a new project needs a from-the-author intro, so pass `authorNote` (markdown) and it publishes as your public intro comment in the SAME PR. (Attach images via the repo first; an MCP image-upload tool is a follow-on.)',
-    inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM }, ["input", "status"]),
+    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages("project"),
+    inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "project" })
   },
   {
     name: "add_post",
-    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.',
-    inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM }, ["input", "status"]),
+    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages("post"),
+    inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "post" })
   },
   // sow-193: the DRAFT lifecycle. These four operations existed and were tested since SOW-082 but none was
@@ -21498,6 +22184,25 @@ var TOOLS = [
   {
     // sow-454: an agent could not discover the category tree, the link types or the licence ids from ANY of
     // the other tools, so all three were guesses that validate_content could only refuse after the fact.
+    // sow-509 (Stefano, point 7): an agent found requires, platforms, version, iconLarge, bannerPreset, sidebarPosition,
+    // gallery captions and a link's primary only by reading the schema source. This lists every field per type, from the
+    // same drift-tested list the editor used, with each type's image requirements.
+    name: "list_fields",
+    description: "List every field an article (post), project or prompt takes: name, label, kind, whether it is required, its allowed values and a hint, plus that type's image requirements (which image fields, their shape and size, and the file rules). Call it before authoring instead of guessing; validate_content warns about a field the type does not take. No sign-in needed.",
+    inputSchema: obj({ type: { type: "string", enum: ["post", "project", "product", "prompt"] } }),
+    handler: (_ctx, args) => {
+      const types2 = args?.type ? [canonicalType(args.type)] : ["post", "project", "prompt"];
+      const out = {};
+      for (const t of types2) {
+        out[t] = {
+          fields: (FIELDS[t] || []).map((f2) => ({ name: f2.key, label: f2.label, kind: f2.kind, required: Boolean(f2.required), ...f2.options ? { options: f2.options } : {}, ...f2.hint ? { hint: f2.hint } : {} })),
+          images: imageRulesFor(t).map((r) => ({ field: r.field, required: r.required, ...r.ratio ? { ratio: `${r.ratio[0]}:${r.ratio[1]}` } : {}, ...r.minEdge ? { minEdge: r.minEdge } : {}, ...r.minLongEdge ? { minLongEdge: r.minLongEdge } : {}, rule: r.text }))
+        };
+      }
+      return { types: out, imageFiles: IMAGE_FILE_RULES.text };
+    }
+  },
+  {
     name: "list_vocabulary",
     description: "List the controlled vocabularies an author must match EXACTLY: the category tree as ordered `categories` paths, the valid link `type` values, and the licence ids. Call this BEFORE authoring a project, prompt or post rather than guessing: a value outside these lists fails validation on publish. Read-only, and it reads the same files the site build reads, so it is never out of date.",
     inputSchema: obj({}),
@@ -21505,15 +22210,20 @@ var TOOLS = [
   },
   {
     name: "list_drafts",
-    description: 'List your staged drafts (items saved with status:"draft" and not yet published). Optional `type` filter. Each row carries its type, slug, title, and whether it still validates against the current schema.',
+    description: 'List your drafts (items saved with status:"draft" and not yet published). Optional `type` filter. Each row carries its type, slug, title, state ("draft, not live"), live: false, the previewUrl where you review it, and whether it still validates against the current schema. A draft is never live until you publish it.',
     inputSchema: obj({ type: TYPE_ENUM }),
-    handler: (ctx2, args) => listDrafts(ctx2, { type: canonicalType(args?.type) || void 0 })
+    // sow-509: each row reads as what it is (never live), not by the frontmatter's status.
+    handler: async (ctx2, args) => agentDrafts(await listDrafts(ctx2, { type: canonicalType(args?.type) || void 0 }))
   },
   {
     name: "read_draft",
-    description: "Read one staged draft (frontmatter + body) by `type` and `slug`, so you can revise it before publishing.",
+    description: "Read one draft (frontmatter, body and any authorNote) by `type` and `slug`, so you can revise it before publishing. state says it is not live; frontmatter.status is only the status it will publish with.",
     inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" } }, ["type", "slug"]),
-    handler: async (ctx2, args) => readDraft(ctx2, await draftTarget(ctx2, args))
+    handler: async (ctx2, args) => {
+      const target = await draftTarget(ctx2, args);
+      const r = await readDraft(ctx2, target);
+      return { ...r, state: target?.store === "repo" ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)", live: false, previewUrl: draftPreviewUrl(target.type, target.slug) };
+    }
   },
   {
     name: "publish_draft",

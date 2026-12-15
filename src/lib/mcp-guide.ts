@@ -50,6 +50,7 @@ export function mcpToolNames(root = process.cwd()): string[] {
 export function mcpToolGroups(names: string[]): { title: string; tools: string[] }[] {
   const groups: [string, string[]][] = [
     ['Sign in', ['login', 'login_confirm', 'whoami', 'logout']],
+    ['Before you write', ['list_fields', 'list_vocabulary', 'list_components']], // sow-509: the fields, vocabularies and blocks, read before authoring
     ['Your content', ['list_my_content', 'get_content', 'validate_content', 'publish_content', 'add_post', 'add_prompt', 'add_product', 'preview_link']],
     ['Drafts', ['list_drafts', 'read_draft', 'publish_draft', 'discard_draft']],
     ['Pull requests and contributions', ['list_prs', 'pr_status', 'list_contributions', 'get_contribution', 'review_contribution']],

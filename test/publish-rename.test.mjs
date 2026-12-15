@@ -18,10 +18,13 @@ const INPUT = {
 };
 
 /** The canonical-repo read client. Reads only: a publish that reached for any fork writer would throw here. */
-function fakeRepo({ upstreamFiles = {} } = {}) {
+function fakeRepo({ upstreamFiles = {}, images = {} } = {}) {
   return {
     upstream: 'gbti-network/gbti.network',
     async getFileContent(p) { return upstreamFiles[p] ?? null; },
+    // sow-509: committed images, as raw base64, so a rename can carry them to the new folder.
+    async getFileBase64(p) { return images[p] ?? null; },
+    async fileExists(p) { return p in images || p in upstreamFiles; },
   };
 }
 
@@ -245,8 +248,15 @@ const PROD_INPUT = {
 test('PRODUCT rename parity: full move, /projects/ base, intro moves, pricing round-trips', async () => {
   const net = network();
   const intro = '---\ntype: comment\nid: intro-old-name\nauthor: alice\ntargetType: product\ntargetSlug: old-name\nstatus: published\nvisibility: public\nauthorNote: true\ncreatedAt: 2026-07-02\n---\n\nHi.\n';
-  const ctx = ctxFor({ net, files: { [PROD_OLD]: PROD_FM, 'members/alice/comments/intro-old-name.md': intro } });
+  // The old folder holds the project's committed images (sow-509: an agent rename carries them, as the website does).
+  const repo = fakeRepo({ images: { 'members/alice/projects/old-name/images/icon.png': 'aWNvbg==', 'members/alice/projects/old-name/images/feat.png': 'ZmVhdA==' } });
+  const ctx = ctxFor({ repo, net, files: { [PROD_OLD]: PROD_FM, 'members/alice/comments/intro-old-name.md': intro } });
   const res = await publish(ctx, { type: 'project', input: { ...PROD_INPUT, slug: 'new-name' }, body: 'B.', path: PROD_OLD });
+  const all = net.authored.flatMap((a) => a.files);
+  for (const n of ['icon.png', 'feat.png']) {
+    assert.ok(all.find((f) => f.path === `members/alice/projects/new-name/images/${n}` && f.contentBase64), `${n} is copied into the new folder`);
+    assert.ok(net.deletes().includes(`members/alice/projects/old-name/images/${n}`), `${n} leaves the old folder`);
+  }
   assert.deepEqual(res.renamed, { from: 'old-name', to: 'new-name' });
   const fm = fmOf(net, 'members/alice/projects/new-name/index.md');
   assert.deepEqual(fm.redirectFrom, ['/projects/old-name/']); // the PRODUCT url base

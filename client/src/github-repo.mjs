@@ -103,5 +103,15 @@ export function createRepoClient({ token, upstream, fetch = globalThis.fetch, ba
       const p = await callWorker('GET', `/membership/file?path=${encodeURIComponent(path)}&ref=${encodeURIComponent(ref)}`);
       return p.text ?? null;
     },
+    /** sow-509: a committed file's RAW base64 (an image is binary, so its `text` is not the bytes), or null. */
+    async getFileBase64(path, ref = 'main') {
+      const p = await callWorker('GET', `/membership/file?path=${encodeURIComponent(path)}&ref=${encodeURIComponent(ref)}`);
+      return p.base64 ?? null;
+    },
+    /** sow-509: whether a file is on main. `exists` covers a file past 1 MB, whose content GitHub does not send. */
+    async fileExists(path, ref = 'main') {
+      const p = await callWorker('GET', `/membership/file?path=${encodeURIComponent(path)}&ref=${encodeURIComponent(ref)}`);
+      return Boolean(p.exists || p.text != null);
+    },
   };
 }

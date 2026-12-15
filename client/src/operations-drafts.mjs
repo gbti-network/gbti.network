@@ -19,6 +19,29 @@ import { mergeRepoDrafts } from './repo-drafts-core.mjs';
 import { OperationError, membershipOf, requireIdentity } from './operations-core.mjs';
 import { publish, renameOriginOf, setOwnContentStatus } from './operations-publish.mjs';
 import { skillFileBesideItem } from './operations-read.mjs';
+import { readImagesArg, checkImagesForItem, stageItemImages } from './agent-images.mjs'; // sow-509
+import { SITE_BASE } from './account-ops.mjs';
+
+/** sow-509: where a member reviews a staged draft (the WorkBench preview reads it with their website session). */
+export const draftPreviewUrl = (type, slug) => `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === 'product' ? 'project' : type)}&slug=${encodeURIComponent(slug)}`;
+
+/**
+ * sow-509 (Stefano, point 6): a staged draft's frontmatter says `status: published` on purpose (SOW-106: it is ready to
+ * publish), and the agent read that as "live". Agent-facing rows say what the draft IS instead: never live, and what
+ * status it would publish with. The operations keep `status` for the hosts that classify rows by it.
+ */
+export function agentDraftView(row) {
+  if (!row || typeof row !== 'object') return row;
+  const { status, ...rest } = row;
+  const committed = row.store === 'repo';
+  return {
+    ...rest,
+    state: committed ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)',
+    live: false,
+    publishesAs: 'published',
+    ...(row.slug && row.type ? { previewUrl: draftPreviewUrl(row.type, row.slug) } : {}),
+  };
+}
 
 /**
  * SOW-106: the MCP author entry. The caller MUST declare intent via `status`: "published" publishes (merge into
@@ -36,19 +59,35 @@ import { skillFileBesideItem } from './operations-read.mjs';
  * saveDraft takes `path` too (it stages a pending rename on the item's own branch) but has no house scope by
  * design (sow-145: house content publishes directly), so `scope` is only meaningful on the publish arm.
  */
-export async function authorContent(ctx, { type, input, body, status, title, authorNote, path, scope, skillFile } = {}) {
+export async function authorContent(ctx, { type, input, body, status, title, authorNote, path, scope, skillFile, images } = {}) {
   if (status !== 'draft' && status !== 'published') {
     throw new OperationError('status-required', 'Specify status: "published" to publish (merge and go live on the network) or "draft" to save it privately for review before publishing.');
   }
-  if (status === 'draft') return saveDraft(ctx, { type, input, body, path, skillFile });
-  return publish(ctx, { type, input, body, title, authorNote, path, scope, skillFile });
+  // sow-509: a member's images ride in the same call. Read and check them BEFORE anything is staged or saved, so a bad
+  // image costs nothing; then stage them for this item so the publish (now, or a later publish_draft) can carry them.
+  const read = readImagesArg(ctx, images);
+  let imageReply = {};
+  if (read.length) {
+    const slug = typeof input?.slug === 'string' ? input.slug.trim() : '';
+    if (!slug) throw new OperationError('bad-request', 'input.slug is required when sending images (they are kept for that item until it is published).');
+    const checks = checkImagesForItem(type, input, body, read);
+    const stops = status === 'published' ? [...checks.errors, ...checks.publishErrors] : checks.errors;
+    if (stops.length) throw new OperationError('invalid-content', `Nothing was saved. ${stops.join(' ')}`);
+    const warnings = status === 'published' ? checks.warnings : [...checks.publishErrors.map((m) => `Before publishing: ${m}`), ...checks.warnings];
+    const staged = await stageItemImages(ctx, { type, slug, images: read });
+    imageReply = { images: staged, ...(warnings.length ? { imageWarnings: warnings } : {}) };
+  }
+  const r = status === 'draft'
+    ? await saveDraft(ctx, { type, input, body, path, skillFile, authorNote })
+    : await publish(ctx, { type, input, body, title, authorNote, path, scope, skillFile });
+  return { ...r, ...imageReply };
 }
 
 
 /** Save (stage) a content draft in the member's private store on the network, WITHOUT opening a PR. Trial + paid
  *  may stage (canStageDrafts); 'unknown' fails open (the store is the member's own and private). The body is
  *  stored plain: encryption of a members-only body happens at PUBLISH time through the normal plan. */
-export async function saveDraft(ctx, { type, input, body, path, skillFile } = {}) {
+export async function saveDraft(ctx, { type, input, body, path, skillFile, authorNote } = {}) {
   const id = requireIdentity(ctx);
   const membership = await membershipOf(ctx);
   if (membership !== 'unknown' && !canStageDrafts(membership)) {
@@ -78,10 +117,19 @@ export async function saveDraft(ctx, { type, input, body, path, skillFile } = {}
       pendingSlug: staging ? built.slug : null,
       path: staging ? staging.oldPath : built.path, frontmatter: fm, body,
       ...(typeof skillFile === 'string' ? { skillFile } : {}), // sow-109: a skill's SKILL.md text
+      // sow-509 (Stefano, point 3): the author note was accepted and dropped on a draft. The record keeps it on the
+      // store's own terms (absent keeps what is stored, an empty string clears it) and publish_draft publishes it.
+      ...(typeof authorNote === 'string' ? { authorNote } : {}),
     },
     token: ctx.store?.get?.('githubToken'), signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch,
   });
-  return { ok: true, branch, type: built.type, slug: built.slug ?? null, path: staging ? staging.oldPath : built.path, state: 'staged', hosted: true, ...(staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}) };
+  // sow-509 (Stefano, point 8): say where to review it. A staged draft is never live, whatever its frontmatter says.
+  const draftSlug = staging ? staging.oldSlug : built.slug;
+  return {
+    ok: true, branch, type: built.type, slug: built.slug ?? null, path: staging ? staging.oldPath : built.path, state: 'staged', live: false, hosted: true,
+    ...(draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug) } : {}),
+    ...(staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}),
+  };
 }
 
 
@@ -175,7 +223,11 @@ export async function readDraft(ctx, { type, slug, store, path: repoPath } = {})
   if (!rec) throw new OperationError('not-found', 'no such draft');
   let recPath = rec.path;
   if (!recPath) { try { recPath = contentPath(type, id.username, slug); } catch { recPath = null; } }
-  return { path: recPath, branch: branchName(type, slug), frontmatter: rec.frontmatter ?? {}, body: rec.body ?? '', ...(typeof rec.skillFile === 'string' ? { skillFile: rec.skillFile } : {}) };
+  return {
+    path: recPath, branch: branchName(type, slug), frontmatter: rec.frontmatter ?? {}, body: rec.body ?? '',
+    ...(typeof rec.skillFile === 'string' ? { skillFile: rec.skillFile } : {}),
+    ...(typeof rec.authorNote === 'string' ? { authorNote: rec.authorNote } : {}), // sow-509: kept with the draft
+  };
 }
 
 
@@ -218,6 +270,7 @@ export async function publishDraft(ctx, { type, slug, title, store, path } = {})
   const r = await publish(ctx, {
     type, input: { ...(rec.frontmatter ?? {}), status: 'published' }, body: rec.body ?? '', title,
     ...(typeof rec.skillFile === 'string' ? { skillFile: rec.skillFile } : {}), // sow-109: a skill's file publishes with it
+    ...(typeof rec.authorNote === 'string' && rec.authorNote.trim() ? { authorNote: rec.authorNote } : {}), // sow-509: the note saved with the draft
     ...(rec.pendingSlug && rec.path ? { path: rec.path } : {}), // a pending rename applies at the publish event (SOW-112)
   });
   try { await workerDeleteDraft({ type, slug, ...(rec.path ? { path: rec.path } : {}), ...opts }); } catch { /* best-effort; a stale staged copy is harmless */ }

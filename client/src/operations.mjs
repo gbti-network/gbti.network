@@ -14,6 +14,7 @@ export {
   CLIENT_VERSION,
   OperationError,
   getStatus,
+  whoami, // sow-509: resolves the membership before answering
 } from './operations-core.mjs';
 
 export {
@@ -38,6 +39,8 @@ export {
   discardDraft,
   publishDraft,
   decryptMemberAsset,
+  agentDraftView, // sow-509: a draft as an agent should read it (never live)
+  draftPreviewUrl,
 } from './operations-drafts.mjs';
 
 export {

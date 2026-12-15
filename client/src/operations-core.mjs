@@ -94,6 +94,24 @@ export function getStatus(ctx) {
 
 /** SOW-089 fix: the awaited membership for read gating. Prefers ctx.membershipResolved (self-heals an
  *  'unknown' login-time cache from the oracle) and falls back to the sync cache; absent = 'unknown'. */
+/**
+ * sow-509 (Stefano, point 5): the whoami tool. getStatus reads the membership CACHED at sign-in, which stays 'unknown'
+ * when that read failed, and an 'unknown' answered canStageDrafts: false and canPublish: false. The agent nearly did not
+ * try, and staging then succeeded. Resolve it from the Worker first (membershipResolved self-heals the cache); when it
+ * still cannot be read, say "unknown, try it" instead of "no", because the server is the gate and refuses clearly.
+ */
+export async function whoami(ctx) {
+  try { await membershipOf(ctx); } catch { /* answered below as unknown */ }
+  const s = getStatus(ctx);
+  if (s.membership !== 'unknown') return s;
+  return {
+    ...s,
+    canPublish: null,
+    canStageDrafts: null,
+    note: 'Your membership could not be read just now. Go ahead and try the action: the server checks it and refuses clearly if a paid membership is needed.',
+  };
+}
+
 export async function membershipOf(ctx) {
   const m = await (ctx.membershipResolved ? ctx.membershipResolved() : ctx.membership?.());
   return m ?? 'unknown';

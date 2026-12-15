@@ -25,6 +25,7 @@ on:
       # extension/mcp. Without the lockfile here, `npm update` leaves a stale committed artifact invisibly.
       - 'package-lock.json'
       - 'scripts/check-extension.mjs'
+      - 'scripts/lib/media-rules.mjs' # sow-509: the agent bundle reads the build's image floor from it
   push:
     branches: [main]
     paths:
@@ -43,6 +44,7 @@ on:
       # extension/mcp. Without the lockfile here, `npm update` leaves a stale committed artifact invisibly.
       - 'package-lock.json'
       - 'scripts/check-extension.mjs'
+      - 'scripts/lib/media-rules.mjs' # sow-509: the agent bundle reads the build's image floor from it
 
 jobs:
   drift:

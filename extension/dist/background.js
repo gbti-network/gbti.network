@@ -17873,6 +17873,16 @@ function createRepoClient({ token, upstream, fetch: fetch2 = globalThis.fetch, b
     async getFileContent(path, ref = "main") {
       const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path)}&ref=${encodeURIComponent(ref)}`);
       return p.text ?? null;
+    },
+    /** sow-509: a committed file's RAW base64 (an image is binary, so its `text` is not the bytes), or null. */
+    async getFileBase64(path, ref = "main") {
+      const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path)}&ref=${encodeURIComponent(ref)}`);
+      return p.base64 ?? null;
+    },
+    /** sow-509: whether a file is on main. `exists` covers a file past 1 MB, whose content GitHub does not send. */
+    async fileExists(path, ref = "main") {
+      const p = await callWorker("GET", `/membership/file?path=${encodeURIComponent(path)}&ref=${encodeURIComponent(ref)}`);
+      return Boolean(p.exists || p.text != null);
     }
   };
 }
@@ -19010,6 +19020,640 @@ async function skillFileBeside(indexPath, frontmatter, readFile, decrypt) {
   return text == null ? {} : { skillFile: text };
 }
 
+// client/src/member-admin-client.mjs
+var trimBase3 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var AdminClientError = class extends Error {
+};
+async function getRosterStatuses({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/statuses", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token }
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `admin statuses request failed (${res.status})`);
+  return { statuses: data?.statuses ?? {}, tiers: data?.tiers ?? {}, logins: data?.logins ?? {}, pendingGrants: data?.pendingGrants ?? {} };
+}
+async function getOverridesMaps({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/overrides", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token }
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `admin overrides request failed (${res.status})`);
+  return { bans: data?.bans ?? { bans: [] }, grandfathered: data?.grandfathered ?? { grandfathered: [] } };
+}
+async function getAuthorTargets({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/author/targets", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token }
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `author targets request failed (${res.status})`);
+  return Array.isArray(data?.members) ? data.members : [];
+}
+async function getDiscordChannels({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/discord-channels", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token }
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `discord channels request failed (${res.status})`);
+  return data?.channels ?? [];
+}
+async function triggerAdminOp({ token, signupBase, fetch: fetch2 = globalThis.fetch, action, params }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/ops", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(params ? { action, params } : { action })
+    // SOW-055: category-migrate carries params
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `operation failed (${res.status})`);
+  return data;
+}
+async function postAdminGovernance({ token, signupBase, fetch: fetch2 = globalThis.fetch, action, payload = {} }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/author", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...payload, action })
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `governance action failed (${res.status})`);
+  return data ?? {};
+}
+async function getCouponUsage({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/coupon-usage", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token }
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `coupon usage request failed (${res.status})`);
+  return { usage: data?.usage ?? {}, configFresh: data?.configFresh ?? false };
+}
+async function getCouponPool({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/coupon-pool", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token }
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `coupon pool request failed (${res.status})`);
+  return { coupons: Array.isArray(data?.coupons) ? data.coupons : [] };
+}
+async function getSponsorInquiries({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/sponsor-inquiries", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token }
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `sponsor inquiry request failed (${res.status})`);
+  return { ok: true, inquiries: Array.isArray(data?.inquiries) ? data.inquiries : [] };
+}
+async function inviteAdminRequest({ token, signupBase, method = "GET", body = null, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/invites", {
+    method,
+    headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
+    ...body ? { body: JSON.stringify(body) } : {}
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `invite request failed (${res.status})`);
+  return data;
+}
+async function getSyndicationQueue({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/syndication", { method: "GET", headers: { Authorization: "Bearer " + token } });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `syndication queue request failed (${res.status})`);
+  return data;
+}
+async function getSocialQueue({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/social-queue", { method: "GET", headers: { Authorization: "Bearer " + token } });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `social queue request failed (${res.status})`);
+  return data;
+}
+async function socialQueueAction({ action, id, token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/social-queue", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ action, id })
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `social queue action failed (${res.status})`);
+  return data;
+}
+async function newsItemDecide({ action, guid: guid3, token, signupBase, fetch: fetch2 = globalThis.fetch }) {
+  if (!token || !signupBase) throw new AdminClientError("not signed in");
+  const res = await fetch2(trimBase3(signupBase) + "/membership/admin/news-item", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ action, guid: guid3 })
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `news story ${action} failed (${res.status})`);
+  return data;
+}
+
+// membership/tiers.mjs
+var TIER = Object.freeze({
+  none: "none",
+  // not paid, or paid for something we cannot identify (see tierForPrice)
+  member: "member",
+  // Network Member: $5 monthly / $50 annual
+  creator: "creator"
+  // Content Creator: $15 monthly / $150 annual
+});
+var TIER_LABEL = Object.freeze({
+  [TIER.none]: "",
+  // sow-323: renamed from "Network Member" on 2026-09-12, when the owner collapsed the two paid plans into one.
+  [TIER.member]: "Network Supporter",
+  // Kept, and still accurate: nothing sells or applies for this tier any more, but a superadmin grants it (it
+  // carries the Discord Creator badge; sow-458 retired the editorial review it used to waive), and staff resolve to it.
+  // It names an internal trust level now, not a plan, so it should not appear in copy a visitor reads.
+  [TIER.creator]: "Curator"
+});
+var RANK2 = Object.freeze({ [TIER.none]: 0, [TIER.member]: 1, [TIER.creator]: 2 });
+var isTier = (t) => Object.prototype.hasOwnProperty.call(RANK2, t);
+
+// membership/checkout-prices.mjs
+var BILLING_PERIODS = Object.freeze(["monthly", "annual"]);
+var PRICE_ENV = Object.freeze({
+  [TIER.member]: Object.freeze({ monthly: "STRIPE_PRICE_MEMBER_MONTHLY", annual: "STRIPE_PRICE_MEMBER_ANNUAL" }),
+  [TIER.creator]: Object.freeze({ monthly: "STRIPE_PRICE_CREATOR_MONTHLY", annual: "STRIPE_PRICE_CREATOR_ANNUAL" })
+});
+
+// membership/tier-gate.mjs
+var PAID_GRANT_TIERS = Object.freeze([TIER.member, TIER.creator]);
+function grantTier(grant) {
+  const t = grant?.tier;
+  return isTier(t) && t !== TIER.none ? t : TIER.member;
+}
+function resolveEffectiveTier({ source, status, stripeTier = TIER.none, grant = null } = {}) {
+  switch (source) {
+    case "ban":
+      return TIER.none;
+    case "staff":
+      return TIER.creator;
+    case "grandfather":
+      return grantTier(grant);
+    case "stripe":
+      return status === "paid" && isTier(stripeTier) ? stripeTier : TIER.none;
+    default:
+      return TIER.none;
+  }
+}
+
+// membership/superadmin-roster.mjs
+var COUPON_REASON_RE = /^coupon:([A-Z0-9]{3,32})$/;
+function daysUntil(until, now) {
+  if (until === void 0 || until === null || String(until).trim() === "") return null;
+  const d = new Date(until);
+  if (Number.isNaN(d.getTime())) return null;
+  return Math.ceil((d.getTime() - now.getTime()) / 864e5);
+}
+function buildRoster({ roles, bans, grandfathered, membersIndex, stripeStatuses, stripeLogins, stripeTiers, pendingGrants } = {}, now = /* @__PURE__ */ new Date()) {
+  const roleMap = rolesFromParsed2(roles);
+  const roleLogins = roleLoginsFromParsed(roles);
+  const banMap = bansFromParsed(bans);
+  const gfMap = grandfathersFromParsed(grandfathered);
+  const idx = membersIndexFromParsed(membersIndex);
+  const stripe = stripeStatuses && typeof stripeStatuses === "object" ? stripeStatuses : {};
+  const stripeLoginMap = stripeLogins && typeof stripeLogins === "object" ? stripeLogins : {};
+  const stripeTierMap = stripeTiers && typeof stripeTiers === "object" ? stripeTiers : {};
+  const pendingMap = pendingGrants && typeof pendingGrants === "object" ? pendingGrants : {};
+  const overrides = { bans: banMap, grandfathers: gfMap, roles: roleMap };
+  const ids = /* @__PURE__ */ new Set([...idx.keys(), ...roleMap.keys(), ...banMap.keys(), ...gfMap.keys(), ...Object.keys(stripe), ...Object.keys(pendingMap)]);
+  const roster = [...ids].map((id) => {
+    const derived = stripe[id] || "unknown";
+    const eff = effectiveStatus(id, derived, overrides, now);
+    const gf = gfMap.get(id);
+    const tier = resolveEffectiveTier({ source: eff.source, status: eff.status, stripeTier: stripeTierMap[id] ?? TIER.none, grant: gf ?? null });
+    const grantReason = gf?.reason ?? null;
+    const couponCode = typeof grantReason === "string" ? grantReason.match(COUPON_REASON_RE)?.[1] ?? null : null;
+    const pend = pendingMap[id];
+    const pendingGrant = pend && !(typeof gf?.reason === "string" && gf.reason.startsWith("coupon:")) ? { code: pend.code ?? null, until: pend.until ?? null, tier: pend.tier ?? null } : null;
+    return {
+      githubId: id,
+      // SOW-091: resolve the display username through every known source before falling back to the raw id, so a
+      // staff member (roles login) or a paid/trial member with no published content (Stripe github_login) is named.
+      username: idx.get(id) || banMap.get(id)?.login || gf?.login || roleLogins.get(id) || stripeLoginMap[id] || null,
+      role: roleOf2(id, roleMap),
+      banned: isBanned(id, banMap),
+      grandfathered: grandfatherActive(id, gfMap, now),
+      grandfatherUntil: gf?.until ?? null,
+      expiresInDays: daysUntil(gf?.until, now),
+      // sow-229: derived days to expiry (null = permanent / none), for the expiry treatment
+      tier,
+      // sow-229: none | member | creator (fail closed to none)
+      grantReason,
+      // sow-229: the raw grant reason
+      couponCode,
+      // sow-229: the coupon code parsed from a `coupon:<CODE>` reason, else null
+      pendingGrant,
+      // sow-229: { code, until, tier } | null — redeemed in KV, not yet folded into git (annotation only)
+      stripeStatus: stripe[id] || null,
+      // the raw Stripe-derived tier (null when the admin endpoint was not consulted)
+      status: eff.status,
+      // banned | paid | trialing | expired | cancelled | none | unknown
+      source: eff.source
+      // ban | staff | grandfather | stripe
+    };
+  });
+  const band = (r) => r.role !== ROLE2.member ? 0 : r.grandfathered ? 1 : r.banned ? 2 : 3;
+  roster.sort((a, b) => band(a) - band(b) || String(a.username || a.githubId).localeCompare(String(b.username || b.githubId)));
+  const summary = {
+    total: roster.length,
+    staff: roster.filter((r) => r.role !== ROLE2.member).length,
+    grandfathered: roster.filter((r) => r.grandfathered).length,
+    banned: roster.filter((r) => r.banned).length,
+    members: roster.filter((r) => r.role === ROLE2.member && !r.grandfathered && !r.banned).length
+  };
+  return { roster, summary };
+}
+
+// client/src/account-ops.mjs
+var SITE_BASE = globalThis.process?.env?.GBTI_SITE_BASE || "https://gbti.network";
+var BILLING_PORTAL = globalThis.process?.env?.GBTI_BILLING_PORTAL || "https://billing.stripe.com/p/login/cN23cvdQF4b0eTC000";
+function getBilling(ctx) {
+  return {
+    portal: BILLING_PORTAL,
+    status: ctx.store?.get("status") ?? null,
+    // cached derived status, when present
+    note: "Manage your membership (update card, cancel, invoices) in the Stripe customer portal."
+  };
+}
+function getReferral(ctx) {
+  const id = ctx.identity?.();
+  const code = id?.githubId ?? null;
+  return {
+    code,
+    link: code ? `${SITE_BASE}/membership/?ref=${code}` : null,
+    // the membership page records ?ref on arrival; /join was a 404 until the site redirect added 2026-10-08
+    invitePct: "10%",
+    connectOnboarding: `${SIGNUP_BASE}/referral/connect/start`,
+    terms: `${SITE_BASE}/referral-terms/`,
+    note: "Share your invite link to earn a flat 10% lifetime commission on every member who joins through it. You also earn from your published work: 30% when it is the first content that brought a member in, and 10% when it is the last. Earnings and payout status appear here once payouts are enabled."
+  };
+}
+
+// membership/invites.mjs
+var INVITE_STATE = Object.freeze({
+  issued: "issued",
+  redeemed: "redeemed",
+  revoked: "revoked",
+  expired: "expired",
+  claim_pending: "claim_pending",
+  // sow-427: a claim pull request is open for the prepared listing
+  claimed: "claimed",
+  // sow-427: the prepared listing was published under the claimant's name
+  unknown: "unknown"
+  // a malformed or missing record: never redeemable
+});
+var LANDER_BY_TIER = Object.freeze({
+  member: "/member-invite/",
+  creator: "/curator-invite/"
+});
+var LANDER_BY_CAMPAIGN = Object.freeze({
+  CODEABLEYEAR: "/codeable-invite/"
+});
+var DESTINATION_BY_CAMPAIGN = Object.freeze({
+  YOUTUBE2026: "/articles/100-wordpress-youtube-channels-to-subscribe-to-in-2026/"
+});
+
+// membership/prepared-listings-shared.mjs
+var SLUG_RE = new RegExp(`^${SLUG_PATTERN}$`);
+var PREPARABLE_TYPES = Object.freeze(["project", "prompt"]);
+var PROJECT_IMAGE_FIELDS = Object.freeze(["icon", "iconLarge", "banner", "featuredImage"]);
+var TYPE_IMAGE_FIELDS = Object.freeze({
+  project: PROJECT_IMAGE_FIELDS,
+  prompt: Object.freeze(["image"])
+});
+var LISTING_STATE = Object.freeze({
+  prepared: "prepared",
+  revoked: "revoked",
+  publishing: "publishing",
+  claimed: "claimed",
+  unknown: "unknown"
+});
+
+// client/src/operations-admin.mjs
+async function getOverridesRoster(ctx) {
+  const { rolesParsed, readText } = await requireAdmin(ctx);
+  const token = ctx.store?.get?.("githubToken");
+  const fetch2 = ctx.fetch ?? globalThis.fetch;
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  let bansParsed;
+  let gfParsed;
+  try {
+    const o = await getOverridesMaps({ token, signupBase: SIGNUP_BASE, fetch: fetch2 });
+    bansParsed = o.bans;
+    gfParsed = o.grandfathered;
+  } catch (err) {
+    throw new OperationError(
+      "overrides-unavailable",
+      `could not load ban/grandfather state from the Worker (${err?.message ?? err}). The roster is not rendered rather than shown wrong.`
+    );
+  }
+  const idxParsed = index_vite_proxy_tmp_default.load(await readText("house/members-index.yml")) || {};
+  let stripeStatuses = null;
+  let stripeLogins = null;
+  let stripeTiers = null;
+  let pendingGrants = null;
+  try {
+    const r = await getRosterStatuses({ token, signupBase: SIGNUP_BASE, fetch: fetch2 });
+    stripeStatuses = r?.statuses ?? null;
+    stripeLogins = r?.logins ?? null;
+    stripeTiers = r?.tiers ?? null;
+    pendingGrants = r?.pendingGrants ?? null;
+  } catch {
+    stripeStatuses = null;
+    stripeLogins = null;
+    stripeTiers = null;
+    pendingGrants = null;
+  }
+  return buildRoster({ roles: rolesParsed, bans: bansParsed, grandfathered: gfParsed, membersIndex: idxParsed, stripeStatuses, stripeLogins, stripeTiers, pendingGrants });
+}
+async function getOpenPulls(ctx) {
+  await requireAdmin(ctx);
+  const repo = requireRepo(ctx);
+  return { pulls: await repo.listOpenPulls() };
+}
+async function listDiscordChannels(ctx) {
+  const token = ctx.store?.get?.("githubToken");
+  const channels = await getDiscordChannels({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
+  return { channels };
+}
+async function listAuthorTargets(ctx) {
+  let role = null;
+  try {
+    ({ role } = await requireAdmin(ctx));
+  } catch {
+    return { members: [] };
+  }
+  if (role !== "superadmin") return { members: [] };
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  try {
+    const members = await getAuthorTargets({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
+    return { members };
+  } catch (err) {
+    throw new OperationError("admin-op-failed", err?.message || "could not read the member list");
+  }
+}
+async function getCouponUsageOp(ctx) {
+  await requireAdmin(ctx);
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  try {
+    return await getCouponUsage({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
+  } catch (err) {
+    throw new OperationError("admin-op-failed", err?.message || "could not read coupon usage");
+  }
+}
+async function listInvitesOp(ctx) {
+  await requireAdmin(ctx);
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  try {
+    return await inviteAdminRequest({ token, signupBase: SIGNUP_BASE, method: "GET", fetch: ctx.fetch ?? globalThis.fetch });
+  } catch (err) {
+    throw new OperationError("admin-op-failed", err?.message || "could not list invites");
+  }
+}
+async function createInviteOp(ctx, body = {}) {
+  await requireAdmin(ctx);
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  if (!body?.campaign) throw new OperationError("bad-request", "a campaign is required");
+  try {
+    return await inviteAdminRequest({ token, signupBase: SIGNUP_BASE, method: "POST", body, fetch: ctx.fetch ?? globalThis.fetch });
+  } catch (err) {
+    throw new OperationError("admin-op-failed", err?.message || "could not mint the invite");
+  }
+}
+async function updateInviteOp(ctx, body = {}) {
+  await requireAdmin(ctx);
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  if (!body?.code) throw new OperationError("bad-request", "an invite code is required");
+  try {
+    return await inviteAdminRequest({ token, signupBase: SIGNUP_BASE, method: "PATCH", body, fetch: ctx.fetch ?? globalThis.fetch });
+  } catch (err) {
+    throw new OperationError("admin-op-failed", err?.message || "could not update the invite");
+  }
+}
+async function refreshCouponUntil(ctx) {
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) return { couponUntil: null };
+  const { status, couponUntil } = await fetchStripeStatus({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
+  if (status === "unknown") throw new OperationError("oracle-unreachable", "the membership oracle did not answer");
+  ctx.store?.set?.({ couponUntil: couponUntil ?? null });
+  return { couponUntil: couponUntil ?? null };
+}
+async function governanceAdminOp(ctx, body = {}) {
+  await requireAdmin(ctx);
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  const { action, ...payload } = body ?? {};
+  let r;
+  try {
+    r = await postAdminGovernance({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch, action, payload });
+  } catch (err) {
+    throw new OperationError("admin-op-failed", err?.message || "the governance action failed");
+  }
+  if (r?.noop) return { changed: false, noop: true, message: r.message || `no change (${action})` };
+  return {
+    changed: true,
+    prNumber: r?.number ?? null,
+    prUrl: r?.html_url ?? null,
+    // sow-425: whether the pull request merges on its own (a superadmin's edit does, sow-108). The Worker reports it;
+    // dropping it here made every extension admin save read "awaiting review". Absent stays absent, so an older
+    // Worker keeps the review wording (houseEditAck says "merges automatically" only on an explicit true).
+    ...typeof r?.autoMerge === "boolean" ? { autoMerge: r.autoMerge } : {},
+    ...r?.kvWritten === void 0 ? {} : { kvWritten: r.kvWritten, kvReason: r.kvReason ?? null }
+  };
+}
+async function triggerAdminOp2(ctx, { action, params } = {}) {
+  await requireAdmin(ctx);
+  const token = ctx.store?.get?.("githubToken");
+  if (!token) throw new OperationError("not-authenticated", "sign in first");
+  try {
+    return await triggerAdminOp({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch, action, params });
+  } catch (err) {
+    throw new OperationError("admin-op-failed", err?.message || "could not trigger the operation");
+  }
+}
+
+// src/lib/workbench-client-core.mjs
+var IMAGE_FIELD_KEYS = ["coverImage", "image", "banner", "featuredImage", "icon", "iconLarge"];
+var IMAGE_LIST_FIELD = "gallery";
+var NETWORK_PATH_RE = new RegExp(`^members/${NETWORK_CONTENT_OWNER}/(posts|projects|products|prompts)/[a-z0-9][a-z0-9-]*/index\\.md$`);
+
+// scripts/lib/media-rules.mjs
+var MIN_LONG_EDGE = 1e3;
+var SIZED_ROLES = Object.freeze(["featuredImage", "gallery"]);
+var PODCAST_MAX_BYTES = 20 * 1024 * 1024;
+
+// membership/draft-images.mjs
+var DRAFT_IMAGE_MAX_BYTES = 1048576;
+var DRAFT_IMAGES_MAX_COUNT = 40;
+var DRAFT_IMAGES_MAX_TOTAL_BYTES = 20 * 1048576;
+var ITEM_TOKEN_RE = new RegExp(`^(post|project|product|prompt|profile):${SLUG_PATTERN}$`);
+
+// membership/path-rank.mjs
+var ROLE_RANK = Object.freeze({ [ROLE2.member]: 0, [ROLE2.moderator]: 1, [ROLE2.admin]: 2, [ROLE2.superadmin]: 3 });
+var SUPERADMIN_HOUSE_DIRS = Object.freeze(["house/applets/", "house/images/ctas/"]);
+
+// membership/classify-pr.mjs
+var ROLE_RANK2 = { [ROLE2.member]: 0, [ROLE2.moderator]: 1, [ROLE2.admin]: 2, [ROLE2.superadmin]: 3 };
+var OVERRIDES_GIT_FILES = Object.freeze(["house/bans.yml", "house/grandfathered.yml", "house/coupons.yml"]);
+
+// membership/hosted-author.mjs
+var HOSTED_MAX_FILES = 20;
+var HOSTED_MAX_IMAGE_TOTAL_BYTES = 4194304;
+var IMAGE_PATH_TAIL_RE = /^(?:(?:posts|projects|products|prompts)\/[a-z0-9][a-z0-9-]{0,63}\/)?images\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif)$/;
+var IMAGE_PATH_TAIL_ANYCASE_RE = new RegExp(IMAGE_PATH_TAIL_RE.source, "i");
+var AUDIO_ITEM_RE = new RegExp(`^(post|project|product|prompt):${SLUG_PATTERN}$`);
+var ITEM_ID_RE = new RegExp(`^${ITEM_ID_PATTERN}$`);
+var HOSTED_REF_RE = new RegExp(`^hosted\\/(\\d{1,20})\\/${ITEM_ID_PATTERN}$`);
+var CONTENT_ITEM_DIRS = Object.freeze({ posts: "post", projects: "project", products: "project", prompts: "prompt", shares: "share" });
+var RENAME_URL_DIR = Object.freeze({ post: "articles", project: "projects", prompt: "prompts", share: "shares" });
+
+// client/src/image-requirements.mjs
+var MB = (n) => `${Math.round(n / 1048576 * 10) / 10} MB`;
+var IMAGE_FILE_RULES = Object.freeze({
+  formats: Object.freeze(["png", "jpg", "jpeg", "webp", "gif"]),
+  maxBytes: DRAFT_IMAGE_MAX_BYTES,
+  perPublishBytes: HOSTED_MAX_IMAGE_TOTAL_BYTES,
+  perPublishFiles: HOSTED_MAX_FILES,
+  stagedMaxCount: DRAFT_IMAGES_MAX_COUNT,
+  stagedMaxBytes: DRAFT_IMAGES_MAX_TOTAL_BYTES,
+  text: `Every image: png, jpg, webp or gif (no svg), a lowercase file name of letters, digits, dots, dashes and underscores, at most ${MB(DRAFT_IMAGE_MAX_BYTES)}. Refer to it as ./images/<name>. One publish carries at most ${MB(HOSTED_MAX_IMAGE_TOTAL_BYTES)} of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field.`
+});
+var IMAGE_RULES = Object.freeze({
+  project: Object.freeze([
+    {
+      field: "icon",
+      required: true,
+      ratio: [1, 1],
+      minEdge: 128,
+      text: "icon (required): square, 1:1, 128 by 128 or larger. Shown at 56 px on cards and 96 px on the project page."
+    },
+    {
+      field: "iconLarge",
+      required: false,
+      ratio: [1, 1],
+      minEdge: 192,
+      text: "iconLarge (optional): square, 1:1, 192 by 192 or 256 by 256. A sharper icon for the 96 px slot on the project page; icon is used when it is missing."
+    },
+    {
+      field: "featuredImage",
+      required: true,
+      ratio: [16, 10],
+      minLongEdge: MIN_LONG_EDGE,
+      text: `featuredImage (required): 16:10, ideally 1280 by 800, at least ${MIN_LONG_EDGE} px on the long side. The cover on the homepage, feed cards and link previews.`
+    },
+    {
+      field: "banner",
+      required: false,
+      ratio: [3, 1],
+      text: "banner (optional): 3:1, ideally 1200 by 400, cropped to fill the strip behind the title. Or set bannerPreset to a colour instead."
+    },
+    {
+      field: "gallery",
+      required: false,
+      list: true,
+      minLongEdge: MIN_LONG_EDGE,
+      text: `gallery (optional): screenshots, each { src: "./images/<name>", caption: "<one line>" }, each at least ${MIN_LONG_EDGE} px on the long side.`
+    }
+  ]),
+  post: Object.freeze([
+    {
+      field: "coverImage",
+      required: false,
+      text: "coverImage (optional): the article cover. Set coverAlt (up to 250 characters) to describe it. Body images go in the markdown as ![alt](./images/<name>)."
+    }
+  ]),
+  prompt: Object.freeze([
+    {
+      field: "image",
+      required: false,
+      ratio: [4, 3],
+      text: "image (optional): the lead image, 4:3, ideally 1200 by 900."
+    }
+  ])
+});
+
+// client/src/agent-images.mjs
+var IMAGE_FIELDS = Object.freeze([...IMAGE_FIELD_KEYS, IMAGE_LIST_FIELD]);
+
 // client/src/hosted-publish.mjs
 function branchName(type, slug, scope = "member") {
   if (type === "profile") return "gbti/profile";
@@ -19040,12 +19684,12 @@ async function hostedAuthor({ token, itemId, files, title, signupBase = SIGNUP_B
 }
 
 // client/src/drafts-client.mjs
-var trimBase3 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase4 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var DraftsClientError = class extends Error {
 };
 async function call2(method, body, { token, signupBase, fetch: fetch2 = globalThis.fetch }) {
   if (!token || !signupBase) throw new DraftsClientError("not signed in");
-  const res = await fetch2(trimBase3(signupBase) + "/membership/drafts", {
+  const res = await fetch2(trimBase4(signupBase) + "/membership/drafts", {
     method,
     headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
     ...body ? { body: JSON.stringify(body) } : {}
@@ -19070,7 +19714,7 @@ var PROMPT_KINDS = Object.freeze(["prompt", "skill"]);
 var KIND_LABEL = Object.freeze({ prompt: "Prompt", skill: "Skill" });
 
 // client/src/operations-publish.mjs
-var SLUG_RE = new RegExp(`^${SLUG_PATTERN}$`);
+var SLUG_RE2 = new RegExp(`^${SLUG_PATTERN}$`);
 function renameOriginOf({ path, username, type }) {
   const m = OWN_STATUS_PATH_RE.exec(String(path || ""));
   if (!m) return null;
@@ -19117,7 +19761,8 @@ async function planMemberFiles({ built, body, encrypt }) {
 }
 
 // client/src/operations-drafts.mjs
-async function saveDraft(ctx, { type, input, body, path, skillFile } = {}) {
+var draftPreviewUrl = (type, slug) => `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
+async function saveDraft(ctx, { type, input, body, path, skillFile, authorNote } = {}) {
   const id = requireIdentity(ctx);
   const membership = await membershipOf(ctx);
   if (membership !== "unknown" && !canStageDrafts(membership)) {
@@ -19147,14 +19792,29 @@ async function saveDraft(ctx, { type, input, body, path, skillFile } = {}) {
       path: staging ? staging.oldPath : built.path,
       frontmatter: fm,
       body,
-      ...typeof skillFile === "string" ? { skillFile } : {}
+      ...typeof skillFile === "string" ? { skillFile } : {},
       // sow-109: a skill's SKILL.md text
+      // sow-509 (Stefano, point 3): the author note was accepted and dropped on a draft. The record keeps it on the
+      // store's own terms (absent keeps what is stored, an empty string clears it) and publish_draft publishes it.
+      ...typeof authorNote === "string" ? { authorNote } : {}
     },
     token: ctx.store?.get?.("githubToken"),
     signupBase: SIGNUP_BASE,
     fetch: ctx.fetch ?? globalThis.fetch
   });
-  return { ok: true, branch, type: built.type, slug: built.slug ?? null, path: staging ? staging.oldPath : built.path, state: "staged", hosted: true, ...staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {} };
+  const draftSlug = staging ? staging.oldSlug : built.slug;
+  return {
+    ok: true,
+    branch,
+    type: built.type,
+    slug: built.slug ?? null,
+    path: staging ? staging.oldPath : built.path,
+    state: "staged",
+    live: false,
+    hosted: true,
+    ...draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug) } : {},
+    ...staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}
+  };
 }
 async function readDraft(ctx, { type, slug, store, path: repoPath } = {}) {
   const id = requireIdentity(ctx);
@@ -19199,7 +19859,15 @@ async function readDraft(ctx, { type, slug, store, path: repoPath } = {}) {
       recPath = null;
     }
   }
-  return { path: recPath, branch: branchName(type, slug), frontmatter: rec.frontmatter ?? {}, body: rec.body ?? "", ...typeof rec.skillFile === "string" ? { skillFile: rec.skillFile } : {} };
+  return {
+    path: recPath,
+    branch: branchName(type, slug),
+    frontmatter: rec.frontmatter ?? {},
+    body: rec.body ?? "",
+    ...typeof rec.skillFile === "string" ? { skillFile: rec.skillFile } : {},
+    ...typeof rec.authorNote === "string" ? { authorNote: rec.authorNote } : {}
+    // sow-509: kept with the draft
+  };
 }
 var ENC_PATH_RE = /^(members\/[a-z0-9][a-z0-9-]*|house)\/_enc\/[a-z0-9][a-z0-9._-]*\.enc$/;
 async function decryptMemberAsset(ctx, { encPath } = {}) {
@@ -19558,12 +20226,12 @@ async function editComment(ctx, { id, body, authorNote, visibility } = {}) {
 }
 
 // client/src/member-activity-client.mjs
-var trimBase4 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase5 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var ActivityClientError = class extends Error {
 };
 async function call3(method, body, { token, signupBase, fetch: fetch2 = globalThis.fetch }) {
   if (!token || !signupBase) throw new ActivityClientError("not signed in");
-  const res = await fetch2(trimBase4(signupBase) + "/membership/activity", {
+  const res = await fetch2(trimBase5(signupBase) + "/membership/activity", {
     method,
     headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
     ...body ? { body: JSON.stringify(body) } : {}
@@ -19596,12 +20264,12 @@ async function setCollectionItem({ id, targetType, targetSlug, on = true, ...opt
 }
 
 // client/src/member-earnings-client.mjs
-var trimBase5 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase6 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var EarningsClientError = class extends Error {
 };
 async function getEarnings({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
   if (!token || !signupBase) throw new EarningsClientError("not signed in");
-  const res = await fetch2(trimBase5(signupBase) + "/membership/earnings", {
+  const res = await fetch2(trimBase6(signupBase) + "/membership/earnings", {
     headers: { Authorization: "Bearer " + token }
   });
   let data = null;
@@ -19614,12 +20282,12 @@ async function getEarnings({ token, signupBase, fetch: fetch2 = globalThis.fetch
 }
 
 // client/src/member-follows-client.mjs
-var trimBase6 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase7 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var FollowsClientError = class extends Error {
 };
 async function call4(method, body, { token, signupBase, fetch: fetch2 = globalThis.fetch }) {
   if (!token || !signupBase) throw new FollowsClientError("not signed in");
-  const res = await fetch2(trimBase6(signupBase) + "/membership/follows", {
+  const res = await fetch2(trimBase7(signupBase) + "/membership/follows", {
     method,
     headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
     ...body ? { body: JSON.stringify(body) } : {}
@@ -19640,12 +20308,12 @@ async function setFollow({ username, on = true, notify, ...opts }) {
 }
 
 // client/src/member-og-client.mjs
-var trimBase7 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase8 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var OgClientError = class extends Error {
 };
 async function ogPreview({ url: url2, icon = false, token, signupBase, fetch: fetch2 = globalThis.fetch }) {
   if (!token || !signupBase) throw new OgClientError("not signed in");
-  const res = await fetch2(trimBase7(signupBase) + "/membership/og-preview", {
+  const res = await fetch2(trimBase8(signupBase) + "/membership/og-preview", {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify(icon === true ? { url: url2, icon: true } : { url: url2 })
@@ -19660,12 +20328,12 @@ async function ogPreview({ url: url2, icon = false, token, signupBase, fetch: fe
 }
 
 // client/src/member-invite-client.mjs
-var trimBase8 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase9 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var InviteClientError = class extends Error {
 };
 async function getDiscordInvite({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
   if (!token || !signupBase) throw new InviteClientError("not signed in");
-  const res = await fetch2(trimBase8(signupBase) + "/membership/discord-invite", {
+  const res = await fetch2(trimBase9(signupBase) + "/membership/discord-invite", {
     method: "GET",
     headers: { Authorization: "Bearer " + token }
   });
@@ -19792,12 +20460,12 @@ async function workerNewsOpened({ token, signupBase, fetch: fetch2 = globalThis.
 }
 
 // client/src/member-bell-seen-client.mjs
-var trimBase9 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
+var trimBase10 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
 var BellSeenClientError = class extends Error {
 };
 async function call5(path, method, body, { token, signupBase, fetch: fetch2 = globalThis.fetch }) {
   if (!token || !signupBase) throw new BellSeenClientError("not signed in");
-  const res = await fetch2(trimBase9(signupBase) + path, {
+  const res = await fetch2(trimBase10(signupBase) + path, {
     method,
     headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
     ...body ? { body: JSON.stringify(body) } : {}
@@ -19833,9 +20501,9 @@ function canonicalType(type) {
 // membership/member-activity.mjs
 var CONTENT_TYPES2 = /* @__PURE__ */ new Set(["post", "project", "prompt", "share"]);
 var MAX_NAME_LEN = 80;
-var SLUG_RE2 = /^[a-z0-9-]+$/;
+var SLUG_RE3 = /^[a-z0-9-]+$/;
 var SHARE_SLUG_RE = /^[a-z0-9-]+\/[a-z0-9-]+$/;
-var slugOk = (type, slug) => (type === "share" ? SHARE_SLUG_RE : SLUG_RE2).test(slug);
+var slugOk = (type, slug) => (type === "share" ? SHARE_SLUG_RE : SLUG_RE3).test(slug);
 function emptyActivity() {
   return { favorites: [], collections: [], updatedAt: null };
 }
@@ -19890,207 +20558,6 @@ function filterActivity(activity, types2) {
   a.favorites = a.favorites.filter((f) => allow.has(f.type));
   a.collections = a.collections.map((c) => ({ ...c, items: c.items.filter((it) => allow.has(it.type)) }));
   return a;
-}
-
-// client/src/member-admin-client.mjs
-var trimBase10 = (signupBase) => String(signupBase || "").replace(/\/$/, "");
-var AdminClientError = class extends Error {
-};
-async function getRosterStatuses({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/statuses", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + token }
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `admin statuses request failed (${res.status})`);
-  return { statuses: data?.statuses ?? {}, tiers: data?.tiers ?? {}, logins: data?.logins ?? {}, pendingGrants: data?.pendingGrants ?? {} };
-}
-async function getOverridesMaps({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/overrides", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + token }
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `admin overrides request failed (${res.status})`);
-  return { bans: data?.bans ?? { bans: [] }, grandfathered: data?.grandfathered ?? { grandfathered: [] } };
-}
-async function getAuthorTargets({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/author/targets", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + token }
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `author targets request failed (${res.status})`);
-  return Array.isArray(data?.members) ? data.members : [];
-}
-async function getDiscordChannels({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/discord-channels", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + token }
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `discord channels request failed (${res.status})`);
-  return data?.channels ?? [];
-}
-async function triggerAdminOp({ token, signupBase, fetch: fetch2 = globalThis.fetch, action, params }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/ops", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify(params ? { action, params } : { action })
-    // SOW-055: category-migrate carries params
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `operation failed (${res.status})`);
-  return data;
-}
-async function postAdminGovernance({ token, signupBase, fetch: fetch2 = globalThis.fetch, action, payload = {} }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/author", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...payload, action })
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `governance action failed (${res.status})`);
-  return data ?? {};
-}
-async function getCouponUsage({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/coupon-usage", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + token }
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `coupon usage request failed (${res.status})`);
-  return { usage: data?.usage ?? {}, configFresh: data?.configFresh ?? false };
-}
-async function getCouponPool({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/coupon-pool", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + token }
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `coupon pool request failed (${res.status})`);
-  return { coupons: Array.isArray(data?.coupons) ? data.coupons : [] };
-}
-async function getSponsorInquiries({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/sponsor-inquiries", {
-    method: "GET",
-    headers: { Authorization: "Bearer " + token }
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `sponsor inquiry request failed (${res.status})`);
-  return { ok: true, inquiries: Array.isArray(data?.inquiries) ? data.inquiries : [] };
-}
-async function inviteAdminRequest({ token, signupBase, method = "GET", body = null, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/invites", {
-    method,
-    headers: { Authorization: "Bearer " + token, ...body ? { "Content-Type": "application/json" } : {} },
-    ...body ? { body: JSON.stringify(body) } : {}
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `invite request failed (${res.status})`);
-  return data;
-}
-async function getSyndicationQueue({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/syndication", { method: "GET", headers: { Authorization: "Bearer " + token } });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `syndication queue request failed (${res.status})`);
-  return data;
-}
-async function getSocialQueue({ token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/social-queue", { method: "GET", headers: { Authorization: "Bearer " + token } });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `social queue request failed (${res.status})`);
-  return data;
-}
-async function socialQueueAction({ action, id, token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/social-queue", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ action, id })
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `social queue action failed (${res.status})`);
-  return data;
-}
-async function newsItemDecide({ action, guid: guid3, token, signupBase, fetch: fetch2 = globalThis.fetch }) {
-  if (!token || !signupBase) throw new AdminClientError("not signed in");
-  const res = await fetch2(trimBase10(signupBase) + "/membership/admin/news-item", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ action, guid: guid3 })
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-  }
-  if (!res.ok) throw new AdminClientError(data?.message || data?.error || `news story ${action} failed (${res.status})`);
-  return data;
 }
 
 // client/src/operations-member.mjs
@@ -20392,336 +20859,6 @@ async function getDiscordLinkStatus(ctx) {
 async function getOnboardingStatus(ctx) {
   const token = ctx.store?.get?.("githubToken");
   return { appMode: false, mode: "hosted", signedIn: !!token, forkReady: true, installReady: true, activeStep: token ? "ready" : "signin", ready: !!token, reachedGithub: true };
-}
-
-// membership/tiers.mjs
-var TIER = Object.freeze({
-  none: "none",
-  // not paid, or paid for something we cannot identify (see tierForPrice)
-  member: "member",
-  // Network Member: $5 monthly / $50 annual
-  creator: "creator"
-  // Content Creator: $15 monthly / $150 annual
-});
-var TIER_LABEL = Object.freeze({
-  [TIER.none]: "",
-  // sow-323: renamed from "Network Member" on 2026-09-12, when the owner collapsed the two paid plans into one.
-  [TIER.member]: "Network Supporter",
-  // Kept, and still accurate: nothing sells or applies for this tier any more, but a superadmin grants it (it
-  // carries the Discord Creator badge; sow-458 retired the editorial review it used to waive), and staff resolve to it.
-  // It names an internal trust level now, not a plan, so it should not appear in copy a visitor reads.
-  [TIER.creator]: "Curator"
-});
-var RANK2 = Object.freeze({ [TIER.none]: 0, [TIER.member]: 1, [TIER.creator]: 2 });
-var isTier = (t) => Object.prototype.hasOwnProperty.call(RANK2, t);
-
-// membership/checkout-prices.mjs
-var BILLING_PERIODS = Object.freeze(["monthly", "annual"]);
-var PRICE_ENV = Object.freeze({
-  [TIER.member]: Object.freeze({ monthly: "STRIPE_PRICE_MEMBER_MONTHLY", annual: "STRIPE_PRICE_MEMBER_ANNUAL" }),
-  [TIER.creator]: Object.freeze({ monthly: "STRIPE_PRICE_CREATOR_MONTHLY", annual: "STRIPE_PRICE_CREATOR_ANNUAL" })
-});
-
-// membership/tier-gate.mjs
-var PAID_GRANT_TIERS = Object.freeze([TIER.member, TIER.creator]);
-function grantTier(grant) {
-  const t = grant?.tier;
-  return isTier(t) && t !== TIER.none ? t : TIER.member;
-}
-function resolveEffectiveTier({ source, status, stripeTier = TIER.none, grant = null } = {}) {
-  switch (source) {
-    case "ban":
-      return TIER.none;
-    case "staff":
-      return TIER.creator;
-    case "grandfather":
-      return grantTier(grant);
-    case "stripe":
-      return status === "paid" && isTier(stripeTier) ? stripeTier : TIER.none;
-    default:
-      return TIER.none;
-  }
-}
-
-// membership/superadmin-roster.mjs
-var COUPON_REASON_RE = /^coupon:([A-Z0-9]{3,32})$/;
-function daysUntil(until, now) {
-  if (until === void 0 || until === null || String(until).trim() === "") return null;
-  const d = new Date(until);
-  if (Number.isNaN(d.getTime())) return null;
-  return Math.ceil((d.getTime() - now.getTime()) / 864e5);
-}
-function buildRoster({ roles, bans, grandfathered, membersIndex, stripeStatuses, stripeLogins, stripeTiers, pendingGrants } = {}, now = /* @__PURE__ */ new Date()) {
-  const roleMap = rolesFromParsed2(roles);
-  const roleLogins = roleLoginsFromParsed(roles);
-  const banMap = bansFromParsed(bans);
-  const gfMap = grandfathersFromParsed(grandfathered);
-  const idx = membersIndexFromParsed(membersIndex);
-  const stripe = stripeStatuses && typeof stripeStatuses === "object" ? stripeStatuses : {};
-  const stripeLoginMap = stripeLogins && typeof stripeLogins === "object" ? stripeLogins : {};
-  const stripeTierMap = stripeTiers && typeof stripeTiers === "object" ? stripeTiers : {};
-  const pendingMap = pendingGrants && typeof pendingGrants === "object" ? pendingGrants : {};
-  const overrides = { bans: banMap, grandfathers: gfMap, roles: roleMap };
-  const ids = /* @__PURE__ */ new Set([...idx.keys(), ...roleMap.keys(), ...banMap.keys(), ...gfMap.keys(), ...Object.keys(stripe), ...Object.keys(pendingMap)]);
-  const roster = [...ids].map((id) => {
-    const derived = stripe[id] || "unknown";
-    const eff = effectiveStatus(id, derived, overrides, now);
-    const gf = gfMap.get(id);
-    const tier = resolveEffectiveTier({ source: eff.source, status: eff.status, stripeTier: stripeTierMap[id] ?? TIER.none, grant: gf ?? null });
-    const grantReason = gf?.reason ?? null;
-    const couponCode = typeof grantReason === "string" ? grantReason.match(COUPON_REASON_RE)?.[1] ?? null : null;
-    const pend = pendingMap[id];
-    const pendingGrant = pend && !(typeof gf?.reason === "string" && gf.reason.startsWith("coupon:")) ? { code: pend.code ?? null, until: pend.until ?? null, tier: pend.tier ?? null } : null;
-    return {
-      githubId: id,
-      // SOW-091: resolve the display username through every known source before falling back to the raw id, so a
-      // staff member (roles login) or a paid/trial member with no published content (Stripe github_login) is named.
-      username: idx.get(id) || banMap.get(id)?.login || gf?.login || roleLogins.get(id) || stripeLoginMap[id] || null,
-      role: roleOf2(id, roleMap),
-      banned: isBanned(id, banMap),
-      grandfathered: grandfatherActive(id, gfMap, now),
-      grandfatherUntil: gf?.until ?? null,
-      expiresInDays: daysUntil(gf?.until, now),
-      // sow-229: derived days to expiry (null = permanent / none), for the expiry treatment
-      tier,
-      // sow-229: none | member | creator (fail closed to none)
-      grantReason,
-      // sow-229: the raw grant reason
-      couponCode,
-      // sow-229: the coupon code parsed from a `coupon:<CODE>` reason, else null
-      pendingGrant,
-      // sow-229: { code, until, tier } | null — redeemed in KV, not yet folded into git (annotation only)
-      stripeStatus: stripe[id] || null,
-      // the raw Stripe-derived tier (null when the admin endpoint was not consulted)
-      status: eff.status,
-      // banned | paid | trialing | expired | cancelled | none | unknown
-      source: eff.source
-      // ban | staff | grandfather | stripe
-    };
-  });
-  const band = (r) => r.role !== ROLE2.member ? 0 : r.grandfathered ? 1 : r.banned ? 2 : 3;
-  roster.sort((a, b) => band(a) - band(b) || String(a.username || a.githubId).localeCompare(String(b.username || b.githubId)));
-  const summary = {
-    total: roster.length,
-    staff: roster.filter((r) => r.role !== ROLE2.member).length,
-    grandfathered: roster.filter((r) => r.grandfathered).length,
-    banned: roster.filter((r) => r.banned).length,
-    members: roster.filter((r) => r.role === ROLE2.member && !r.grandfathered && !r.banned).length
-  };
-  return { roster, summary };
-}
-
-// client/src/account-ops.mjs
-var SITE_BASE = globalThis.process?.env?.GBTI_SITE_BASE || "https://gbti.network";
-var BILLING_PORTAL = globalThis.process?.env?.GBTI_BILLING_PORTAL || "https://billing.stripe.com/p/login/cN23cvdQF4b0eTC000";
-function getBilling(ctx) {
-  return {
-    portal: BILLING_PORTAL,
-    status: ctx.store?.get("status") ?? null,
-    // cached derived status, when present
-    note: "Manage your membership (update card, cancel, invoices) in the Stripe customer portal."
-  };
-}
-function getReferral(ctx) {
-  const id = ctx.identity?.();
-  const code = id?.githubId ?? null;
-  return {
-    code,
-    link: code ? `${SITE_BASE}/membership/?ref=${code}` : null,
-    // the membership page records ?ref on arrival; /join was a 404 until the site redirect added 2026-10-08
-    invitePct: "10%",
-    connectOnboarding: `${SIGNUP_BASE}/referral/connect/start`,
-    terms: `${SITE_BASE}/referral-terms/`,
-    note: "Share your invite link to earn a flat 10% lifetime commission on every member who joins through it. You also earn from your published work: 30% when it is the first content that brought a member in, and 10% when it is the last. Earnings and payout status appear here once payouts are enabled."
-  };
-}
-
-// membership/invites.mjs
-var INVITE_STATE = Object.freeze({
-  issued: "issued",
-  redeemed: "redeemed",
-  revoked: "revoked",
-  expired: "expired",
-  claim_pending: "claim_pending",
-  // sow-427: a claim pull request is open for the prepared listing
-  claimed: "claimed",
-  // sow-427: the prepared listing was published under the claimant's name
-  unknown: "unknown"
-  // a malformed or missing record: never redeemable
-});
-var LANDER_BY_TIER = Object.freeze({
-  member: "/member-invite/",
-  creator: "/curator-invite/"
-});
-var LANDER_BY_CAMPAIGN = Object.freeze({
-  CODEABLEYEAR: "/codeable-invite/"
-});
-var DESTINATION_BY_CAMPAIGN = Object.freeze({
-  YOUTUBE2026: "/articles/100-wordpress-youtube-channels-to-subscribe-to-in-2026/"
-});
-
-// membership/prepared-listings-shared.mjs
-var SLUG_RE3 = new RegExp(`^${SLUG_PATTERN}$`);
-var PREPARABLE_TYPES = Object.freeze(["project", "prompt"]);
-var PROJECT_IMAGE_FIELDS = Object.freeze(["icon", "iconLarge", "banner", "featuredImage"]);
-var TYPE_IMAGE_FIELDS = Object.freeze({
-  project: PROJECT_IMAGE_FIELDS,
-  prompt: Object.freeze(["image"])
-});
-var LISTING_STATE = Object.freeze({
-  prepared: "prepared",
-  revoked: "revoked",
-  publishing: "publishing",
-  claimed: "claimed",
-  unknown: "unknown"
-});
-
-// client/src/operations-admin.mjs
-async function getOverridesRoster(ctx) {
-  const { rolesParsed, readText } = await requireAdmin(ctx);
-  const token = ctx.store?.get?.("githubToken");
-  const fetch2 = ctx.fetch ?? globalThis.fetch;
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  let bansParsed;
-  let gfParsed;
-  try {
-    const o = await getOverridesMaps({ token, signupBase: SIGNUP_BASE, fetch: fetch2 });
-    bansParsed = o.bans;
-    gfParsed = o.grandfathered;
-  } catch (err) {
-    throw new OperationError(
-      "overrides-unavailable",
-      `could not load ban/grandfather state from the Worker (${err?.message ?? err}). The roster is not rendered rather than shown wrong.`
-    );
-  }
-  const idxParsed = index_vite_proxy_tmp_default.load(await readText("house/members-index.yml")) || {};
-  let stripeStatuses = null;
-  let stripeLogins = null;
-  let stripeTiers = null;
-  let pendingGrants = null;
-  try {
-    const r = await getRosterStatuses({ token, signupBase: SIGNUP_BASE, fetch: fetch2 });
-    stripeStatuses = r?.statuses ?? null;
-    stripeLogins = r?.logins ?? null;
-    stripeTiers = r?.tiers ?? null;
-    pendingGrants = r?.pendingGrants ?? null;
-  } catch {
-    stripeStatuses = null;
-    stripeLogins = null;
-    stripeTiers = null;
-    pendingGrants = null;
-  }
-  return buildRoster({ roles: rolesParsed, bans: bansParsed, grandfathered: gfParsed, membersIndex: idxParsed, stripeStatuses, stripeLogins, stripeTiers, pendingGrants });
-}
-async function getOpenPulls(ctx) {
-  await requireAdmin(ctx);
-  const repo = requireRepo(ctx);
-  return { pulls: await repo.listOpenPulls() };
-}
-async function listDiscordChannels(ctx) {
-  const token = ctx.store?.get?.("githubToken");
-  const channels = await getDiscordChannels({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
-  return { channels };
-}
-async function listAuthorTargets(ctx) {
-  let role = null;
-  try {
-    ({ role } = await requireAdmin(ctx));
-  } catch {
-    return { members: [] };
-  }
-  if (role !== "superadmin") return { members: [] };
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  try {
-    const members = await getAuthorTargets({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
-    return { members };
-  } catch (err) {
-    throw new OperationError("admin-op-failed", err?.message || "could not read the member list");
-  }
-}
-async function getCouponUsageOp(ctx) {
-  await requireAdmin(ctx);
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  try {
-    return await getCouponUsage({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
-  } catch (err) {
-    throw new OperationError("admin-op-failed", err?.message || "could not read coupon usage");
-  }
-}
-async function listInvitesOp(ctx) {
-  await requireAdmin(ctx);
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  try {
-    return await inviteAdminRequest({ token, signupBase: SIGNUP_BASE, method: "GET", fetch: ctx.fetch ?? globalThis.fetch });
-  } catch (err) {
-    throw new OperationError("admin-op-failed", err?.message || "could not list invites");
-  }
-}
-async function createInviteOp(ctx, body = {}) {
-  await requireAdmin(ctx);
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  if (!body?.campaign) throw new OperationError("bad-request", "a campaign is required");
-  try {
-    return await inviteAdminRequest({ token, signupBase: SIGNUP_BASE, method: "POST", body, fetch: ctx.fetch ?? globalThis.fetch });
-  } catch (err) {
-    throw new OperationError("admin-op-failed", err?.message || "could not mint the invite");
-  }
-}
-async function updateInviteOp(ctx, body = {}) {
-  await requireAdmin(ctx);
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  if (!body?.code) throw new OperationError("bad-request", "an invite code is required");
-  try {
-    return await inviteAdminRequest({ token, signupBase: SIGNUP_BASE, method: "PATCH", body, fetch: ctx.fetch ?? globalThis.fetch });
-  } catch (err) {
-    throw new OperationError("admin-op-failed", err?.message || "could not update the invite");
-  }
-}
-async function refreshCouponUntil(ctx) {
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) return { couponUntil: null };
-  const { status, couponUntil } = await fetchStripeStatus({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
-  if (status === "unknown") throw new OperationError("oracle-unreachable", "the membership oracle did not answer");
-  ctx.store?.set?.({ couponUntil: couponUntil ?? null });
-  return { couponUntil: couponUntil ?? null };
-}
-async function governanceAdminOp(ctx, body = {}) {
-  await requireAdmin(ctx);
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  const { action, ...payload } = body ?? {};
-  let r;
-  try {
-    r = await postAdminGovernance({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch, action, payload });
-  } catch (err) {
-    throw new OperationError("admin-op-failed", err?.message || "the governance action failed");
-  }
-  if (r?.noop) return { changed: false, noop: true, message: r.message || `no change (${action})` };
-  return {
-    changed: true,
-    prNumber: r?.number ?? null,
-    prUrl: r?.html_url ?? null,
-    // sow-425: whether the pull request merges on its own (a superadmin's edit does, sow-108). The Worker reports it;
-    // dropping it here made every extension admin save read "awaiting review". Absent stays absent, so an older
-    // Worker keeps the review wording (houseEditAck says "merges automatically" only on an explicit true).
-    ...typeof r?.autoMerge === "boolean" ? { autoMerge: r.autoMerge } : {},
-    ...r?.kvWritten === void 0 ? {} : { kvWritten: r.kvWritten, kvReason: r.kvReason ?? null }
-  };
-}
-async function triggerAdminOp2(ctx, { action, params } = {}) {
-  await requireAdmin(ctx);
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) throw new OperationError("not-authenticated", "sign in first");
-  try {
-    return await triggerAdminOp({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch, action, params });
-  } catch (err) {
-    throw new OperationError("admin-op-failed", err?.message || "could not trigger the operation");
-  }
 }
 
 // membership/community-shared.mjs

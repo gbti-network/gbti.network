@@ -13,6 +13,9 @@ import { mergeCommentEchoes } from '../../membership/comment-echo.mjs';
 import { SIGNUP_BASE } from './signup-base.mjs';
 import { NETWORK_CONTENT_PATH_RE, OperationError, isNetworkContentPath, membershipOf, requireIdentity, requireSuperadminForHouse } from './operations-core.mjs';
 import { skillFileBeside } from './skill-file.mjs'; // sow-109: a skill's SKILL.md opens with it
+import { schemaFor } from './schemas.mjs';
+import { readImagesArg, checkImagesForItem, isVideoName, VIDEO_ADVICE, IMAGE_FIELDS } from './agent-images.mjs'; // sow-509
+import { imageRuleFor } from './image-requirements.mjs';
 import { decryptMemberAsset } from './operations-drafts.mjs'; // sow-109 Phase 7: a members-only skill's file (used only inside a function, so the circular import is safe)
 
 // SOW-145: `scope` selects which folder the WorkBench lists. 'member' (default) lists the caller's own
@@ -273,17 +276,68 @@ async function getContentItemFile(ctx, { path } = {}) {
 }
 
 
-/** Validate WITHOUT publishing. Never throws on a content error: returns { valid:false, ... } so a UI/agent can show it. */
-export function validateContent(ctx, { type, input, body } = {}) {
+/**
+ * sow-509 (Stefano, point 7): the keys of `input` the schema does not know. zod drops them silently, so a misspelled
+ * field used to validate as `valid: true` and vanish on publish.
+ */
+export function unknownFieldWarnings(type, input) {
+  const schema = schemaFor(type === 'product' ? 'project' : type);
+  const shape = schema?.shape;
+  if (!shape || !input || typeof input !== 'object') return [];
+  const label = type === 'post' ? 'an article' : type === 'prompt' ? 'a prompt' : 'a project';
+  return Object.keys(input).filter((k) => !(k in shape)).map((k) => ({
+    field: k, message: `"${k}" is not a field for ${label}, so it would be dropped. Call list_fields for the fields ${label} takes.`,
+  }));
+}
+
+/** sow-509 (Stefano, point 9): a video file where an image goes is refused (the build fails on any committed video); a
+ *  raw <video> tag is removed by the page sanitizer, so it is a warning. Returns { errors, warnings }. */
+export function videoProblems(input, body) {
+  const errors = [];
+  const warnings = [];
+  for (const k of IMAGE_FIELDS) {
+    const vals = k === 'gallery' ? (Array.isArray(input?.gallery) ? input.gallery.map((g) => (typeof g === 'string' ? g : g?.src)) : []) : [input?.[k]];
+    for (const v of vals) if (typeof v === 'string' && isVideoName(v)) errors.push(`${k} is a video file (${v}). ${VIDEO_ADVICE}`);
+  }
+  for (const m of String(body ?? '').matchAll(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g)) {
+    if (isVideoName(m[1])) errors.push(`The body shows a video file as an image (${m[1]}). ${VIDEO_ADVICE}`);
+  }
+  if (/<video[\s>]/i.test(String(body ?? ''))) warnings.push({ field: 'body', message: `A <video> tag is removed when the page is built, so it shows nothing. ${VIDEO_ADVICE}` });
+  return { errors, warnings };
+}
+
+/** Validate WITHOUT publishing. Never throws on a content error: returns { valid:false, ... } so a UI/agent can show it.
+ *  sow-509: also warns on unknown fields, refuses video files, and checks any `images` against the per-type image rules. */
+export function validateContent(ctx, { type, input, body, images } = {}) {
   const id = requireIdentity(ctx);
+  const extra = [...unknownFieldWarnings(type, input)];
+  const video = videoProblems(input, body);
+  extra.push(...video.warnings);
+  const imageErrors = [...video.errors];
+  if (images != null) {
+    try {
+      const read = readImagesArg(ctx, images);
+      const checks = checkImagesForItem(type, input, body, read);
+      imageErrors.push(...checks.errors, ...checks.publishErrors);
+      extra.push(...checks.warnings.map((message) => ({ field: 'images', message })));
+    } catch (err) {
+      imageErrors.push(err.message);
+    }
+  }
   try {
     const built = buildContentFile({ type, username: id.username, input, body });
+    if (imageErrors.length) return { valid: false, path: built.path, error: imageErrors.join(' '), ...(extra.length ? { warnings: extra } : {}) };
     // sow-453: component blocks are checked too, as WARNINGS (a valid file stays valid), so an agent can fix them.
-    const warnings = checkComponentBlocks(body);
+    const warnings = [...checkComponentBlocks(body), ...extra];
     return warnings.length ? { valid: true, path: built.path, warnings } : { valid: true, path: built.path };
   } catch (err) {
-    if (err instanceof ContentValidationError) return { valid: false, error: err.message, issues: err.issues };
-    return { valid: false, error: err.message };
+    // sow-509: a missing required image names what it should be, not only that it is missing.
+    const hints = (err?.issues || []).map((i) => imageRuleFor(type, String(i?.path?.[0] ?? '')))
+      .filter(Boolean).map((r) => r.text);
+    const more = { ...(hints.length ? { hints: [...new Set(hints)] } : {}), ...(extra.length ? { warnings: extra } : {}) };
+    const error = [err.message, ...imageErrors].join(' ');
+    if (err instanceof ContentValidationError) return { valid: false, error, issues: err.issues, ...more };
+    return { valid: false, error, ...more };
   }
 }
 

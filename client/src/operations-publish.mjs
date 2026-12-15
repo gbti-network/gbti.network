@@ -20,6 +20,8 @@ import { SIGNUP_BASE } from './signup-base.mjs';
 import { hostedAuthor, hostedItemId, hostedPublishFiles } from './hosted-publish.mjs';
 import { NETWORK_CONTENT_PATH_RE, OperationError, isNetworkContentPath, membershipOf, requireIdentity, requireRepo, requireSuperadminForHouse } from './operations-core.mjs';
 import { AUTHOR_NOTE_TYPES } from './operations-read.mjs';
+import { imageFilesForPublish, clearStagedImages } from './agent-images.mjs'; // sow-509: a member's images publish with the item
+import { SITE_BASE } from './account-ops.mjs';
 
 /** Build + publish a content change as (or into) a PR through the gate. */
 // SOW-112: the TRUE permalink rename. One PR moves the item to the new slug (redirectFrom carries the old
@@ -351,7 +353,11 @@ export async function publish(ctx, { type, input, body, title, authorNote, path,
   }
   // sow-458: an item that stops being members-only drops its old encrypted body in the same pull request.
   const staleEnc = renaming ? [] : staleEncDeletes(priorFm?.encryptedBody, plan, built);
-  const files = (plan ? plan.files : [{ path: built.path, content: built.markdown }]).concat(introFile ? [introFile] : []).concat(skillPlan.files).concat(renameFiles).concat(staleEnc);
+  // sow-509: every image the item uses rides in the same pull request: staged bytes are committed into the item's own
+  // images/ folder, an image already there is skipped, and anything else refuses BEFORE a pull request opens (Astro's
+  // image() has to resolve, so a missing file would red main). The rule is the website's (planPublishImageFiles).
+  const imagePlan = await imageFilesForPublish(ctx, repo, { type, built, body, origin, renaming });
+  const files = (plan ? plan.files : [{ path: built.path, content: built.markdown }]).concat(introFile ? [introFile] : []).concat(skillPlan.files).concat(renameFiles).concat(staleEnc).concat(imagePlan.files);
   const r = await hostedAuthor({
     token: ctx.store?.get?.('githubToken'), itemId: hostedItemId(built.type, renaming ? origin.oldSlug : built.slug),
     files, title: ttl, signupBase: SIGNUP_BASE, fetchImpl: ctx.fetch ?? globalThis.fetch,
@@ -369,7 +375,12 @@ export async function publish(ctx, { type, input, body, title, authorNote, path,
       });
     } catch { /* see above */ }
   }
-  return renaming ? { ...r, renamed: { from: origin.oldSlug, to: built.slug } } : r;
+  await clearStagedImages(ctx, imagePlan.staged); // sow-509: the bytes are committed now; best-effort, like the draft delete
+  // sow-509 (Stefano, point 8): where it will be live once the pull request merges and the site rebuilds (2 to 3 minutes).
+  const base = RENAME_URL_BASE[built.type] || RENAME_URL_BASE[type];
+  const liveUrl = base && built.slug ? `${SITE_BASE}${base}/${built.slug}/` : null;
+  const out = { ...r, ...(liveUrl ? { liveUrl } : {}), ...(imagePlan.files.length ? { imagesCommitted: imagePlan.files.filter((f) => f.contentBase64).map((f) => f.path) } : {}) };
+  return renaming ? { ...out, renamed: { from: origin.oldSlug, to: built.slug } } : out;
 }
 
 
