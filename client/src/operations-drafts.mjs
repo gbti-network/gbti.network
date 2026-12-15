@@ -16,7 +16,7 @@ import { SIGNUP_BASE } from './signup-base.mjs';
 import { workerListDrafts, workerPutDraft, workerDeleteDraft } from './drafts-client.mjs';
 import { workerListRepoDrafts } from './repo-drafts-client.mjs';
 import { mergeRepoDrafts } from './repo-drafts-core.mjs';
-import { OperationError, membershipOf, requireIdentity } from './operations-core.mjs';
+import { OperationError, membershipOf, requireIdentity, isNetworkContentPath } from './operations-core.mjs';
 import { publish, renameOriginOf, setOwnContentStatus } from './operations-publish.mjs';
 import { skillFileBesideItem } from './operations-read.mjs';
 import { readImagesArg, checkImagesForItem, stageItemImages } from './agent-images.mjs'; // sow-509
@@ -191,6 +191,23 @@ export async function listDrafts(ctx, { type } = {}) {
 }
 
 
+/**
+ * The stored draft a request means. A superadmin's list holds their own drafts AND the network's shared ones
+ * (sow-489, members/gbtilabs/...), so one type and slug can name two records. `path` decides; without it, two
+ * matches are refused rather than guessed, because a guess can publish the wrong item or file it in the wrong
+ * folder. A record saved without a path is the member's own, at its usual path.
+ */
+export function pickDraftRecord(recs, { type, slug, path } = {}, username) {
+  const same = (recs ?? []).filter((r) => r?.type === type && r?.slug === slug);
+  const pathOf = (r) => { if (r.path) return r.path; try { return contentPath(r.type, username, r.slug); } catch { return null; } };
+  if (path) return same.find((r) => pathOf(r) === path) ?? null;
+  if (same.length > 1) {
+    throw new OperationError('ambiguous', `Two drafts are saved as ${type}/${slug}: ${same.map(pathOf).join(' and ')}. Pass the path of the one you mean.`);
+  }
+  return same[0] ?? null;
+}
+
+
 /** Read one draft (frontmatter + body) for the editor prefill: a staged draft from the private store, or a
  *  committed repo draft, whose members-only body is decrypted so a re-save never replaces it with a stub. */
 export async function readDraft(ctx, { type, slug, store, path: repoPath } = {}) {
@@ -219,7 +236,7 @@ export async function readDraft(ctx, { type, slug, store, path: repoPath } = {})
   // SOW-157: a staged draft's restore state (frontmatter + plain body) comes straight from the store record.
   const opts = { token: ctx.store?.get?.('githubToken'), signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch };
   const { drafts: recs } = await workerListDrafts(opts);
-  const rec = (recs ?? []).find((r) => r.type === type && r.slug === slug);
+  const rec = pickDraftRecord(recs, { type, slug, path: repoPath }, id.username);
   if (!rec) throw new OperationError('not-found', 'no such draft');
   let recPath = rec.path;
   if (!recPath) { try { recPath = contentPath(type, id.username, slug); } catch { recPath = null; } }
@@ -261,7 +278,7 @@ export async function publishDraft(ctx, { type, slug, title, store, path } = {})
   }
   const opts = { token: ctx.store?.get?.('githubToken'), signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch };
   const { drafts: recs } = await workerListDrafts(opts);
-  const rec = (recs ?? []).find((r) => r.type === type && r.slug === slug);
+  const rec = pickDraftRecord(recs, { type, slug, path }, id.username);
   if (!rec) throw new OperationError('not-found', 'no such draft');
   // Publishing IS the publish event, so the status is forced to published. A staged record can carry
   // status: draft (an explicit draft save, or a record written before SOW-106 made published the default), and
@@ -271,7 +288,10 @@ export async function publishDraft(ctx, { type, slug, title, store, path } = {})
     type, input: { ...(rec.frontmatter ?? {}), status: 'published' }, body: rec.body ?? '', title,
     ...(typeof rec.skillFile === 'string' ? { skillFile: rec.skillFile } : {}), // sow-109: a skill's file publishes with it
     ...(typeof rec.authorNote === 'string' && rec.authorNote.trim() ? { authorNote: rec.authorNote } : {}), // sow-509: the note saved with the draft
-    ...(rec.pendingSlug && rec.path ? { path: rec.path } : {}), // a pending rename applies at the publish event (SOW-112)
+    // A pending rename applies at the publish event (SOW-112). A network draft (sow-489, shared by the superadmins)
+    // always carries its path: publish() reads members/gbtilabs/ from it as network content, and without it the
+    // item was built into the CALLER's own folder under their name.
+    ...(rec.path && (rec.pendingSlug || isNetworkContentPath(rec.path)) ? { path: rec.path } : {}),
   });
   try { await workerDeleteDraft({ type, slug, ...(rec.path ? { path: rec.path } : {}), ...opts }); } catch { /* best-effort; a stale staged copy is harmless */ }
   return { ...r, ok: true, hosted: true };

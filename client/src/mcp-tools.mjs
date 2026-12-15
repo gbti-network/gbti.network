@@ -91,20 +91,31 @@ const SKILL_FILE_PARAM = { type: 'string', description: 'A skill\'s whole SKILL.
 //
 // FAIL SAFE: when the row cannot be identified, the caller gets a typed error rather than a guessed store.
 // An unresolvable discard must be a no-op with a message, never a silent delete of the wrong record.
-async function resolveDraftRow(ctx, { type, slug }) {
+async function resolveDraftRow(ctx, { type, slug, path }) {
+  let rows;
   try {
     const { drafts } = await listDrafts(ctx, { type });
-    return (Array.isArray(drafts) ? drafts : []).find((d) => d?.type === type && d?.slug === slug) ?? null;
+    rows = (Array.isArray(drafts) ? drafts : []).filter((d) => d?.type === type && d?.slug === slug);
   } catch {
     return null; // a listing failure must not silently guess a store
   }
+  if (path) return rows.find((d) => d?.path === path) ?? null;
+  // A superadmin's list holds their own drafts and the network's shared ones (sow-489), so one type and slug can name
+  // two drafts. Refuse rather than act on whichever was saved last.
+  if (rows.length > 1) {
+    throw new OperationError('ambiguous', `Two drafts are saved as ${type}/${slug}: ${rows.map((d) => d.path).join(' and ')}. Call this again with the path of the one you mean.`);
+  }
+  return rows[0] ?? null;
 }
+
+// The `path` a draft tool takes when one type and slug names two drafts (a superadmin's own and the network's shared one).
+const DRAFT_PATH_PARAM = { type: 'string', description: "Only when list_drafts shows two drafts with this type and slug (yours and the network's under members/gbtilabs/): the path of the one you mean." };
 
 /** The { store, path } to act with, resolved from the live row. Throws `not-found` when it cannot be resolved. */
 async function draftTarget(ctx, args, { require: mustResolve = true } = {}) {
   const type = args?.type;
   const slug = args?.slug;
-  const row = await resolveDraftRow(ctx, { type, slug });
+  const row = await resolveDraftRow(ctx, { type, slug, path: args?.path });
   if (!row && mustResolve) {
     throw new OperationError('not-found', `no draft found for ${type}/${slug}. Call list_drafts to see what exists; refusing to act on an unidentified draft.`);
   }
@@ -237,7 +248,7 @@ export const TOOLS = [
   {
     name: 'read_draft',
     description: 'Read one draft (frontmatter, body and any authorNote) by `type` and `slug`, so you can revise it before publishing. state says it is not live; frontmatter.status is only the status it will publish with.',
-    inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' } }, ['type', 'slug']),
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' }, path: DRAFT_PATH_PARAM }, ['type', 'slug']),
     handler: async (ctx, args) => {
       const target = await draftTarget(ctx, args);
       const r = await readDraft(ctx, target);
@@ -246,14 +257,14 @@ export const TOOLS = [
   },
   {
     name: 'publish_draft',
-    description: 'Publish a staged draft: opens the gated pull request from the draft branch it is already on. Paid-only, like every publish.',
-    inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' }, title: { type: 'string' } }, ['type', 'slug']),
+    description: "Publish a saved draft to the network, through the same publish as publish_content. Paid-only, like every publish. A draft of the network's content (a path under members/gbtilabs/, superadmins only) publishes as network content.",
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' }, title: { type: 'string' }, path: DRAFT_PATH_PARAM }, ['type', 'slug']),
     handler: async (ctx, args) => publishDraft(ctx, { ...(await draftTarget(ctx, args)), title: args?.title }),
   },
   {
     name: 'discard_draft',
-    description: 'Discard a staged draft and delete its branch. Refused while the draft has an open pull request: withdraw the pull request first. This is not reversible, so confirm with the member before calling it.',
-    inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' } }, ['type', 'slug']),
+    description: 'Discard a saved draft: its private copy is deleted. A draft committed to the network as a draft cannot be discarded here. This is not reversible, so confirm with the member before calling it.',
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' }, path: DRAFT_PATH_PARAM }, ['type', 'slug']),
     handler: async (ctx, args) => discardDraft(ctx, await draftTarget(ctx, args)),
   },
   {

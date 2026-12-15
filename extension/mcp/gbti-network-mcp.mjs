@@ -20497,11 +20497,14 @@ async function publish(ctx2, { type, input, body, title, authorNote, path: path5
     signupBase: SIGNUP_BASE,
     fetchImpl: ctx2.fetch ?? globalThis.fetch
   });
-  for (const staleSlug of [...new Set([built.slug, renaming ? origin.oldSlug : null].filter(Boolean))]) {
+  const stale = [{ slug: built.slug, path: built.path }];
+  if (renaming && origin.oldSlug && origin.oldSlug !== built.slug) stale.push({ slug: origin.oldSlug, path: origin.oldPath });
+  for (const { slug: staleSlug, path: stalePath } of stale) {
     try {
       await workerDeleteDraft({
         type,
         slug: staleSlug,
+        ...stalePath ? { path: stalePath } : {},
         token: ctx2.store?.get?.("githubToken"),
         signupBase: SIGNUP_BASE,
         fetch: ctx2.fetch ?? globalThis.fetch
@@ -20749,6 +20752,22 @@ async function listDrafts(ctx2, { type } = {}) {
   }
   return foldRepoDrafts(ctx2, drafts, type);
 }
+function pickDraftRecord(recs, { type, slug, path: path5 } = {}, username) {
+  const same = (recs ?? []).filter((r) => r?.type === type && r?.slug === slug);
+  const pathOf = (r) => {
+    if (r.path) return r.path;
+    try {
+      return contentPath(r.type, username, r.slug);
+    } catch {
+      return null;
+    }
+  };
+  if (path5) return same.find((r) => pathOf(r) === path5) ?? null;
+  if (same.length > 1) {
+    throw new OperationError("ambiguous", `Two drafts are saved as ${type}/${slug}: ${same.map(pathOf).join(" and ")}. Pass the path of the one you mean.`);
+  }
+  return same[0] ?? null;
+}
 async function readDraft(ctx2, { type, slug, store, path: repoPath } = {}) {
   const id = requireIdentity(ctx2);
   if (!type) throw new OperationError("bad-request", "type is required");
@@ -20782,7 +20801,7 @@ async function readDraft(ctx2, { type, slug, store, path: repoPath } = {}) {
   }
   const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
   const { drafts: recs } = await workerListDrafts(opts);
-  const rec = (recs ?? []).find((r) => r.type === type && r.slug === slug);
+  const rec = pickDraftRecord(recs, { type, slug, path: repoPath }, id.username);
   if (!rec) throw new OperationError("not-found", "no such draft");
   let recPath = rec.path;
   if (!recPath) {
@@ -20829,7 +20848,7 @@ async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}
   }
   const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
   const { drafts: recs } = await workerListDrafts(opts);
-  const rec = (recs ?? []).find((r2) => r2.type === type && r2.slug === slug);
+  const rec = pickDraftRecord(recs, { type, slug, path: path5 }, id.username);
   if (!rec) throw new OperationError("not-found", "no such draft");
   const r = await publish(ctx2, {
     type,
@@ -20840,8 +20859,10 @@ async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}
     // sow-109: a skill's file publishes with it
     ...typeof rec.authorNote === "string" && rec.authorNote.trim() ? { authorNote: rec.authorNote } : {},
     // sow-509: the note saved with the draft
-    ...rec.pendingSlug && rec.path ? { path: rec.path } : {}
-    // a pending rename applies at the publish event (SOW-112)
+    // A pending rename applies at the publish event (SOW-112). A network draft (sow-489, shared by the superadmins)
+    // always carries its path: publish() reads members/gbtilabs/ from it as network content, and without it the
+    // item was built into the CALLER's own folder under their name.
+    ...rec.path && (rec.pendingSlug || isNetworkContentPath(rec.path)) ? { path: rec.path } : {}
   });
   try {
     await workerDeleteDraft({ type, slug, ...rec.path ? { path: rec.path } : {}, ...opts });
@@ -22077,18 +22098,25 @@ var COMMENT_TARGET = { type: "string", enum: ["post", "project", "prompt", "shar
 var PATH_PARAM = { type: "string", description: "The repo path of the EXISTING item you are editing (members/<you>/<type>s/<slug>/index.md). Pass it whenever the item already exists: it preserves publishedAt, carries redirectFrom, and makes a changed slug a rename rather than a duplicate." };
 var SCOPE_PARAM = { type: "string", enum: ["member", "house"], description: 'Target folder. "member" (default) is your own folder; "house" is the non-member house/ content and is superadmin-only, re-checked server-side.' };
 var SKILL_FILE_PARAM = { type: "string", description: "A skill's whole SKILL.md (frontmatter with a name: line, then the instructions). Published beside the item's index.md, as plain SKILL.md for a public skill or encrypted for a members-only one (paid members only can read it); omit it on a re-publish to keep the file the skill already has. A prompt ignores it." };
-async function resolveDraftRow(ctx2, { type, slug }) {
+async function resolveDraftRow(ctx2, { type, slug, path: path5 }) {
+  let rows;
   try {
     const { drafts } = await listDrafts(ctx2, { type });
-    return (Array.isArray(drafts) ? drafts : []).find((d) => d?.type === type && d?.slug === slug) ?? null;
+    rows = (Array.isArray(drafts) ? drafts : []).filter((d) => d?.type === type && d?.slug === slug);
   } catch {
     return null;
   }
+  if (path5) return rows.find((d) => d?.path === path5) ?? null;
+  if (rows.length > 1) {
+    throw new OperationError("ambiguous", `Two drafts are saved as ${type}/${slug}: ${rows.map((d) => d.path).join(" and ")}. Call this again with the path of the one you mean.`);
+  }
+  return rows[0] ?? null;
 }
+var DRAFT_PATH_PARAM = { type: "string", description: "Only when list_drafts shows two drafts with this type and slug (yours and the network's under members/gbtilabs/): the path of the one you mean." };
 async function draftTarget(ctx2, args, { require: mustResolve = true } = {}) {
   const type = args?.type;
   const slug = args?.slug;
-  const row2 = await resolveDraftRow(ctx2, { type, slug });
+  const row2 = await resolveDraftRow(ctx2, { type, slug, path: args?.path });
   if (!row2 && mustResolve) {
     throw new OperationError("not-found", `no draft found for ${type}/${slug}. Call list_drafts to see what exists; refusing to act on an unidentified draft.`);
   }
@@ -22218,7 +22246,7 @@ var TOOLS = [
   {
     name: "read_draft",
     description: "Read one draft (frontmatter, body and any authorNote) by `type` and `slug`, so you can revise it before publishing. state says it is not live; frontmatter.status is only the status it will publish with.",
-    inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" } }, ["type", "slug"]),
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" }, path: DRAFT_PATH_PARAM }, ["type", "slug"]),
     handler: async (ctx2, args) => {
       const target = await draftTarget(ctx2, args);
       const r = await readDraft(ctx2, target);
@@ -22227,14 +22255,14 @@ var TOOLS = [
   },
   {
     name: "publish_draft",
-    description: "Publish a staged draft: opens the gated pull request from the draft branch it is already on. Paid-only, like every publish.",
-    inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" }, title: { type: "string" } }, ["type", "slug"]),
+    description: "Publish a saved draft to the network, through the same publish as publish_content. Paid-only, like every publish. A draft of the network's content (a path under members/gbtilabs/, superadmins only) publishes as network content.",
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" }, title: { type: "string" }, path: DRAFT_PATH_PARAM }, ["type", "slug"]),
     handler: async (ctx2, args) => publishDraft(ctx2, { ...await draftTarget(ctx2, args), title: args?.title })
   },
   {
     name: "discard_draft",
-    description: "Discard a staged draft and delete its branch. Refused while the draft has an open pull request: withdraw the pull request first. This is not reversible, so confirm with the member before calling it.",
-    inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" } }, ["type", "slug"]),
+    description: "Discard a saved draft: its private copy is deleted. A draft committed to the network as a draft cannot be discarded here. This is not reversible, so confirm with the member before calling it.",
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" }, path: DRAFT_PATH_PARAM }, ["type", "slug"]),
     handler: async (ctx2, args) => discardDraft(ctx2, await draftTarget(ctx2, args))
   },
   {

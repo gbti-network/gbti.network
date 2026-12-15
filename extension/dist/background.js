@@ -19816,6 +19816,22 @@ async function saveDraft(ctx, { type, input, body, path, skillFile, authorNote }
     ...staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}
   };
 }
+function pickDraftRecord(recs, { type, slug, path } = {}, username) {
+  const same = (recs ?? []).filter((r) => r?.type === type && r?.slug === slug);
+  const pathOf = (r) => {
+    if (r.path) return r.path;
+    try {
+      return contentPath(r.type, username, r.slug);
+    } catch {
+      return null;
+    }
+  };
+  if (path) return same.find((r) => pathOf(r) === path) ?? null;
+  if (same.length > 1) {
+    throw new OperationError("ambiguous", `Two drafts are saved as ${type}/${slug}: ${same.map(pathOf).join(" and ")}. Pass the path of the one you mean.`);
+  }
+  return same[0] ?? null;
+}
 async function readDraft(ctx, { type, slug, store, path: repoPath } = {}) {
   const id = requireIdentity(ctx);
   if (!type) throw new OperationError("bad-request", "type is required");
@@ -19849,7 +19865,7 @@ async function readDraft(ctx, { type, slug, store, path: repoPath } = {}) {
   }
   const opts = { token: ctx.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch };
   const { drafts: recs } = await workerListDrafts(opts);
-  const rec = (recs ?? []).find((r) => r.type === type && r.slug === slug);
+  const rec = pickDraftRecord(recs, { type, slug, path: repoPath }, id.username);
   if (!rec) throw new OperationError("not-found", "no such draft");
   let recPath = rec.path;
   if (!recPath) {

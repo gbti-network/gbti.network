@@ -367,10 +367,15 @@ export async function publish(ctx, { type, input, body, title, authorNote, path,
   // "not published yet" banner comes back on the next open. Best-effort and strictly after the author call,
   // so a failed publish leaves the draft intact and a cleanup miss cannot fail a successful publish; the
   // delete is idempotent, so the publishDraft path deleting it too is harmless. A rename sweeps both slugs.
-  for (const staleSlug of [...new Set([built.slug, renaming ? origin.oldSlug : null].filter(Boolean))]) {
+  // Each delete names its PATH: a superadmin holds their own drafts and the network's shared ones (sow-489), and a
+  // delete by type and slug alone removes the caller's OWN record when one exists, so publishing the network's item
+  // would have deleted the superadmin's unrelated draft of the same slug.
+  const stale = [{ slug: built.slug, path: built.path }];
+  if (renaming && origin.oldSlug && origin.oldSlug !== built.slug) stale.push({ slug: origin.oldSlug, path: origin.oldPath });
+  for (const { slug: staleSlug, path: stalePath } of stale) {
     try {
       await workerDeleteDraft({
-        type, slug: staleSlug, token: ctx.store?.get?.('githubToken'),
+        type, slug: staleSlug, ...(stalePath ? { path: stalePath } : {}), token: ctx.store?.get?.('githubToken'),
         signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch,
       });
     } catch { /* see above */ }
