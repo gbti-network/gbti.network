@@ -28504,6 +28504,97 @@ ${link}` : ""}`;
     }
   };
 
+  // client-ui/src/elements/workspace-view-rows.mjs
+  init_base();
+
+  // client-ui/src/handbook-core.mjs
+  var TYPE_WORD = { post: "article", project: "project", product: "project", prompt: "prompt" };
+  function contentState(item, drafts = []) {
+    if (!item) return { key: "draft", label: "Draft, not live" };
+    if (item.isDraft || item.status === "draft") return { key: "draft", label: "Draft, not live" };
+    const newer = (drafts || []).find((d) => d && d.path && d.path === item.path && d.store !== "repo");
+    if (item.unlisted && item.status === "published") return { key: "building", label: "Publishing, live in a few minutes" };
+    if (newer) return { key: "newer", label: "Live, newer draft waiting", draft: newer };
+    return { key: "live", label: "Live" };
+  }
+  function previewHrefFor(d) {
+    if (!d || !d.type || !(d.slug || d.path)) return "";
+    const type = d.type === "product" ? "project" : d.type;
+    const slug = d.slug || String(d.path).split("/").slice(-2, -1)[0] || "";
+    if (!slug) return "";
+    const q2 = new URLSearchParams({ type, slug });
+    if (d.store === "repo" && d.path) {
+      q2.set("store", "repo");
+      q2.set("path", d.path);
+    }
+    return `/workbench/preview/?${q2}`;
+  }
+  function agentPromptFor(item, state) {
+    const word = TYPE_WORD[item?.type] || "item";
+    const title = String(item?.title || item?.slug || "untitled").replace(/"/g, "'");
+    const where = item?.path ? ` (${item.path})` : "";
+    const key = state?.key || "live";
+    if (key === "draft") {
+      return `On GBTI Network, open my ${word} draft "${title}"${where} and tell me what it still needs before I publish it.`;
+    }
+    if (key === "newer") {
+      return `On GBTI Network, my ${word} "${title}"${where} is live and has a newer draft waiting. Show me what the draft changes, then help me finish and publish it.`;
+    }
+    return `On GBTI Network, open my ${word} "${title}"${where} and help me change it. Save the change as a draft first so I can preview it.`;
+  }
+  var STARTER_PROMPTS = Object.freeze([
+    "Draft an article on GBTI Network about how I set up my home lab.",
+    "List my GitHub project on GBTI Network as a project page, with its icon and screenshots.",
+    "Save my code review prompt to GBTI Network as a prompt."
+  ]);
+
+  // client-ui/src/elements/workspace-view-rows.mjs
+  var VIEW_ROWS_CSS = `
+  :host([view-only]) .tabs, :host([view-only]) .profile { display: none !important; }
+  @container (min-width: 880px) { :host([view-only]) .wb { display: block; } }
+  .row .pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .row .pill.live { background: rgba(31,158,95,.14); color: var(--accent); }
+  .row .pill.draft, .row .pill.newer { background: rgba(214,152,32,.16); color: var(--s-amber-fg); }
+  .row .pill.building { background: var(--hover); color: var(--muted); }
+`;
+  function viewRowHtml(it2, i, { drafts = [], publicPath = null, isExt = false, site = "" } = {}) {
+    const g = glyphFor(null, it2.type);
+    const state = contentState(it2, drafts);
+    const draft = it2.isDraft ? it2 : state.draft || (it2.status === "draft" ? { ...it2, store: "repo" } : null);
+    const preview = draft ? previewHrefFor(draft) : "";
+    const live = state.key === "live" || state.key === "newer" ? publicPath : null;
+    const out = isExt ? ' target="_blank" rel="noopener"' : "";
+    const acts = [
+      preview ? `<a class="btn" href="${esc2(isExt ? site + preview : preview)}"${out}>Preview</a>` : "",
+      live ? `<a class="btn" href="${esc2(isExt ? site + live : live)}"${out}>View live</a>` : "",
+      `<button class="btn" data-copy-prompt="${i}" type="button">Copy agent prompt</button>`,
+      state.key === "live" && !it2.isDraft ? `<button class="btn" data-status="${i}" data-to="draft" type="button">Unpublish</button>` : "",
+      it2.isDraft && it2.store !== "repo" ? `<button class="btn" data-drow-discard="${i}" type="button">Discard</button>` : ""
+    ].join("");
+    return `<li class="row"><span class="gl" style="--ka:${esc2(g.accent)}"><svg viewBox="0 0 24 24" aria-hidden="true">${g.svg}</svg></span><span class="t"><b>${esc2(it2.title)}</b><span class="meta">${esc2(it2.type || "")}</span></span><span class="right"><span class="pill ${esc2(state.key)}">${esc2(state.label)}</span>${acts}</span></li>`;
+  }
+  function rowPrompt(it2, drafts = []) {
+    return agentPromptFor(it2, contentState(it2, drafts));
+  }
+  function wireCopyPrompts(buttons, view, drafts) {
+    for (const b of buttons) {
+      b.addEventListener("click", async () => {
+        const it2 = view()[Number(b.dataset.copyPrompt)];
+        if (!it2) return;
+        const text2 = rowPrompt(it2, drafts());
+        try {
+          await navigator.clipboard.writeText(text2);
+          b.textContent = "Copied";
+          setTimeout(() => {
+            b.textContent = "Copy agent prompt";
+          }, 2e3);
+        } catch {
+          if (typeof prompt === "function") prompt("Copy this and paste it to your agent", text2);
+        }
+      });
+    }
+  }
+
   // client-ui/src/elements/gbti-workspace.mjs
   var SITE17 = "https://gbti.network";
   var TABS = [
@@ -28696,7 +28787,16 @@ ${link}` : ""}`;
       const left = tabScrollLeft({ scrollLeft: strip.scrollLeft, clientWidth: strip.clientWidth, scrollWidth: strip.scrollWidth, left: on.offsetLeft, width: on.offsetWidth });
       if (left != null) strip.scrollLeft = left;
     }
+    // sow-508: the handbook sets view-only: no editor opens (a #new= / #edit= / #draft= link included), the page menu picks the tab.
+    _viewOnly() {
+      return typeof this.hasAttribute === "function" && this.hasAttribute("view-only");
+    }
     render() {
+      if (this._viewOnly()) {
+        this._editing = null;
+        this._restore = null;
+        if (this._tab === "overview") this._tab = "post";
+      }
       this._clearPolls();
       if (this._restore && this.client) {
         const r = this._restore;
@@ -28739,7 +28839,7 @@ ${link}` : ""}`;
         const badge = n ? `<span class="tbadge">${esc2(n)}</span>` : "";
         return `<button class="tab ${t.id === this._tab ? "on" : ""}" data-tab="${t.id}" type="button" role="tab" aria-selected="${t.id === this._tab}">${esc2(t.label)}${badge}</button>`;
       }).join("");
-      this.set(this.css(WORKSPACE_CSS + BEHIND_ROW_CSS) + `${this._profileHtml()}<div class="wb"><div class="tabs" role="tablist">${tabs}</div><div data-body>${this._body()}</div></div>`);
+      this.set(this.css(WORKSPACE_CSS + BEHIND_ROW_CSS + VIEW_ROWS_CSS) + `${this._profileHtml()}<div class="wb"><div class="tabs" role="tablist">${tabs}</div><div data-body>${this._body()}</div></div>`);
       if (this._tab === "profile") this.$("[data-profile-slot]")?.append(this._profileEd ||= document.createElement("gbti-profile-editor"));
       this._revealTab();
       this.$$("[data-tab]").forEach((b) => b.addEventListener("click", () => {
@@ -28811,6 +28911,7 @@ ${link}` : ""}`;
       const { page, pages, start, end } = pageWindow(view.length, this._page, WORKSPACE_PAGE_SIZE);
       const rows = view.slice(start, end).map((it2, j2) => {
         const i = start + j2;
+        if (this._viewOnly()) return viewRowHtml(it2, i, { drafts: this._drafts || [], publicPath: it2.status === "published" && !it2.unlisted ? publicPathFor({ type: it2.type, path: it2.path }) : null, isExt: typeof location !== "undefined" && location.protocol === "chrome-extension:", site: SITE17 });
         return it2.isDraft ? this._draftRow(it2, i, paid) : this._contentRow(it2, i);
       }).join("");
       const pager = pages > 1 ? `<div class="pager"><button class="btn" data-page="${page - 1}" type="button"${page === 0 ? " disabled" : ""}>&larr; Prev</button><span class="pager-n">Page ${page + 1} of ${pages}</span><button class="btn" data-page="${page + 1}" type="button"${page >= pages - 1 ? " disabled" : ""}>Next &rarr;</button></div>` : "";
@@ -28977,6 +29078,7 @@ ${link}` : ""}`;
           const d = view()[Number(b.dataset.drowDiscard)];
           if (d) this._discardDraft(d, b);
         }));
+        wireCopyPrompts(this.$$("[data-copy-prompt]"), view, () => this._drafts || []);
         this.$$("[data-behind-discard]").forEach((b) => b.addEventListener("click", () => {
           const it2 = view()[Number(b.dataset.behindDiscard)];
           const d = it2 && (this._drafts || []).find((x) => x.path === it2.path);

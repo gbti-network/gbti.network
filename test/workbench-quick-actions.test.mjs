@@ -10,23 +10,30 @@ import { packageExtension, readZipEntries } from '../extension/package.mjs';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('the account page New rows open a blank editor (#new=), not the list tab', () => {
+// sow-508 (owner, 2026-12-15): publishing is through the member's agent, so the three New links became one link to the
+// WorkBench's setup section, and no page links to the retired editor routes.
+test('the account page sends a member to publish with their agent, not to an editor', () => {
   const src = read('src/pages/account.astro');
   // the rows are an object list (href: '...'), not markup
-  for (const t of ['post', 'project', 'prompt']) assert.ok(src.includes(`href: '/workbench/#new=${t}'`), `#new=${t}`);
-  for (const t of ['post', 'project', 'prompt']) assert.ok(!src.includes(`href: '/workbench/#tab=${t}'`), `no list-tab link for ${t}`);
+  assert.ok(src.includes(`href: '/workbench/#start'`), 'one link to the setup section');
+  assert.doesNotMatch(src, /href: '[^']*#new=/, 'no editor deep link');
   for (const t of ['saved', 'subs']) assert.ok(src.includes(`href: '/workbench/#tab=${t}'`), `#tab=${t} kept`);
   // sow-404: "My pull requests" left the account page; the tab is superadmin-only and reached from the WorkBench.
   assert.ok(!src.includes(`href: '/workbench/#tab=prs'`), 'no pull request link on the account page');
 });
 
-test('the WorkBench page carries three New buttons, the share bar, the modal and the MCP tile', () => {
+test('the WorkBench is the handbook: setup, your content view-only, components and fields, the share bar and modal', () => {
   const src = read('src/pages/workbench.astro');
-  for (const t of ['post', 'prompt', 'project']) assert.match(src, new RegExp(`href="/workbench/#new=${t}"`));
-  assert.ok(src.includes('data-wb-new'), 'the New row');
+  assert.doesNotMatch(src, /#new=|data-wb-new|data-wb-mcp/, 'no New buttons and no MCP tile: the setup section replaces them');
+  for (const id of ['start', 'first', 'content', 'components', 'fields']) assert.ok(src.includes(`id="${id}"`), `the ${id} section`);
+  assert.ok(src.includes('<gbti-workspace view-only></gbti-workspace>'), 'the member list, view-only');
+  assert.match(src, /<strong>1\. Get the server<\/strong>/, 'steps numbered in plain text (no circles: owner, 2026-12-15)');
+  assert.ok(src.includes('COMPONENTS.map(') && src.includes('renderMarkdown('), 'components come from the catalogue, drawn by the shared renderer');
+  assert.ok(src.includes('fieldTableHtml(t)') && src.includes('imageRulesFor(t)'), 'fields and image rules come from the shared lists');
+  assert.match(read('src/lib/handbook-fields.mjs'), /FIELDS\[type\]/, 'the field tables read the drift-tested form list');
   assert.ok(src.includes('class="home-share-bar wb-share" data-wb-share hidden'), 'the share bar, hidden by default');
   assert.ok(src.includes('<HomeShareModal />'), 'the shared share modal');
-  assert.ok(src.includes('href="/workbench/mcp/" data-wb-mcp hidden'), 'the MCP tile, hidden by default');
+  assert.ok(src.includes('href="/workbench/mcp/"'), 'the full setup guide is one link away');
   assert.ok(!src.includes('hsb-wb'), 'no WorkBench link inside the bar on the WorkBench itself');
 });
 
@@ -34,14 +41,13 @@ test('the WorkBench page carries three New buttons, the share bar, the modal and
 // publishing plan and became wrong on 2026-09-12 when the owner collapsed the two paid plans into one. They now
 // admit any paid member through meetsTier, which is also the fail-closed helper: it returns false for an absent
 // or unresolvable tier, so a down status oracle still hides the surface rather than revealing it.
-test('the tile and the share bar admit any paid member, through the fail-closed tier test', () => {
+test('the share bar admits any paid member on the Shares section, and Pull requests only a superadmin', () => {
   const src = read('src/pages/workbench.astro');
   assert.match(src, /meetsTier\(p\.paidTier, TIER\.member\)/);
   assert.doesNotMatch(src, /paidTier === 'creator'/, 'the retired exact-string gate must not come back');
-  assert.match(src, /mcp\.hidden = !isPaid/);
-  assert.match(src, /share\.hidden = !isPaid/);
-  // the New buttons are for every signed-in member: revealed unconditionally once the session resolves
-  assert.match(src, /quick\.hidden = false/);
+  assert.match(src, /share\.hidden = !\(isPaid && tab === 'share'\)/);
+  assert.match(src, /p\?\.role === 'superadmin'\) document\.querySelector\('\[data-wb-superadmin\]'\)\?\.removeAttribute\('hidden'\)/);
+  assert.ok(src.includes('data-wb-tab="prs" data-wb-superadmin hidden'), 'hidden until the session says superadmin');
 });
 
 test('the guide page is noindex, gated on a PAID membership, and lists tools from the server definitions', () => {

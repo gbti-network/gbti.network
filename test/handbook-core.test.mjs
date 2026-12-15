@@ -1,0 +1,61 @@
+// sow-508: the WorkBench handbook's view-only content list. Publishing articles, projects and prompts is through the
+// member's agent only (owner, 2026-12-15), so a row says what the item is, links to see it, and copies a sentence for the
+// agent. No row offers an editor.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { contentState, previewHrefFor, agentPromptFor, STARTER_PROMPTS } from '../client-ui/src/handbook-core.mjs';
+import { viewRowHtml, rowPrompt } from '../client-ui/src/elements/workspace-view-rows.mjs';
+
+const LIVE = { type: 'project', title: 'Sprite Sheet Packer', slug: 'sprite-sheet-packer', path: 'members/priya/projects/sprite-sheet-packer/index.md', status: 'published' };
+
+test('a row says Live, Draft not live, or Live with a newer draft waiting', () => {
+  assert.deepEqual(contentState(LIVE, []), { key: 'live', label: 'Live' });
+  assert.equal(contentState({ ...LIVE, status: 'draft' }).label, 'Draft, not live', 'a committed repo draft');
+  assert.equal(contentState({ ...LIVE, isDraft: true }).label, 'Draft, not live', 'a staged draft with no live item');
+  const newer = contentState(LIVE, [{ type: 'project', slug: 'sprite-sheet-packer', path: LIVE.path, store: 'kv' }]);
+  assert.equal(newer.label, 'Live, newer draft waiting');
+  assert.equal(contentState(LIVE, [{ path: LIVE.path, store: 'repo' }]).key, 'live', 'a repo draft row is never a newer copy (the old tag got this wrong)');
+  assert.equal(contentState({ ...LIVE, unlisted: true }).key, 'building');
+});
+
+test('Preview opens the draft preview page: a staged draft by slug, a committed draft by its path', () => {
+  assert.equal(previewHrefFor({ type: 'project', slug: 'sprite-sheet-packer', store: 'kv' }), '/workbench/preview/?type=project&slug=sprite-sheet-packer');
+  assert.equal(previewHrefFor({ type: 'product', slug: 'x' }), '/workbench/preview/?type=project&slug=x', 'the retired type name reads as project');
+  assert.equal(previewHrefFor({ type: 'post', path: 'members/priya/posts/my-post/index.md', store: 'repo' }),
+    '/workbench/preview/?type=post&slug=my-post&store=repo&path=members%2Fpriya%2Fposts%2Fmy-post%2Findex.md');
+  assert.equal(previewHrefFor({}), '');
+});
+
+test('the agent prompt names the item by title and path, and says what to do for its state', () => {
+  assert.equal(agentPromptFor(LIVE, { key: 'live' }),
+    'On GBTI Network, open my project "Sprite Sheet Packer" (members/priya/projects/sprite-sheet-packer/index.md) and help me change it. Save the change as a draft first so I can preview it.');
+  assert.match(agentPromptFor({ ...LIVE, type: 'post' }, { key: 'draft' }), /^On GBTI Network, open my article draft "Sprite Sheet Packer" .* tell me what it still needs before I publish it\.$/);
+  assert.match(agentPromptFor(LIVE, { key: 'newer' }), /is live and has a newer draft waiting/);
+  assert.match(agentPromptFor({ ...LIVE, title: 'A "quoted" name' }, { key: 'live' }), /"A 'quoted' name"/, 'a double quote in the title cannot break the sentence');
+});
+
+test('a view-only row has Preview, View live, Copy agent prompt and Unpublish, and never an editor', () => {
+  const draftRow = viewRowHtml({ ...LIVE, isDraft: true, store: 'kv', status: 'published' }, 0, { drafts: [] });
+  assert.match(draftRow, /Draft, not live/);
+  assert.match(draftRow, /href="\/workbench\/preview\/\?type=project&amp;slug=sprite-sheet-packer"/);
+  assert.match(draftRow, /data-drow-discard="0"/);
+  assert.doesNotMatch(draftRow, /View live|Unpublish/);
+  const liveRow = viewRowHtml(LIVE, 3, { drafts: [], publicPath: '/projects/sprite-sheet-packer/' });
+  assert.match(liveRow, /href="\/projects\/sprite-sheet-packer\/">View live/);
+  assert.match(liveRow, /data-copy-prompt="3"/);
+  assert.match(liveRow, /data-status="3" data-to="draft"[^>]*>Unpublish/);
+  for (const row of [draftRow, liveRow]) {
+    assert.doesNotMatch(row, /data-edit=|data-drow-edit=|data-drow-publish=|>Manage<|>Publish<|>Republish</, 'nothing edits or publishes from the page');
+  }
+  const ext = viewRowHtml(LIVE, 0, { publicPath: '/projects/x/', isExt: true, site: 'https://gbti.network' });
+  assert.match(ext, /href="https:\/\/gbti\.network\/projects\/x\/" target="_blank"/);
+  assert.equal(rowPrompt(LIVE, []), agentPromptFor(LIVE, { key: 'live' }));
+});
+
+test('the starter prompts are shippable copy', () => {
+  for (const q of STARTER_PROMPTS) {
+    assert.doesNotMatch(q, /[–—]/);
+    assert.doesNotMatch(q, /\b\w+n't\b|\b(?:it|that|you|we|they)'(?:s|re|ll)\b/i);
+    assert.match(q, /GBTI Network/);
+  }
+});

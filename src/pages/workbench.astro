@@ -1,52 +1,126 @@
 ---
-// sow-158 Phase 3a: the website WorkBench. A signed-in member authors + publishes their own content here with
-// NO browser extension and NO GitHub token in the page. It embeds the SAME client-ui authoring surface the
-// extension uses (<gbti-lock-gate><gbti-workspace>), wired to a cookie-session adapter (src/lib/workbench-client)
-// that publishes through the SOW-156/157 hosted-authoring path (the Worker commits with GBTI's App installation
-// token; the SOW-005 gate is the only merger). noindex: this is a private authoring app, not a content page.
+// sow-508 (owner, 2026-12-15): the WorkBench is a HANDBOOK. Publishing articles, projects and prompts is through the
+// member's AI agent (the GBTI MCP server) only, so this page explains how to connect one, shows the member's content
+// VIEW-ONLY (Preview, View live, Copy agent prompt), shows every component the agent can use, and lists every field
+// each type takes. Shares and the profile stay editable here (owner). Saved, Following, Earnings and Pull requests are
+// the "Your library" group. Design: round 1 option C on the WorkBench canvas, without numbered circles.
+// The member list is the same <gbti-lock-gate><gbti-workspace> the page always mounted, in its view-only mode; the
+// left menu drives its tab through the #tab= hash it already follows. noindex: a private member page.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HomeShareModal from '../components/home/HomeShareModal.astro'; // sow-225: the shared share bar + modal
+import Prose from '../components/blog/Prose.astro';
+import { claudeCodeAddCommand, mcpPrompt } from '../lib/mcp-guide';
+import { COMPONENTS } from '../../client/src/components-catalog.mjs';
+import { renderMarkdown } from '../../client/src/markdown.mjs';
+import { fieldTableHtml } from '../lib/handbook-fields.mjs';
+import { imageRulesFor, IMAGE_FILE_RULES } from '../../client/src/image-requirements.mjs';
+import { STARTER_PROMPTS } from '../../client-ui/src/handbook-core.mjs';
+
+// Every component, drawn by the same renderer the article pages use. Three examples point at images inside an
+// article's own folder, which do not exist on this page, so those show their markdown with a note instead.
+const comps = COMPONENTS.map((c) => ({
+  ...c,
+  id: 'c-' + c.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
+  html: /\]\(\.\/images\//.test(c.example) ? null : renderMarkdown(c.example),
+}));
+const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']];
 ---
-<BaseLayout title="WorkBench" description="Author and publish your GBTI Network content." noindex={true}>
-  <section class="band wb-band">
-    <div class="wrap wb-wrap">
-      <div class="wb-head">
-        <h1 class="h1">WorkBench</h1>
-        <p class="lead">Write, save, and publish your articles, prompts, and projects. The site rebuilds after you publish, so a change reaches the live site in about 2 to 3 minutes.</p>
+<BaseLayout title="WorkBench" description="Publish to GBTI Network with your AI agent: connect it, see your content, and look up the components and fields." noindex={true}>
+  <section class="band hb-band">
+    <div class="wrap hb">
+      <nav class="hb-nav" aria-label="WorkBench">
+        <div class="hb-g"><span class="hb-gl">Start here</span><a href="#start">Connect your agent</a><a href="#first">Your first prompt</a></div>
+        <div class="hb-g"><span class="hb-gl">Your content</span>
+          <a href="#tab=post" data-wb-tab="post">Articles</a><a href="#tab=project" data-wb-tab="project">Projects</a><a href="#tab=prompt" data-wb-tab="prompt">Prompts</a>
+          <a href="#tab=share" data-wb-tab="share">Shares</a><a href="#tab=profile" data-wb-tab="profile">Profile</a></div>
+        <div class="hb-g"><span class="hb-gl">Components</span>{comps.map((c) => <a href={`#${c.id}`}>{c.name}</a>)}</div>
+        <div class="hb-g"><span class="hb-gl">Fields</span>{TYPES.map(([t, label]) => <a href={`#fields-${t}`}>{label}</a>)}</div>
+        <div class="hb-g"><span class="hb-gl">Your library</span>
+          <a href="#tab=saved" data-wb-tab="saved">Saved</a><a href="#tab=subs" data-wb-tab="subs">Following</a><a href="#tab=earnings" data-wb-tab="earnings">Earnings</a>
+          <a href="#tab=prs" data-wb-tab="prs" data-wb-superadmin hidden>Pull requests</a></div>
+      </nav>
+
+      <div class="hb-main">
+        <header class="hb-head">
+          <span class="hb-eyebrow">WorkBench handbook</span>
+          <h1 class="h1">Publish with your AI agent</h1>
+          <p class="lead">Your AI agent writes and publishes your work. Here you see what it made, preview it before it goes live, and look up the blocks it can use.</p>
+        </header>
+
+        <section id="start" class="hb-sec">
+          <h2 class="h2">Connect your agent</h2>
+          <ol class="hb-steps">
+            <li><strong>1. Get the server</strong><span>It ships inside the GBTI extension package. Unzip it anywhere.</span><a class="btn btn-ghost" href="/workbench/mcp/#get-package">Get the package</a></li>
+            <li><strong>2. Add it to your agent</strong><span>In Claude Code, run:</span><pre class="hb-code"><code>{claudeCodeAddCommand}</code></pre></li>
+            <li><strong>3. Sign in</strong><span>Ask your agent, then approve the sign-in it shows you:</span><pre class="hb-code"><code>Sign in to GBTI Network</code></pre></li>
+          </ol>
+          <div class="hb-card">
+            <strong>Or paste one prompt</strong>
+            <span>Your agent registers the server and signs you in. You approve the sign-in.</span>
+            <div class="hb-acts"><button type="button" class="btn btn-primary" data-copy-text={mcpPrompt}>Copy the setup prompt</button><a href="/workbench/mcp/">Read the full setup guide</a></div>
+          </div>
+        </section>
+
+        <section id="first" class="hb-sec">
+          <h2 class="h2">Your first prompt</h2>
+          <p class="hb-p">Once your agent is signed in, ask it in plain words. A few to start from:</p>
+          <ul class="hb-prompts">{STARTER_PROMPTS.map((q) => <li><span>{q}</span><button type="button" class="btn btn-ghost btn-sm" data-copy-text={q}>Copy</button></li>)}</ul>
+        </section>
+
+        <section id="content" class="hb-sec">
+          <h2 class="h2" data-wb-title>Your articles</h2>
+          <p class="hb-p" data-wb-note>To change something, copy its prompt and paste it to your agent. Preview shows a draft as its page will look.</p>
+          <div class="home-share-bar wb-share" data-wb-share hidden>
+            <button type="button" class="hsb-open" data-share-open>
+              <img class="hsb-av" alt="" width="34" height="34" decoding="async" />
+              <span class="hsb-prompt"><i class="hsb-caret" aria-hidden="true"></i>Share something with the network&hellip;</span>
+              <span class="hsb-act hsb-share">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a3 3 0 1 0-2.82-4H15a3 3 0 0 0 .12.83l-6.1 3.55a3 3 0 1 0 0 4.24l6.1 3.55A3 3 0 1 0 18 16a3 3 0 0 0-1.77.58l-6.1-3.55a3 3 0 0 0 0-2.06l6.1-3.55A3 3 0 0 0 18 8Z" fill="currentColor"/></svg>
+                Share
+              </span>
+            </button>
+          </div>
+          <HomeShareModal />
+          <div data-wb-loading class="wb-loading">Loading your WorkBench&hellip;</div>
+          <div data-wb-error class="wb-loading" hidden>Cannot reach the server right now. Your session is still active. <button type="button" data-wb-retry class="wb-retry">Retry</button></div>
+          <gbti-lock-gate><gbti-workspace view-only></gbti-workspace></gbti-lock-gate>
+        </section>
+
+        <section id="components" class="hb-sec">
+          <h2 class="h2">Components</h2>
+          <p class="hb-p">Blocks your agent can put in an article or project. Ask for one by name; your agent can also call list_components for the exact syntax.</p>
+          {comps.map((c) => (
+            <article class="hb-comp" id={c.id}>
+              <div class="hb-comp-h">
+                <span class="hb-mono">{c.name}</span>
+                <div class="hb-tabs" role="tablist" aria-label={c.name}>
+                  <button type="button" role="tab" aria-selected="true" data-comp-tab="ex">Example</button>
+                  <button type="button" role="tab" aria-selected="false" data-comp-tab="md">Markdown</button>
+                </div>
+              </div>
+              <p class="hb-p">{c.purpose}</p>
+              <div class="hb-panel" data-comp-panel="ex">
+                {c.html ? <Prose><Fragment set:html={c.html} /></Prose> : <p class="hb-muted">This one shows images from the article's own folder, so its example appears on an article page. Its markdown is under Markdown.</p>}
+              </div>
+              <div class="hb-panel" data-comp-panel="md" hidden><pre class="hb-code"><code>{c.example}</code></pre><p class="hb-muted">Syntax: {c.syntax}</p></div>
+              <p class="hb-muted">Where it shows: {c.renders}</p>
+            </article>
+          ))}
+        </section>
+
+        <section id="fields" class="hb-sec">
+          <h2 class="h2">Fields</h2>
+          <p class="hb-p">Everything each type can carry, so your agent never has to guess a name. Your agent can call list_fields for the same list.</p>
+          {TYPES.map(([t, label]) => (
+            <div class="hb-fields" id={`fields-${t}`}>
+              <h3 class="h3">{label}</h3>
+              <div class="hb-table" set:html={fieldTableHtml(t)} />
+              {imageRulesFor(t).length ? <div class="hb-images"><strong>Images</strong><ul>{imageRulesFor(t).map((r) => <li>{r.text}</li>)}</ul></div> : null}
+            </div>
+          ))}
+          <p class="hb-muted">{IMAGE_FILE_RULES.text}</p>
+        </section>
       </div>
-      {/* sow-225 (owner decisions 2026-09-09): the quick actions live in this page, the website shell, around the
-          shared component. New: three buttons, one tap each, via the SOW-064 #new= deep link the component already
-          routes. sow-323: the share bar and the MCP tile need a PAID membership (they were gated on the top paid
-          tier while two plans existed), hidden until the session says so, the same presentational gate the account
-          page uses; the Worker gates the real actions. */}
-      <div class="wb-quick" data-wb-quick hidden>
-        <div class="wb-new" data-wb-new>
-          <a class="btn btn-primary" href="/workbench/#new=post">New article</a>
-          <a class="btn btn-ghost" href="/workbench/#new=prompt">New prompt</a>
-          <a class="btn btn-ghost" href="/workbench/#new=project">New project</a>
-        </div>
-        {/* sow-502 (owner, 2026-11-29): the Browse tile and the /browse/ page it linked to are gone; /browse/
-            redirects to /feeds/. */}
-        <a class="wb-mcp" href="/workbench/mcp/" data-wb-mcp hidden>
-          <span class="wb-mcp-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bot"/></svg></span>
-          <span class="wb-mcp-t">MCP Server</span>
-          <span class="wb-mcp-s">Author from your AI agent</span>
-        </a>
-      </div>
-      <div class="home-share-bar wb-share" data-wb-share hidden>
-        <button type="button" class="hsb-open" data-share-open>
-          <img class="hsb-av" alt="" width="34" height="34" decoding="async" />
-          <span class="hsb-prompt"><i class="hsb-caret" aria-hidden="true"></i>Share something with the network&hellip;</span>
-          <span class="hsb-act hsb-share">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a3 3 0 1 0-2.82-4H15a3 3 0 0 0 .12.83l-6.1 3.55a3 3 0 1 0 0 4.24l6.1 3.55A3 3 0 1 0 18 16a3 3 0 0 0-1.77.58l-6.1-3.55a3 3 0 0 0 0-2.06l6.1-3.55A3 3 0 0 0 18 8Z" fill="currentColor"/></svg>
-            Share
-          </span>
-        </button>
-      </div>
-      <HomeShareModal />
-      <div data-wb-loading class="wb-loading">Loading your WorkBench&hellip;</div>
-      <div data-wb-error class="wb-loading" hidden>Cannot reach the server right now. Your session is still active. <button type="button" data-wb-retry class="wb-retry">Retry</button></div>
-      <gbti-lock-gate><gbti-workspace></gbti-workspace></gbti-lock-gate>
     </div>
   </section>
 
@@ -109,14 +183,12 @@ import HomeShareModal from '../components/home/HomeShareModal.astro'; // sow-225
     // one. sow-323 widened that from the top paid tier to any paid membership, because the two paid plans became
     // one; meetsTier is the fail-closed axis test, so an absent or unrecognized tier still hides both.
     // The share composer element is imported only when the bar shows, after mount() has set the client.
+    // sow-508: the share bar shows on the Shares section for a paid member; the Pull requests link for a superadmin.
+    let isPaid = false;
     function renderQuick(p: any) {
-      const quick = document.querySelector<HTMLElement>('[data-wb-quick]');
-      if (quick) quick.hidden = false;
-      const isPaid = !!p && meetsTier(p.paidTier, TIER.member);
-      const mcp = document.querySelector<HTMLElement>('[data-wb-mcp]');
-      if (mcp) mcp.hidden = !isPaid;
-      const share = document.querySelector<HTMLElement>('[data-wb-share]');
-      if (share) share.hidden = !isPaid;
+      isPaid = !!p && meetsTier(p.paidTier, TIER.member);
+      syncSection();
+      if (p?.role === 'superadmin') document.querySelector('[data-wb-superadmin]')?.removeAttribute('hidden');
       if (isPaid) {
         document.querySelectorAll<HTMLImageElement>('.hsb-av').forEach((img) => {
           img.src = 'https://github.com/' + encodeURIComponent(String(p.login)) + '.png?size=68';
@@ -153,6 +225,49 @@ import HomeShareModal from '../components/home/HomeShareModal.astro'; // sow-225
       const list = document.querySelector('gbti-share-list') as any;
       if (list && typeof list.reload === 'function') setTimeout(() => list.reload(), 1500);
     });
+    // sow-508: the left menu picks the workspace tab through the #tab= hash it already follows. This keeps the section
+    // title, the menu highlight and the share bar in step, and brings the section into view.
+    const TAB_TITLES: Record<string, string> = {
+      post: 'Your articles', project: 'Your projects', prompt: 'Your prompts', share: 'Your shares', profile: 'Your profile',
+      saved: 'Saved', subs: 'Following', earnings: 'Earnings', prs: 'Pull requests',
+    };
+    const CONTENT_TABS = new Set(['post', 'project', 'prompt']);
+    function currentTab(): string {
+      const m = /(?:^#|&)tab=([a-z]+)/.exec(location.hash);
+      return m && TAB_TITLES[m[1]] ? m[1] : 'post';
+    }
+    function syncSection(scroll = false) {
+      const tab = currentTab();
+      const title = document.querySelector('[data-wb-title]');
+      if (title) title.textContent = TAB_TITLES[tab];
+      const note = document.querySelector<HTMLElement>('[data-wb-note]');
+      if (note) note.hidden = !CONTENT_TABS.has(tab);
+      const share = document.querySelector<HTMLElement>('[data-wb-share]');
+      if (share) share.hidden = !(isPaid && tab === 'share');
+      document.querySelectorAll<HTMLAnchorElement>('[data-wb-tab]').forEach((a) => {
+        if (a.dataset.wbTab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      if (scroll) document.getElementById('content')?.scrollIntoView({ block: 'start' });
+    }
+    window.addEventListener('hashchange', () => { if (/tab=/.test(location.hash)) syncSection(true); });
+    syncSection(/tab=/.test(location.hash));
+
+    // Copy buttons (the setup prompt, the starter prompts). A blocked clipboard shows the text to copy by hand.
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-text]').forEach((b) => b.addEventListener('click', async () => {
+      const text = b.dataset.copyText || '';
+      const label = b.textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; setTimeout(() => { b.textContent = label; }, 2000); } catch { prompt('Copy this', text); }
+    }));
+
+    // Each component's Example and Markdown tabs.
+    document.querySelectorAll<HTMLElement>('.hb-comp').forEach((card) => {
+      card.querySelectorAll<HTMLButtonElement>('[data-comp-tab]').forEach((tabBtn) => tabBtn.addEventListener('click', () => {
+        const want = tabBtn.dataset.compTab;
+        card.querySelectorAll<HTMLButtonElement>('[data-comp-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === tabBtn)));
+        card.querySelectorAll<HTMLElement>('[data-comp-panel]').forEach((p) => { p.hidden = p.dataset.compPanel !== want; });
+      }));
+    });
+
     document.querySelector('[data-wb-retry]')?.addEventListener('click', () => {
       document.querySelector('[data-wb-error]')?.setAttribute('hidden', '');
       document.querySelector('[data-wb-loading]')?.removeAttribute('hidden');
@@ -162,25 +277,59 @@ import HomeShareModal from '../components/home/HomeShareModal.astro'; // sow-225
   </script>
 
   <style>
-    .wb-wrap { max-width: 1200px; }
-    .wb-head { margin-bottom: 22px; }
-    .wb-head .lead { max-width: 720px; }
-    .wb-loading { color: var(--fg-mute); padding: 24px 2px; font-size: 15px; }
-    .wb-loading[hidden] { display: none; }
-    /* sow-225: the quick actions row above the container */
-    .wb-quick { display: flex; align-items: stretch; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
-    .wb-quick[hidden], .wb-mcp[hidden], .wb-share[hidden] { display: none; }
-    /* sow-336: while an editor is open (editing or creating), the row and the share bar step aside. The workspace
-       already toggles body.gbti-editing on every render, so this needs no event: its address updates use
-       replaceState, which fires none. */
-    :global(body.gbti-editing) .wb-quick, :global(body.gbti-editing) .wb-share { display: none; }
-    .wb-new { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .wb-mcp { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: var(--r-lg); background: var(--paper); color: var(--fg); text-decoration: none; min-width: 240px; }
-    .wb-mcp:hover { border-color: var(--green); }
-    .wb-mcp-ic { grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--green-tint); color: var(--green-700); }
-    .wb-mcp-ic svg { width: 22px; height: 22px; }
-    .wb-mcp-t { font-weight: 800; font-size: 15px; }
-    .wb-mcp-s { font-size: 12.5px; color: var(--fg-mute); }
-    .wb-share { margin-bottom: 18px; }
+    /* sow-508: the handbook. A menu column beside the main column; the menu stacks above it on a phone. */
+    .hb { max-width: 1200px; display: flex; gap: 40px; align-items: flex-start; }
+    .hb-nav { flex: 0 0 220px; position: sticky; top: 88px; max-height: calc(100vh - 110px); overflow-y: auto; display: flex; flex-direction: column; gap: 18px; font-size: 14.5px; padding-bottom: 12px; }
+    .hb-g { display: flex; flex-direction: column; gap: 2px; }
+    .hb-gl, .hb-eyebrow, .hb-mono { font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-mute); }
+    .hb-gl { margin-bottom: 4px; }
+    .hb-nav a { padding: 5px 10px; border-radius: 8px; color: var(--fg-soft); text-decoration: none; }
+    .hb-nav a:hover { color: var(--fg); background: var(--tint); }
+    .hb-nav a[aria-current='page'] { background: var(--green-tint); color: var(--green-700); font-weight: 700; }
+    .hb-nav a[hidden] { display: none; }
+    .hb-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 44px; }
+    .hb-head { display: flex; flex-direction: column; gap: 8px; }
+    .hb-head .lead { max-width: 720px; margin: 0; }
+    .hb-sec { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 90px; }
+    .hb-sec .h2 { margin: 0; }
+    .hb-p { margin: 0; color: var(--fg-soft); max-width: 760px; }
+    .hb-p[hidden] { display: none; }
+    .hb-muted { margin: 0; color: var(--fg-mute); font-size: 13.5px; }
+    .hb-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+    .hb-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .hb-steps span { color: var(--fg-soft); font-size: 14.5px; }
+    .hb-code { margin: 0; align-self: stretch; padding: 10px 12px; border-radius: 8px; background: var(--paper-2); border: 1px solid var(--line); font: 500 13px/1.55 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .hb-card { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: var(--r-lg); background: var(--green-tint); }
+    .hb-card span { color: var(--fg-soft); font-size: 14.5px; }
+    .hb-acts { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .hb-prompts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .hb-prompts li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+    .hb-prompts span { flex: 1; }
+    .hb-comp { scroll-margin-top: 90px; display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); }
+    .hb-comp-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .hb-comp-h .hb-mono { color: var(--fg); font-size: 13px; }
+    .hb-tabs { display: flex; gap: 6px; }
+    .hb-tabs button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--paper); color: var(--fg-soft); font-weight: 600; font-size: 13px; cursor: pointer; }
+    .hb-tabs button[aria-selected='true'] { background: var(--fg); border-color: var(--fg); color: var(--paper); }
+    .hb-panel[hidden] { display: none; }
+    .hb-fields { scroll-margin-top: 90px; display: flex; flex-direction: column; gap: 10px; }
+    .hb-fields .h3 { margin: 6px 0 0; }
+    .hb-table { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); overflow: hidden; }
+    .hb-table :global(.table-scroll) { overflow-x: auto; }
+    .hb-table :global(table) { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .hb-table :global(th) { text-align: left; padding: 10px 14px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-mute); font-weight: 500; border-bottom: 1px solid var(--line); }
+    .hb-table :global(td) { padding: 9px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+    .hb-table :global(.hb-key) { font-family: var(--f-mono); color: var(--fg); font-size: 13px; white-space: nowrap; }
+    .hb-table :global(.hb-hint) { color: var(--fg-mute); font-size: 13px; }
+    .hb-images { padding: 12px 14px; border-radius: 10px; background: var(--paper-2); font-size: 14px; }
+    .hb-images ul { margin: 6px 0 0; padding-left: 18px; color: var(--fg-soft); }
+    .wb-loading { color: var(--fg-mute); padding: 16px 2px; font-size: 15px; }
+    .wb-loading[hidden], .wb-share[hidden] { display: none; }
+    @media (max-width: 900px) {
+      .hb { flex-direction: column; align-items: stretch; gap: 24px; }
+      .hb-main { flex: none; width: 100%; }
+      .hb-nav { position: static; max-height: none; flex: none; width: 100%; flex-direction: row; flex-wrap: wrap; gap: 14px 24px; }
+      .hb-g { min-width: 140px; }
+    }
   </style>
 </BaseLayout>

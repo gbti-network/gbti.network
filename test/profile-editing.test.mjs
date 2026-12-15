@@ -255,7 +255,7 @@ test('the element wiring: the tab mounts one kept editor, the strip opens the ta
   // cannot hide in a module or move between files unnoticed; before the split this one ratchet covered all 1114 lines,
   // and measuring the element alone would have left 412 of them unguarded. A new module needs a ceiling here.
   const CEILING = {
-    'client-ui/src/elements/gbti-workspace.mjs': 718,
+    'client-ui/src/elements/gbti-workspace.mjs': 724, // sow-508: +7 for the handbook's view-only mode; its editor-removal phase lowers this
     'client-ui/src/elements/workspace-css.mjs': 104,
     'client-ui/src/elements/workspace-data.mjs': 308,
   };

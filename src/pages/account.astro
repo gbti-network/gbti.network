@@ -16,12 +16,10 @@ import { loadFeedItems } from '../lib/feed-items';
 // became `My Workbench` to match its destination, which has been called the WorkBench everywhere else since sow-158.
 const GRID = [
   { icon: 'grid', label: 'My Workbench', href: '/workbench/' },
-  // sow-225: #new=<type> opens a BLANK editor of that type (the SOW-064 deep link); #tab= would only open the LIST,
-  // which is what these three did for a month. Saved and Following below stay #tab=, since they are lists. sow-404
-  // removed "My pull requests": that tab is superadmin-only now, and superadmins reach it from the WorkBench.
-  { icon: 'pencil', label: 'New article', href: '/workbench/#new=post' },
-  { icon: 'box', label: 'New product', href: '/workbench/#new=project' },
-  { icon: 'terminal', label: 'New prompt', href: '/workbench/#new=prompt' },
+  // sow-508 (owner, 2026-12-15): articles, projects and prompts are published through the member's AI agent, so the
+  // three New links (sow-225, #new=<type>) became one link to the WorkBench's setup section. sow-404 removed
+  // "My pull requests": that tab is superadmin-only, and superadmins reach it from the WorkBench.
+  { icon: 'pencil', label: 'Publish with your agent', href: '/workbench/#start' },
   { icon: 'heart', label: 'Saved', href: '/workbench/#tab=saved' },
   { icon: 'users', label: 'Following', href: '/workbench/#tab=subs' },
   { icon: 'bell', label: 'Notifications', href: '/account/notifications/' },

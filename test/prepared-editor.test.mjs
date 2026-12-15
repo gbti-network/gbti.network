@@ -443,7 +443,7 @@ test('the workspace routes both prepare links and keeps the prepared state acros
   // 900-line limit (2026-09-30) each of its three files has its own ceiling in that ratchet; this is the element's.
   const el = read('client-ui/src/elements/gbti-workspace.mjs');
   const newlines = (el.match(/\n/g) || []).length; // the figure wc -l reports, and the one the ratchet measures
-  assert.ok(newlines <= 718, `the WorkBench element grew: ${newlines} lines`);
+  assert.ok(newlines <= 724, `the WorkBench element grew: ${newlines} lines`); // sow-508: +7 for view-only; the editor-removal phase lowers this
 });
 
 // ---- guards --------------------------------------------------------------------------------------------------

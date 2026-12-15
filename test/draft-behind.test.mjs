@@ -362,7 +362,7 @@ test('the work list wiring: the row uses the parts, the link discards through th
   assert.match(w, /const dp = rowDraftParts\(\{ draft: \(this\._drafts \|\| \[\]\)\.find\(\(d\) => d\.path === it\.path\), item: it, index: i, esc, discardedPath: this\._discardedPath \}\), stagedTag = dp\.tag/);
   assert.match(w, /<span class="meta">\$\{esc\(it\.type \|\| ''\)\}<\/span>\$\{dp\.line\}<\/span>/, 'the line sits under the title');
   assert.match(w, /\[data-behind-discard\][^\n]*this\._discardDraft\(d, b\)/, 'the confirming discard the Drafts rows use');
-  assert.match(w, /this\.css\(CSS \+ BEHIND_ROW_CSS\)/);
+  assert.match(w, /this\.css\(CSS \+ BEHIND_ROW_CSS\b/);
   assert.match(w, /this\._discardedPath = d\.path \|\| null;/);
   assert.match(src('src/lib/workbench-client.ts'), /base: typeof rec\?\.base === 'string' \? rec\.base : null, \/\/ sow-482/);
 });

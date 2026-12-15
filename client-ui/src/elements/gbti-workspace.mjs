@@ -22,6 +22,7 @@ import { openPreparedInto, preparedChanged } from '../prepared-editor.mjs'; // s
 import { WORKSPACE_CSS as CSS } from './workspace-css.mjs'; // the stylesheet, split out at the 900-line limit
 import { withWorkspaceData } from './workspace-data.mjs'; // the loaders and caches, split out at the 900-line limit
 import { checkDraftBehind, staleDraftRowMessage, openPublishedInto, rowDraftParts, BEHIND_ROW_CSS } from '../draft-behind.mjs'; // sow-482: a draft the article moved past
+import { viewRowHtml, wireCopyPrompts, VIEW_ROWS_CSS } from './workspace-view-rows.mjs'; // sow-508: the handbook's view-only rows
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, // SOW-052: the WorkBench hub (tiles + counts; PRs needing attention for a superadmin, sow-404)
@@ -214,7 +215,11 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
     if (left != null) strip.scrollLeft = left;
   }
 
+  // sow-508: the handbook sets view-only: no editor opens (a #new= / #edit= / #draft= link included), the page menu picks the tab.
+  _viewOnly() { return typeof this.hasAttribute === 'function' && this.hasAttribute('view-only'); }
+
   render() {
+    if (this._viewOnly()) { this._editing = null; this._restore = null; if (this._tab === 'overview') this._tab = 'post'; }
     this._clearPolls(); // SOW-072 P3: a re-render replaces the rows (and fires on a client/sign-out change) -> stop the
     // poll; the PR tab re-arms it via _ensureTab -> _loadPrStatuses, and a sign-out leaves it stopped.
     // SOW-112 QA fix: consume the #edit= / #draft= deep-link once the client is available (render fires on
@@ -271,7 +276,7 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
       const badge = n ? `<span class="tbadge">${esc(n)}</span>` : '';
       return `<button class="tab ${t.id === this._tab ? 'on' : ''}" data-tab="${t.id}" type="button" role="tab" aria-selected="${t.id === this._tab}">${esc(t.label)}${badge}</button>`;
     }).join('');
-    this.set(this.css(CSS + BEHIND_ROW_CSS) + `${this._profileHtml()}<div class="wb"><div class="tabs" role="tablist">${tabs}</div><div data-body>${this._body()}</div></div>`); // sow-163: .wb is the rail grid
+    this.set(this.css(CSS + BEHIND_ROW_CSS + VIEW_ROWS_CSS) + `${this._profileHtml()}<div class="wb"><div class="tabs" role="tablist">${tabs}</div><div data-body>${this._body()}</div></div>`); // sow-163: .wb is the rail grid // sow-508: VIEW_ROWS_CSS hides the strip and the tabs when view-only // sow-163: .wb is the rail grid
     if (this._tab === 'profile') this.$('[data-profile-slot]')?.append(this._profileEd ||= document.createElement('gbti-profile-editor')); // sow-346: kept, so a repaint never loses typed edits
     this._revealTab();
     this.$$('[data-tab]').forEach((b) => b.addEventListener('click', () => { this._tab = b.dataset.tab; this._msg = null; this._draftMsg = null; this._page = 0; this._statusFilter = 'all'; this.render(); this._ensureTab(this._tab); })); // SOW-085: a direct tab click resets the page + filter (was a gap)
@@ -368,6 +373,7 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
     const { page, pages, start, end } = pageWindow(view.length, this._page, WORKSPACE_PAGE_SIZE);
     const rows = view.slice(start, end).map((it, j) => {
       const i = start + j; // absolute index into this._viewList for the action handlers
+      if (this._viewOnly()) return viewRowHtml(it, i, { drafts: this._drafts || [], publicPath: it.status === 'published' && !it.unlisted ? publicPathFor({ type: it.type, path: it.path }) : null, isExt: typeof location !== 'undefined' && location.protocol === 'chrome-extension:', site: SITE }); // sow-508
       return it.isDraft ? this._draftRow(it, i, paid) : this._contentRow(it, i);
     }).join('');
     const pager = pages > 1 ? `<div class="pager">`
@@ -580,6 +586,7 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
       this.$$('[data-drow-edit]').forEach((b) => b.addEventListener('click', () => { const d = view()[Number(b.dataset.drowEdit)]; if (d) this._openDraft(d); }));
       this.$$('[data-drow-publish]').forEach((b) => b.addEventListener('click', () => { const d = view()[Number(b.dataset.drowPublish)]; if (d) this._publishDraft(d, b); }));
       this.$$('[data-drow-discard]').forEach((b) => b.addEventListener('click', () => { const d = view()[Number(b.dataset.drowDiscard)]; if (d) this._discardDraft(d, b); }));
+      wireCopyPrompts(this.$$('[data-copy-prompt]'), view, () => this._drafts || []); // sow-508
       this.$$('[data-behind-discard]').forEach((b) => b.addEventListener('click', () => { const it = view()[Number(b.dataset.behindDiscard)]; const d = it && (this._drafts || []).find((x) => x.path === it.path); if (d) this._discardDraft(d, b); })); // sow-482
       // SOW-085: the shared list controls. Sort persists (one device-local key); the status filter is session-only.
       this.$('[data-sort]')?.addEventListener('change', (e) => {

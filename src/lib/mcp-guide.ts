@@ -23,7 +23,7 @@ export const mcpPrompt = [
   '',
   '2. Sign me in: call the login tool, give me the GitHub device URL and code, and after I authorize, call login_confirm. Confirm with whoami.',
   '',
-  '3. Show what I can work on with list_my_content, then use publish_content to publish or update a post, project, or prompt.',
+  '3. Show what I can work on with list_my_content. Before writing, call list_fields and list_components so you use real field names and blocks. Send any images in the images argument of add_post, add_product or add_prompt, then save a draft and give me its preview link before publishing.',
   '',
   // sow-323: this used to say publishing was a Curator feature requiring the Curator role. The two paid plans
   // collapsed into one on 2026-09-12, so the rule an agent needs is the membership, plus what happens after it
