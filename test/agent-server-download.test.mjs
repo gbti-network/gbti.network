@@ -71,19 +71,26 @@ test('the setup command, the agent config and the prompt all name the standalone
     assert.doesNotMatch(text, /unzipped|extension package|mcp\/gbti-network-mcp/, `${name} no longer sends the member into a package`);
   }
   assert.ok(g.mcpPrompt.includes(g.MCP_DOWNLOAD_URL), 'the prompt gives the agent the download address');
-  assert.match(g.mcpPrompt, /Chrome extension is not needed/);
+  assert.match(g.mcpPrompt, /without the Chrome extension/);
 });
 
-test('the handbook and the MCP guide offer the agent server download first', () => {
-  const wb = read('src/pages/workbench.astro');
-  assert.match(wb, /<strong>1\. Download the agent server<\/strong>[\s\S]*?href=\{MCP_DOWNLOAD\} download>Download the agent server<\/a>/);
-  assert.match(wb, /you do not need the Chrome extension/);
-  assert.doesNotMatch(wb, /#get-package|Get the package/, 'the handbook no longer detours through the package');
+// 2026-12-15 (owner, chain #5): the WorkBench shows only this prompt, so a member may or may not have saved the file
+// already. The agent asks where a saved copy is before it downloads another.
+test('the prompt uses the saved file, or downloads it', async () => {
+  const { mcpPrompt, MCP_DOWNLOAD_URL } = await loadGuide();
+  const step1 = mcpPrompt.split('\n').find((l) => l.startsWith('1. '));
+  assert.match(step1, /If I saved it already, ask me which folder it is in/, 'the saved file first');
+  assert.ok(step1.indexOf('If not, download it from ' + MCP_DOWNLOAD_URL) > step1.indexOf('If I saved it already'), 'the download only when there is no saved copy');
+  assert.match(step1, /Then register it as an MCP server:$/);
+  assert.doesNotMatch(mcpPrompt, /[—–]|n't|'re|'ll|'ve/, 'the writing rules');
+});
+
+test('the MCP guide offers the agent server download first, and the package line opens the extension page', () => {
   const guide = read('src/pages/workbench/mcp/index.astro');
-  const primary = guide.indexOf('href={MCP_DOWNLOAD} download>Download the agent server');
-  const pkg = guide.indexOf('class="link" href={extensionZipUrl} download>extension package');
-  assert.ok(primary > 0 && pkg > primary, 'the server first, the package as the secondary link');
-  for (const copy of [wb.match(/<strong>1\. Download[\s\S]*?<\/li>/)[0], guide.slice(guide.indexOf('<h3>Download the agent server'), pkg + 200)]) {
-    assert.doesNotMatch(copy, /[—–]|n't|'re|'ll|'ve/, 'the writing rules');
-  }
+  const primary = guide.indexOf('href={MCP_DOWNLOAD} download>');
+  const pkg = guide.indexOf('href="/extension/" target="_blank" rel="noopener">It also ships in the extension package');
+  assert.ok(primary > 0 && pkg > primary, 'the server first, the package line after it');
+  assert.doesNotMatch(guide, /extensionZipUrl|gbti-network-extension\.zip/, 'the guide no longer downloads the package zip (owner, 2026-12-15)');
+  const wb = read('src/pages/workbench.astro');
+  assert.doesNotMatch(wb, /MCP_DOWNLOAD|download>Download|#get-package|Get the package/, 'the handbook offers the prompt alone; the download lives in the guide');
 });

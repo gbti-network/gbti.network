@@ -26,7 +26,9 @@ export const agentConfigJson = JSON.stringify({ mcpServers: { 'gbti-network': { 
 export const mcpPrompt = [
   'Set up the GBTI Network MCP server in Claude Code so you can publish and maintain my GBTI content.',
   '',
-  `1. Download the server, one file, from ${MCP_DOWNLOAD_URL} into a folder I will keep (it needs Node 20 or newer; the Chrome extension is not needed). Then register it as an MCP server:`,
+  // 2026-12-15 (owner, chain #5): the WorkBench offers only this prompt, with no download step before it, so the
+  // agent finds the file the member saved, or fetches it itself.
+  `1. Find the agent server file, gbti-network-mcp.mjs. If I saved it already, ask me which folder it is in. If not, download it from ${MCP_DOWNLOAD_URL} into this project folder. It runs with Node 20 or newer, without the Chrome extension. Then register it as an MCP server:`,
   `     ${claudeCodeAddCommand}`,
   '',
   '2. Sign me in: call the login tool, give me the GitHub device URL and code, and after I authorize, call login_confirm. Confirm with whoami.',

@@ -9,7 +9,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HomeShareModal from '../components/home/HomeShareModal.astro'; // sow-225: the shared share bar + modal
 import Prose from '../components/blog/Prose.astro';
-import { claudeCodeAddCommand, mcpPrompt, MCP_DOWNLOAD } from '../lib/mcp-guide';
+import { mcpPrompt } from '../lib/mcp-guide'; // 2026-12-15 (owner): the setup section is the prompt alone; the guide has the rest
 import { COMPONENTS } from '../../client/src/components-catalog.mjs';
 import { renderMarkdown } from '../../client/src/markdown.mjs';
 import { fieldTableHtml } from '../lib/handbook-fields.mjs';
@@ -49,15 +49,10 @@ const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']
 
         <section id="start" class="hb-sec">
           <h2 class="h2">Connect your agent</h2>
-          <ol class="hb-steps">
-            <li><strong>1. Download the agent server</strong><span>One file. Save it in a folder you will keep. It runs with Node 20 or newer, and you do not need the Chrome extension.</span><a class="btn btn-ghost" href={MCP_DOWNLOAD} download>Download the agent server</a></li>
-            <li><strong>2. Add it to your agent</strong><span>In Claude Code, run:</span><pre class="hb-code"><code>{claudeCodeAddCommand}</code></pre></li>
-            <li><strong>3. Sign in</strong><span>Ask your agent, then approve the sign-in it shows you:</span><pre class="hb-code"><code>Sign in to GBTI Network</code></pre></li>
-          </ol>
-          <div class="hb-card">
-            <strong>Or paste one prompt</strong>
-            <span>Your agent registers the server and signs you in. You approve the sign-in.</span>
-            <div class="hb-acts"><button type="button" class="btn btn-primary" data-copy-text={mcpPrompt}>Copy the setup prompt</button><a href="/workbench/mcp/">Read the full setup guide</a></div>
+          <div class="hb-card hb-setup">
+            <p>Copy this prompt into Claude Code, or any agent that runs MCP servers. Your agent downloads the agent server, registers it and signs you in. You approve the sign-in.</p>
+            <div class="hb-acts"><button type="button" class="btn btn-primary" data-copy-text={mcpPrompt}>Copy the setup prompt</button><a class="hb-guide" href="/workbench/mcp/" target="_blank" rel="noopener">Read the full setup guide<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg></a></div>
+            <span>The guide opens in a new tab, with the download and a way to install by hand.</span>
           </div>
         </section>
 
@@ -299,12 +294,15 @@ const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']
     .hb-p { margin: 0; color: var(--fg-soft); max-width: 760px; }
     .hb-p[hidden] { display: none; }
     .hb-muted { margin: 0; color: var(--fg-mute); font-size: 13.5px; }
-    .hb-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
-    .hb-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-    .hb-steps span { color: var(--fg-soft); font-size: 14.5px; }
     .hb-code { margin: 0; align-self: stretch; padding: 10px 12px; border-radius: 8px; background: var(--paper-2); border: 1px solid var(--line); font: 500 13px/1.55 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
     .hb-card { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: var(--r-lg); background: var(--green-tint); }
     .hb-card span { color: var(--fg-soft); font-size: 14.5px; }
+    .hb-setup { gap: 14px; padding: 24px; max-width: 720px; }
+    .hb-setup p { margin: 0; font-size: 16px; line-height: 1.6; }
+    .hb-setup .hb-acts { gap: 10px 18px; }
+    .hb-guide { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; color: var(--green-700); }
+    .hb-guide:hover { color: var(--fg); }
+    .hb-setup > span { font-size: 13.5px; }
     .hb-acts { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
     .hb-prompts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .hb-prompts li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }

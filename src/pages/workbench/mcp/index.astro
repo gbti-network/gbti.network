@@ -1,68 +1,89 @@
 ---
-// sow-225: the MCP Server guide, reached from the paid-only tile on the WorkBench. sow-323: it needs a PAID
-// membership, not the top paid tier, because the two paid plans became one; the steps show to a signed-in member
-// whose paid tier meets `member` (presentational, like the account page's share card), and everyone else sees one
-// line and the membership link. Every step was performed against the bundled server before it was written (see
-// src/lib/mcp-guide.ts). The numbered-step markup is the extension page's.
+// sow-225: the MCP Server guide, reached from the WorkBench's setup section. sow-323: it needs a PAID membership,
+// not the top paid tier, because the two paid plans became one; the steps show to a signed-in member whose paid
+// tier meets `member` (presentational, like the account page's share card), and everyone else sees the gate.
+// Every step was performed against the bundled server before it was written (see src/lib/mcp-guide.ts).
+//
+// 2026-12-15 (owner, chain #5, design round "MCP setup guide, round 1", option A): two steps under large plain
+// numbers in a margin column, never a circle. Step 1 is the one-file download; its package line opens the
+// extension page in a new tab rather than downloading the zip. Step 2 shows the setup prompt first, and the
+// manual install (register command, config entry, sign-in) on a second tab. A way back to the WorkBench sits
+// above the title and again at the end.
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import { extensionZipUrl, EXTENSION } from '../../../lib/extension';
-import { MCP_FILE_IN_PACKAGE, MCP_DOWNLOAD, claudeCodeAddCommand, agentConfigJson, mcpPrompt, mcpToolNames, mcpToolGroups } from '../../../lib/mcp-guide';
+import { MCP_DOWNLOAD, claudeCodeAddCommand, agentConfigJson, mcpPrompt, mcpToolNames, mcpToolGroups } from '../../../lib/mcp-guide';
 import { tierDisplay } from '../../../lib/tiers'; // sow-323: the plan NAME comes from the registry, never spelled here
 const groups = mcpToolGroups(mcpToolNames());
 const toolCount = groups.reduce((n, g) => n + g.tools.length, 0);
 const paidLabel = tierDisplay('member')?.label ?? 'paid member'; // the fallback still reads as a sentence
+const icon = {
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  down: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+  ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+};
+const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[name]}</svg>`;
 ---
-<BaseLayout title="MCP Server" description="Set up the GBTI Network MCP server so your AI agent can author and publish your content." noindex={true}>
+<BaseLayout title="Connect your AI agent" description="Set up the GBTI Network agent server so your AI agent can draft, check and publish your content." noindex={true}>
   <section class="band">
     <div class="wrap mcp-wrap">
-      <p class="eyebrow">WorkBench</p>
-      <h1 class="h1 mt12">MCP Server</h1>
-      <p class="lead">Let an AI agent such as Claude Code draft, validate and publish your GBTI content through the same publishing flow as the WorkBench. The server ships inside the extension package; nothing else to install beyond Node.</p>
-      <p class="mcp-back"><a class="link" href="/workbench/">Back to the WorkBench</a></p>
+      <div class="mcp-top">
+        <a class="mcp-back-top" href="/workbench/" data-mcp-back><Fragment set:html={svg('back', 16)} />Back to the WorkBench</a>
+        <p class="eyebrow">WorkBench · MCP server</p>
+        <h1 class="h1">Connect your AI agent</h1>
+        <p class="lead">The GBTI agent server lets an AI agent such as Claude Code draft, check and publish your articles, projects and prompts. It is one file that runs with Node 20 or newer, without the Chrome extension.</p>
+      </div>
 
       <div class="mcp-gate" data-mcp-gate>
-        <p class="body">The MCP server needs an active paid membership. Sign in as a {paidLabel} to see the setup steps, or read what membership includes on the <a class="link" href="/membership/">membership page</a>.</p>
+        <p class="mcp-gate-k"><Fragment set:html={svg('lock')} />Members only</p>
+        <h2 class="mcp-h2">Publishing through your agent is part of membership</h2>
+        <p>The agent server publishes for members with an active plan. The steps appear here once you sign in as a {paidLabel}.</p>
+        <div class="mcp-acts"><a class="btn btn-primary" href="/membership/">See what membership includes</a><a class="btn btn-ghost" href="/workbench/"><Fragment set:html={svg('back')} />Back to the WorkBench</a></div>
       </div>
 
-      <div class="steps mt40" data-mcp-steps hidden>
-        <div class="step" id="get-package">
-          <div class="step-rail"><span class="step-num">1</span><span class="step-line"></span></div>
-          <div class="step-body">
-            <h3>Download the agent server</h3>
-            <p>The agent server is one file. Save it in a folder you will keep. You do not need the Chrome extension for it: Chrome never loads this file.</p>
-            <div class="step-shot"><a class="btn btn-primary" href={MCP_DOWNLOAD} download>Download the agent server</a></div>
-            <p class="body-sm muted mt12">The same file also ships inside the <a class="link" href={extensionZipUrl} download>extension package</a> (version {EXTENSION.version}), at <span class="kbd">{MCP_FILE_IN_PACKAGE}</span>.</p>
+      <ol class="mcp-steps" data-mcp-steps hidden>
+        <li class="mcp-step" id="get-package">
+          <span class="mcp-num" aria-hidden="true">1</span>
+          <div class="mcp-body">
+            <h2 class="mcp-h2">Download the agent server</h2>
+            <p>One file. Save it in a folder you will keep, such as the project folder you open with your agent.</p>
+            <div class="mcp-acts">
+              <a class="btn btn-primary" href={MCP_DOWNLOAD} download><Fragment set:html={svg('down')} />Download the agent server</a>
+              <a class="link mcp-pkg" href="/extension/" target="_blank" rel="noopener">It also ships in the extension package<Fragment set:html={svg('ext', 15)} /></a>
+            </div>
           </div>
-        </div>
-        <div class="step">
-          <div class="step-rail"><span class="step-num">2</span><span class="step-line"></span></div>
-          <div class="step-body">
-            <h3>Register it with your agent</h3>
-            <p>You need Node 20 or newer on the machine. Do this inside a project workspace of its own in VS Code or a similar editor, so the server and the agent's configuration stay with that project. For Claude Code, one line, with the path filled in:</p>
-            <pre class="codeblock"><code>{claudeCodeAddCommand}</code></pre>
-            <p>For an agent that reads a configuration file (Claude Desktop, Cursor and others), add this entry:</p>
-            <pre class="codeblock"><code>{agentConfigJson}</code></pre>
+        </li>
+        <li class="mcp-step" id="set-up">
+          <span class="mcp-num" aria-hidden="true">2</span>
+          <div class="mcp-body">
+            <h2 class="mcp-h2">Set it up with your agent</h2>
+            <div class="mcp-tabs" role="tablist" aria-label="How to set it up">
+              <button type="button" class="mcp-tab" role="tab" id="tab-prompt" aria-controls="panel-prompt" aria-selected="true" tabindex="0" data-setup-tab>Copy the setup prompt</button>
+              <button type="button" class="mcp-tab" role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" tabindex="-1" data-setup-tab>Install by hand</button>
+            </div>
+            <div class="mcp-panel" role="tabpanel" id="panel-prompt" aria-labelledby="tab-prompt" tabindex="0">
+              <p>Paste this into Claude Code, or any agent that runs MCP servers. It registers the server, signs you in and checks your membership. You approve the sign-in.</p>
+              <pre class="codeblock mcp-prompt"><code>{mcpPrompt}</code></pre>
+              <div class="mcp-acts">
+                <button type="button" class="btn btn-primary" data-copy-prompt data-copy-text={mcpPrompt}><span class="mcp-btn-in" data-copy-idle><Fragment set:html={svg('copy')} />Copy the setup prompt</span><span class="mcp-btn-in" data-copy-done hidden><Fragment set:html={svg('check')} />Copied</span></button>
+                <span class="mcp-hint" data-copy-hint hidden>Paste it into your agent.</span>
+              </div>
+            </div>
+            <div class="mcp-panel" role="tabpanel" id="panel-manual" aria-labelledby="tab-manual" tabindex="0" hidden>
+              <p>In Claude Code, run this in your project folder, with the path to the file you saved:</p>
+              <pre class="codeblock"><code>{claudeCodeAddCommand}</code></pre>
+              <p>For an agent that reads a configuration file (Claude Desktop, Cursor and others), add this entry:</p>
+              <pre class="codeblock"><code>{agentConfigJson}</code></pre>
+              <p>Then sign in: ask your agent to call <span class="kbd">login</span>, open the GitHub address it gives you, enter the code and approve. It calls <span class="kbd">login_confirm</span>, and <span class="kbd">whoami</span> confirms your membership.</p>
+            </div>
           </div>
-        </div>
-        <div class="step">
-          <div class="step-rail"><span class="step-num">3</span><span class="step-line"></span></div>
-          <div class="step-body">
-            <h3>Sign in through the agent</h3>
-            <p>Ask the agent to call the <span class="kbd">login</span> tool. It gives you a GitHub device URL and a code; open the URL, enter the code, and approve. Then the agent calls <span class="kbd">login_confirm</span>, and <span class="kbd">whoami</span> shows your account. Your token stays on your own machine, the same as the browser extension.</p>
-          </div>
-        </div>
-        <div class="step">
-          <div class="step-rail"><span class="step-num">4</span><span class="step-line"></span></div>
-          <div class="step-body">
-            <h3>Or paste this prompt and let the agent do the steps</h3>
-            <pre class="codeblock"><code>{mcpPrompt}</code></pre>
-          </div>
-        </div>
-      </div>
+        </li>
+      </ol>
 
-      <div class="mcp-tools mt40" data-mcp-steps hidden>
-        <h2 class="h2">What the server can do</h2>
-        <p class="body-sm muted">{toolCount} tools, read from the server's own definitions when this page is built. Publishing goes through the same gate as the WorkBench: an active paid membership. What you publish goes live once the pull request merges and the site rebuilds, which takes about 2 to 3 minutes. See <a class="link" href="/submit-content/">how publishing works</a>.</p>
+      <section class="mcp-tools" data-mcp-steps hidden>
+        <h2 class="mcp-h2">What the server can do</h2>
+        <p>{toolCount} tools, read from the server itself when this page is built. Publishing needs an active paid membership.</p>
         <div class="mcp-groups">
           {groups.map((g) => (
             <div class="mcp-group">
@@ -71,7 +92,9 @@ const paidLabel = tierDisplay('member')?.label ?? 'paid member'; // the fallback
             </div>
           ))}
         </div>
-      </div>
+      </section>
+
+      <p class="mcp-end" data-mcp-steps hidden><a class="btn btn-ghost" href="/workbench/"><Fragment set:html={svg('back')} />Back to the WorkBench</a></p>
     </div>
   </section>
 
@@ -90,30 +113,88 @@ const paidLabel = tierDisplay('member')?.label ?? 'paid member'; // the fallback
     }
     render(currentIdentity(readMemberSignal()));
     onMemberSignal(render);
+
+    // Step 2's tabs, the WAI-ARIA tabs pattern: click, or the arrow keys, Home and End on a focused tab. Only the
+    // selected tab is in the tab order; each panel uses the hidden attribute, which the page CSS makes win.
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-setup-tab]')];
+    function select(tab: HTMLButtonElement, focus = false) {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute('aria-controls') || '');
+        if (panel) panel.hidden = !on;
+      }
+      if (focus) tab.focus();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t));
+      t.addEventListener('keydown', (e) => {
+        const n = tabs.length;
+        const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+        if (j >= 0) { e.preventDefault(); select(tabs[j], true); }
+      });
+    });
+
+    // Copy the setup prompt. "Copied" and the paste hint show for a few seconds; a blocked clipboard shows the text
+    // to copy by hand, the WorkBench's fallback.
+    const copyBtn = document.querySelector<HTMLButtonElement>('[data-copy-prompt]');
+    let resetTimer: ReturnType<typeof setTimeout> | undefined;
+    function copied(on: boolean) {
+      copyBtn?.querySelector<HTMLElement>('[data-copy-idle]')?.toggleAttribute('hidden', on);
+      copyBtn?.querySelector<HTMLElement>('[data-copy-done]')?.toggleAttribute('hidden', !on);
+      document.querySelector<HTMLElement>('[data-copy-hint]')?.toggleAttribute('hidden', !on);
+    }
+    copyBtn?.addEventListener('click', async () => {
+      const text = copyBtn.dataset.copyText || '';
+      try { await navigator.clipboard.writeText(text); } catch { prompt('Copy this', text); return; }
+      copied(true);
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => copied(false), 3000);
+    });
   </script>
 
   <style>
-    .mcp-wrap { max-width: 920px; }
-    .mcp-back { margin-top: 10px; }
-    .mcp-gate { margin-top: 28px; padding: 18px 20px; border: 1.5px solid var(--line); border-radius: var(--r-lg); background: var(--paper); }
-    .mcp-gate[hidden], [data-mcp-steps][hidden] { display: none; }
-    .steps { max-width: 920px; }
-    .step { display: grid; grid-template-columns: 56px 1fr; gap: 24px; position: relative; padding-bottom: 40px; }
-    .step:last-child { padding-bottom: 0; }
-    .step-rail { display: flex; flex-direction: column; align-items: center; }
-    .step-num { width: 46px; height: 46px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: var(--green-tint); color: var(--green-700); font-weight: 800; font-size: 18px; border: 1.5px solid var(--green); }
-    .step-line { flex: 1; width: 2px; background: var(--line); margin-top: 6px; }
-    .step:last-child .step-line { display: none; }
-    .step-body { padding-top: 6px; min-width: 0; }
-    .step-body h3 { font-size: 20px; margin: 0 0 8px; }
-    .step-shot { margin-top: 18px; }
+    .mcp-wrap { max-width: 1000px; }
+    .mcp-wrap [hidden] { display: none !important; }
+    .mcp-top { display: flex; flex-direction: column; gap: 12px; }
+    .mcp-top .eyebrow, .mcp-top .h1, .mcp-top .lead { margin: 0; }
+    .mcp-top .lead { max-width: 680px; }
+    .mcp-back-top { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 14.5px; color: var(--green-700); text-decoration: none; }
+    .mcp-back-top:hover { color: var(--fg); text-decoration: underline; }
+    .mcp-ic { flex: none; }
+    .mcp-h2 { font-family: var(--f-display); font-weight: 700; font-size: 26px; line-height: 1.15; margin: 0; }
+    .mcp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+    .mcp-acts .btn { gap: 8px; }
+    .mcp-gate { margin-top: 32px; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); max-width: 720px; }
+    .mcp-gate p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--fg-soft); }
+    .mcp-gate .mcp-gate-k { display: flex; align-items: center; gap: 10px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+    /* The steps: a large plain number in a margin column, never a circle (owner, 2026-12-15). On a narrow screen
+       the body wraps under its number. */
+    .mcp-steps { list-style: none; margin: 40px 0 0; padding: 0; }
+    .mcp-step { display: flex; flex-wrap: wrap; gap: 16px 32px; padding: 32px 0; border-top: 1px solid var(--line); scroll-margin-top: 90px; }
+    .mcp-step:last-child { border-bottom: 1px solid var(--line); }
+    .mcp-num { flex: 0 0 120px; font-family: var(--f-display); font-weight: 700; font-size: 120px; line-height: .78; letter-spacing: -0.02em; color: var(--green-700); }
+    .mcp-body { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+    .mcp-body p, .mcp-tools > p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--fg-soft); }
+    .mcp-pkg { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+    .mcp-tabs { display: flex; flex-wrap: wrap; gap: 0 28px; border-bottom: 1px solid var(--line); margin-top: 2px; }
+    .mcp-tab { min-height: 44px; padding: 10px 0; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer; font: 600 15px var(--f-sans); color: var(--fg-soft); }
+    .mcp-tab:hover { color: var(--fg); }
+    .mcp-tab[aria-selected='true'] { border-bottom-color: var(--green); color: var(--fg); font-weight: 700; }
+    .mcp-tab:focus-visible, .mcp-panel:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 4px; }
+    .mcp-panel { display: flex; flex-direction: column; gap: 14px; }
+    .mcp-btn-in { display: inline-flex; align-items: center; gap: 8px; }
+    .mcp-hint { font-size: 14px; color: var(--fg-soft); }
     .kbd { font-family: var(--f-mono); font-size: 13px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
-    .codeblock { margin: 12px 0 0; padding: 14px 16px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--paper-2); font-family: var(--f-mono); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; }
-    .mcp-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 18px; }
-    .mcp-group { border: 1.5px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; background: var(--paper); }
-    .mcp-group-t { font-size: 14px; margin: 0 0 8px; }
+    .codeblock { margin: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper-2); font-family: var(--f-mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; }
+    .mcp-prompt { max-height: 300px; overflow-y: auto; }
+    .mcp-tools { margin-top: 40px; display: flex; flex-direction: column; gap: 14px; }
+    .mcp-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .mcp-group { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; background: var(--paper); }
+    .mcp-group-t { font-size: 14.5px; margin: 0 0 8px; }
     .mcp-group-l { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
     .mcp-group-l code { font-family: var(--f-mono); font-size: 12px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; }
-    @media (max-width: 640px) { .step { grid-template-columns: 44px 1fr; gap: 14px; } .step-num { width: 36px; height: 36px; font-size: 15px; } }
+    .mcp-end { margin: 40px 0 0; }
   </style>
 </BaseLayout>

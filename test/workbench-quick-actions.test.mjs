@@ -27,13 +27,15 @@ test('the WorkBench is the handbook: setup, your content view-only, components a
   assert.doesNotMatch(src, /#new=|data-wb-new|data-wb-mcp/, 'no New buttons and no MCP tile: the setup section replaces them');
   for (const id of ['start', 'first', 'content', 'components', 'fields']) assert.ok(src.includes(`id="${id}"`), `the ${id} section`);
   assert.ok(src.includes('<gbti-workspace view-only></gbti-workspace>'), 'the member list, view-only');
-  assert.match(src, /<strong>1\. Download the agent server<\/strong>/, 'steps numbered in plain text (no circles: owner, 2026-12-15)');
+  // 2026-12-15 (owner, chain #5): the setup section is the setup prompt alone; the steps live in the guide.
+  assert.doesNotMatch(src, /hb-steps|<strong>\d\. /, 'no setup steps on the WorkBench');
+  assert.match(src, /<section id="start"[\s\S]*?data-copy-text=\{mcpPrompt\}>Copy the setup prompt<\/button>/, 'the setup prompt, one click to copy');
   assert.ok(src.includes('COMPONENTS.map(') && src.includes('renderMarkdown('), 'components come from the catalogue, drawn by the shared renderer');
   assert.ok(src.includes('fieldTableHtml(t)') && src.includes('imageRulesFor(t)'), 'fields and image rules come from the shared lists');
   assert.match(read('src/lib/handbook-fields.mjs'), /FIELDS\[type\]/, 'the field tables read the drift-tested form list');
   assert.ok(src.includes('class="home-share-bar wb-share" data-wb-share hidden'), 'the share bar, hidden by default');
   assert.ok(src.includes('<HomeShareModal />'), 'the shared share modal');
-  assert.ok(src.includes('href="/workbench/mcp/"'), 'the full setup guide is one link away');
+  assert.ok(src.includes('href="/workbench/mcp/" target="_blank" rel="noopener">Read the full setup guide'), 'the full setup guide is one link away, in a new tab');
   assert.ok(!src.includes('hsb-wb'), 'no WorkBench link inside the bar on the WorkBench itself');
 });
 
