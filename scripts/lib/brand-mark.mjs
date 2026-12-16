@@ -439,10 +439,10 @@ export const BRAND = {
  * On green itself the rays go to ink, since green rays on green would vanish.
  */
 export const STATES = {
-  // PAPER IS NOT SETTLED. Ink cup with green rays was rejected by the owner on 2026-12-16, so this
-  // holds the nearest unrejected pairing until the call is made: all ink, which at least cannot be
-  // wrong about the green. See the paper options panel on the Pair board.
-  onPaper: { fill: BRAND.ink, line: BRAND.ink, ray: BRAND.ink },
+  // Settled by the owner, 2026-12-16: a GREEN cup with INK rays. It is the mirror of the dark
+  // pairing rather than a different idea, and it was the only unrejected option that keeps two
+  // colours. Ink cup with green rays was rejected the same day, and a white cup is invisible here.
+  onPaper: { fill: BRAND.green, line: BRAND.green, ray: BRAND.ink },
   onInk: { fill: BRAND.white, line: BRAND.white, ray: BRAND.green },
   // No ink rays on the green ground. Owner, 2026-12-16: the white cup keeps white rays here, which
   // is what the green banner did before any of this, and is the thing that started the direction.

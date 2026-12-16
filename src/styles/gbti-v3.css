@@ -292,25 +292,22 @@ section { position: relative; }
    green; on paper both are ink. Changing the light-mode ray colour is a one-line change here. */
 .brand-mark { width: 30px; height: 30px; flex: none; display: block; --mark-cup: #fff; --mark-ray: var(--green); }
 .brand-mark svg { display: block; width: 100%; height: 100%; }
-.site-head .brand-mark { --mark-cup: var(--ink); --mark-ray: var(--ink); }
+/* The light header takes the paper pair, which is a green cup with ink rays (STATES.onPaper in
+   scripts/lib/brand-mark.mjs). These two have to be changed together: the generated assets and the
+   brand page read the constant, this header does not, so a change in one place alone leaves the
+   live header disagreeing with every file built from what is meant to be the same source. */
+.site-head .brand-mark { --mark-cup: var(--green); --mark-ray: var(--ink); }
 
-/* The header lockup, driven by ONE size so the proportion survives the breakpoint.
-   Owner, 2026-12-16: GBTI should match the height of the chalice. Matching means the CUP, not the
-   whole drawing, which is the same rule already set for the brand-page lockup: align to the vessel,
-   not to the light coming off it. Measured off painted pixels rather than font tables, because the
-   display face is Baloo Da 2 and its cap height is 0.61em, not the 0.71 the body face carries.
-     cap  = 0.610 x font-size
-     cup  = 0.795 x mark box   (the rays take the top 0.174 of it)
-   Setting cap equal to cup gives mark = 0.767 x font-size, and a top offset of 0.061 x font-size
-   puts the cap top flush with the rim. At 39px that is a 29.9px mark, which is what the header
-   already carried, so the mark does not move and only the wordmark grows. */
-.site-head .brand { --brand-size: 39px; align-items: flex-start; }
-.site-head .brand-word { font-size: var(--brand-size); line-height: 1; }
-.site-head .brand-mark {
-  width: calc(var(--brand-size) * 0.767);
-  height: calc(var(--brand-size) * 0.767);
-  margin-top: calc(var(--brand-size) * 0.061);
-}
+/* The header lockup. A cap height equal to the cup was tried and rejected on sight: at 39px the
+   wordmark swamped the 15.5px nav and the header stopped reading as a header. Owner, 2026-12-16,
+   from their own devtools: the word goes back to 20px and takes a 6px top nudge, and the chalice
+   keeps the size it already had. So the two are deliberately NOT tied to one ratio any more.
+   The nudge only means what it meant on their screen while the row aligns to flex-start, because
+   under centre alignment flexbox splits a top margin between both sides and moves the word half as
+   far. Keep the two rules together. */
+.site-head .brand { align-items: flex-start; }
+.site-head .brand-word { font-size: 20px; line-height: 1; margin-top: 6px; }
+.site-head .brand-mark { margin-top: 2px; }
 [data-theme="dark"] .site-head .brand-mark { --mark-cup: var(--fg); --mark-ray: var(--green); }
 .brand-word { font-family: var(--f-display); font-weight: 700; font-size: 20px; color: #fff; white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 30px; }
@@ -637,7 +634,7 @@ section { position: relative; }
   .head-cta { gap: 9px; }
   .btn-gh { padding: 8px 11px; font-size: 12.5px; }
   .btn-gh svg { width: 16px; height: 16px; }
-  .site-head .brand { --brand-size: 35px; }
+  .brand-word { font-size: 18px; }
 }
 @media (max-width: 650px) { .nav { display: none; } }
 

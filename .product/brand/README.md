@@ -1,6 +1,6 @@
 # GBTI brand assets
 
-The GBTI Network logo package: the monogram mark, the palette, the avatar set, the social cover set, and the
+The GBTI Network logo package: the chalice mark, the palette, the avatar set, the social cover set, and the
 favicon set, for manual reuse (social profiles, decks, print, third-party tools). The live style guide is at https://gbti.network/brand/ and the same
 mark art drives the site header, the favicons, and the browser-extension icons.
 
@@ -17,7 +17,7 @@ Type: Baloo Da 2 (display and wordmark), Hanken Grotesk (body), JetBrains Mono (
 
 ## Files
 
-`logo/`: the monogram mark, white on transparent, recolored to each brand color. Square canvas, the glyph
+`logo/`: the chalice mark, named by the ground it sits on rather than by a colour. Square canvas, the glyph
 trimmed and centered.
 
 - `mark-ink.png`: ink mark, for light backgrounds.
@@ -43,13 +43,24 @@ bottom-left, where it clashes with a left lockup; pick center or right there, an
 overlap before choosing left. Any choice reads as one system. The same files are served under
 https://gbti.network/brand/covers/ and are the images shown on the brand page's social section.
 
-- `cover-x-*.png`: 1500 x 500.
-- `cover-bluesky-*.png`: 3000 x 1000.
-- `cover-mastodon-*.png`: 1500 x 500.
-- `cover-reddit-*.png`: 1920 x 384.
-- `cover-linkedin-*.png`: 1584 x 396.
-- `cover-youtube-*.png`: 2560 x 1440, center only, with the lockup sized to the 1546 x 423 TV-safe area
-  (left and right alignments would leave the safe area on TV crops).
+**Superseded on 2026-12-16 by brand 2.0.** The matrix described above is gone. Each platform now has ONE
+cover, built by `npm run build:brand` into `2.0/covers/` and served from the same URL, with the chalice
+centred on a concrete texture and the tagline bottom right. No cover spells out GBTI, because the account
+name already does. Two figures in the old list were wrong and are corrected here:
+
+- `cover-x.png`: 1500 x 500.
+- `cover-bluesky.png`: 3000 x 1000.
+- `cover-reddit.png`: 1920 x 384.
+- `cover-linkedin.png`: **4200 x 700**, not the 1584 x 396 this file used to give. That figure is a
+  PERSONAL profile cover and never applied to a company page. LinkedIn's own published Page cover spec is
+  4200 x 700, exactly 6:1, and the smaller numbers in circulation (1512 x 256, 1128 x 191) share that
+  ratio, so one file at this size downscales to whichever is really being served.
+- `cover-devto.png`: 1500 x 500.
+- `cover-dailydev.png`: 1500 x 300.
+- `cover-substack.png`: 1456 x 816.
+- `cover-youtube.png`: 2560 x 1440, with the whole lockup inside the 1546 x 423 TV-safe area so a TV crop
+  cannot take the tagline off the bottom.
+- Mastodon is gone, not renamed: the account was retired in sow-159.
 
 `favicons/`: the mark on an ink rounded tile, at the standard sizes.
 
@@ -78,5 +89,5 @@ the sibling folder `.product/chrome-extension/` and is served under https://gbti
 
 ## Source
 
-Built from the DesignSync "GBTI Logo Package" project. These PNGs are derived from the packaged monogram at the
+Built from the DesignSync "GBTI Logo Package" project. The 1.0 PNGs were derived from the packaged monogram at the
 project's export resolution. For a higher-resolution or vector master, export from the DesignSync project.

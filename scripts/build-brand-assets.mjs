@@ -10,11 +10,16 @@
  * outline matches its own fill, so the interior detail disappears, with the rays carrying the
  * second colour. See the comment on STATES for which pair belongs to which ground.
  *
- * Assets that carry TYPE (the social covers, which set "GBTI" and the tagline) are NOT built here.
- * They need a real text renderer and are generated separately; this script covers everything whose
- * content is the mark alone.
+ * Assets that carry TYPE (the social covers, which set the tagline) are NOT built here. They need
+ * real typefaces, and fontconfig is read once per process, so a static sharp import in this file
+ * would cache a configuration without them. `scripts/build-brand-covers.mjs` runs as a SEPARATE
+ * process for that reason, and `npm run build:brand` chains the two.
  *
- *   npm run build:brand
+ * Order matters and is not interchangeable: this script wipes the package directory before writing,
+ * so running it after the covers would delete them. Covers always run second.
+ *
+ *   npm run build:brand     both, in the right order
+ *   npm run build:covers    just the covers, when iterating on a banner
  */
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
