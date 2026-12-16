@@ -18,10 +18,13 @@ import { STARTER_PROMPTS } from '../../client-ui/src/handbook-core.mjs';
 
 // Every component, drawn by the same renderer the article pages use. Three examples point at images inside an
 // article's own folder, which do not exist on this page, so those show their markdown with a note instead.
+// Chain #6: the reader renderer draws a bare <table>. On a page it gets the wrappers an article's table gets from
+// src/lib/rehype-table-scroll.mjs, which is what the build's table check (scripts/check-tables.mjs) looks for.
+const wrapTables = (html) => html.replace(/<table([\s>])/g, '<div class="table-wrap"><div class="table-scroll"><table$1').replace(/<\/table>/g, '</table></div></div>');
 const comps = COMPONENTS.map((c) => ({
   ...c,
   id: 'c-' + c.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase(),
-  html: /\]\(\.\/images\//.test(c.example) ? null : renderMarkdown(c.example),
+  html: /\]\(\.\/images\//.test(c.example) ? null : wrapTables(renderMarkdown(c.example)),
 }));
 const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']];
 ---

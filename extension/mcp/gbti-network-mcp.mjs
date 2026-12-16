@@ -21873,7 +21873,7 @@ ${F}`,
   {
     name: "cards",
     kind: "fence",
-    purpose: "A grid of cards, such as products or projects to try: two across in the article column (three with cards 3) and one on a phone. Each card is a picture, a name, a line of text and a small meta line (versions, a price), and with a link: the whole card is the link, with label: as its link line (Read more when there is none). A line holding only --- starts the next card. The picture is an ordinary image line, ./images/<file> beside the article, an https address or a site path, and it is shown at 16 by 10. Every field is plain text, so put no links or footnote markers in them.",
+    purpose: "A grid of cards, such as products or projects to try: two across in the article column (three with cards 3) and one on a phone. Each card is a picture, a name, a line of text and a small meta line (versions, a price), and with a link: (a full https address, a site path is not accepted) the whole card is the link, with label: as its link line (Read more when there is none). A line holding only --- starts the next card. The picture is an ordinary image line, ./images/<file> beside the article, an https address or a site path, and it is shown at 16 by 10. Every field is plain text, so put no links or footnote markers in them.",
     syntax: `${F}cards [3]
 ![<alt text>](./images/<file>.webp)
 title: <name>
@@ -21955,12 +21955,78 @@ ${F}`,
     syntax: "- First item {<word>}",
     example: "1. First step {lower-alpha}\n2. Second step",
     renders: "Site, preview and reader: the marker style. Cross-posts: a plain list, with the brace word shown as text."
+  },
+  // Chain #6 (owner, 2026-12-15: "make sure that our MCP has an excellent understanding of our available components"):
+  // the markdown the site renders that is not a fence. Each was real before this list named it; an agent that was
+  // never told wrote around it. test/components-catalog.test.mjs renders every example through the site pipeline and the reader.
+  {
+    name: "table",
+    kind: "markdown",
+    purpose: "A table in GitHub markdown: a header row, a row of dashes under it, then one line per row, the cells between | pipes. A column of numbers lines up on the right. A table with at least 5 rows under the header and one column that is numbers all the way down gets sort controls on its headings, so readers can reorder it. A cell counts as a number with thousands separators, a currency sign or a percent sign ($7.99, 1,200, 45%); a column of numbers sorts by value and any other column alphabetically. To decide yourself, put <!-- sort: on --> on the line just before the table to give it sort controls whatever its shape, or <!-- sort: off --> to keep the order as written (steps, or a ranking that must not move). The sort controls show on the published page only, not in the preview.",
+    syntax: "<!-- sort: on|off --> (optional, the line before)\n| <heading> | <heading> |\n| --- | --- |\n| <cell> | <cell> |",
+    example: "<!-- sort: on -->\n| Plugin | Active installs |\n| --- | --- |\n| Jockey Radio | 1,200 |\n| Traveler's Chest | 850 |\n| Simple Voice Chat | 4,000,000 |",
+    renders: "Site: the table, scrolling sideways on a narrow screen, with sort controls when it earns them or the marker asks. Preview and reader: the table in the order written; the sort controls are on the published page. Cross-posts: the markdown table. The marker never shows."
+  },
+  {
+    name: "footnote",
+    kind: "markdown",
+    purpose: 'A numbered note, the usual way to cite a source. Put [^1] right after the words it supports and a line "[^1]: <the note>" anywhere in the body, usually at the end. Label them 1, 2, 3 in the order they are first cited: the published page numbers notes in that order across the whole article (faq answers included), and the preview and the reader show the label as written, so numbers keep all three the same. Notes are listed at the end with a link back to each citation. A marker with no matching line stays as plain text. With a members-only section (see rules), each part is drawn on its own, so keep every note line in the same part as its citations: notes for the public part go above the marker.',
+    syntax: "Text that needs a source.[^1]\n\n[^1]: The source, with a [link](https://example.com).",
+    example: "The agent server is a single file.[^1]\n\n[^1]: It is [gbti-network-mcp.mjs](https://gbti.network/extension/gbti-network-mcp.mjs), which runs with Node 20 or newer.",
+    renders: "Site: a small raised number linking to the note in a list at the end, with a back link. Preview and reader: the same, showing the label as written. Cross-posts: the markdown as written."
+  },
+  {
+    name: "captioned image",
+    kind: "markdown",
+    purpose: "An image with a caption under it: an image on its own line with the caption in quotes after the address. The caption is plain text, with no links, formatting, footnote markers or double quotes; cite a source in the paragraph above. The image layout words (see image layout) go after it in braces and apply to the image and caption together. Use the alt text to describe the picture and the caption to say why it is there.",
+    syntax: '![<alt text>](<./images/<file>.webp, or a site path> "<caption>"){<optional layout words>}',
+    example: '![The GBTI Network logo on a dark background](/og-image.png "The card a GBTI page shows when it is shared without a picture of its own.")',
+    renders: "Site, preview and reader: the image with the caption under it. Cross-posts: the image, with the caption as its title."
+  },
+  {
+    name: "code block",
+    kind: "markdown",
+    purpose: "Code, a command or a config file, shown exactly as written. Three backticks and a language name (js, bash, json, yaml, php, python and so on), the code, then three backticks. A fence named after a block above (callout, faq, cards) is that block; any other name is a code block in that language, so a mistyped block name shows as code. For a short piece inside a sentence, use single backticks.",
+    syntax: `${F}<language>
+<code>
+${F}`,
+    example: `${F}bash
+claude mcp add gbti-network -- node ./gbti-network-mcp.mjs
+${F}`,
+    renders: "Site: coloured by language. Preview and reader: the code as written, in a code box. Cross-posts: the fence as written."
   }
 ]);
+var RAW_HTML_TAGS = Object.freeze(["details", "summary", "kbd", "sub", "sup", "del", "ins", "br", "dl", "dt", "dd", "q", "samp", "var"]);
+var WRITING_RULES = Object.freeze([
+  {
+    name: "members-only section",
+    rule: `A line holding only ${MEMBER_MARKER} splits the body. On a public item, everything after it is for paid members: the published page shows a locked panel in its place, and the section never reaches the repository or a cross-post as readable text. On an item whose visibility is "members", the part before it stays public as a teaser and the rest is locked. Use it once per body. Without it, a public item is entirely public and a members item is entirely locked. Everything after the marker, headings included, is locked and left out of the list of contents, so put a ## heading above the marker when readers should see what the locked part is about. Keep footnote lines in the same part as their citations. visibility is an input of add_post, add_product and add_prompt, public when left out.`
+  },
+  {
+    name: "headings",
+    rule: "The title is the page heading, so start the body with text or a ## section heading, never a # heading (one is turned into ## when the page is built). Use ## for sections, since the article's list of contents is built from the ## headings, and ### for parts of a section."
+  },
+  {
+    name: "raw HTML",
+    rule: `Prefer markdown and the blocks above. A few HTML tags are kept when written by hand: ${RAW_HTML_TAGS.join(", ")}. Every other tag is removed when the page is built, including script, style and video, and so are class and style attributes on the kept tags. Put a video or a player in the embed or audio block, never in an iframe.`
+  },
+  {
+    name: "pictures",
+    rule: "A picture of your own is written as ./images/<name> and its file is sent in the images argument of add_post, add_product or add_prompt (the file rules are under images). A site path such as /og-image.png is used as written and needs no upload. Give every picture alt text that says what it shows."
+  },
+  {
+    name: "links",
+    rule: "Write links as [words](https://address). A link to another site opens in a new tab on its own, so do not add target or rel. In an ordinary link, a page on gbti.network may be written as its path, such as /projects/jockey-radio/; the link: of a card and the address of a button must be a full https address. A partner's name may be linked for you when the page is built."
+  }
+]);
+function componentNames() {
+  return COMPONENTS.map((c) => c.name);
+}
 function listComponents() {
   return {
     components: COMPONENTS.map((c) => ({ ...c })),
-    notes: "Blocks go in the markdown body. A fence is three backticks, the block name, the lines, then three backticks. validate_content warns about a malformed block before you publish."
+    rules: WRITING_RULES.map((r) => ({ ...r })),
+    notes: "Blocks go in the markdown body. A fence is three backticks, the block name, the lines, then three backticks. Read rules too: they say what a page keeps, what it removes, and how to lock a section for paid members. validate_content warns about a malformed block before you publish."
   };
 }
 
@@ -22093,6 +22159,7 @@ var IMAGES_PARAM = {
   items: { type: "object", properties: { name: { type: "string" }, path: { type: "string" }, dataBase64: { type: "string" } }, required: ["name"], additionalProperties: false }
 };
 var fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
+var MEMBERS_SECTION_SENTENCE = ` To lock only part of a public body for paid members, put ${MEMBER_MARKER} on its own line before that part (list_components, rules).`;
 var AUTHOR_NOTE_SENTENCE = " Optional `authorNote` (markdown): your from-the-author note, published as your public intro comment in the same pull request, and kept with a draft until it is published.";
 var COMMENT_TARGET = { type: "string", enum: ["post", "project", "prompt", "share", "news"] };
 var PATH_PARAM = { type: "string", description: "The repo path of the EXISTING item you are editing (members/<you>/<type>s/<slug>/index.md). Pass it whenever the item already exists: it preserves publishedAt, carries redirectFrom, and makes a changed slug a rename rather than a duplicate." };
@@ -22162,7 +22229,7 @@ var TOOLS = [
   // sow-453 (owner, 2026-10-13): writers' agents list the article component library instead of guessing at it.
   {
     name: "list_components",
-    description: "List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, row, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.",
+    description: `List the article component library: everything you can use in a markdown body (${componentNames().join(", ")}), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts, plus the writing rules (${WRITING_RULES.map((r) => r.name).join(", ")}). Call it before writing or editing a body. No sign-in needed. validate_content warns about a malformed block.`,
     inputSchema: obj({}),
     // sow-509 (Stefano, point 9): say plainly what happens to video and where images go.
     handler: () => ({ ...listComponents(), images: IMAGE_FILE_RULES.text, video: "Video is embed-only: use the embed block with a YouTube, Vimeo, TikTok or Rumble link (or a project's video field). A video file is refused, and a raw <video> tag is removed when the page is built." })
@@ -22189,19 +22256,19 @@ var TOOLS = [
   // signed-in member; publishing is paid-only). Call validate_content first if unsure which fields are required.
   {
     name: "add_prompt",
-    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages("prompt"),
+    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("prompt"),
     inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "prompt" })
   },
   {
     name: "add_product",
-    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages("project"),
+    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("project"),
     inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "project" })
   },
   {
     name: "add_post",
-    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages("post"),
+    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("post"),
     inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "post" })
   },
@@ -22501,6 +22568,12 @@ function rpcError(id, code, message) {
 function toolText(value) {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
 }
+var SERVER_INSTRUCTIONS = [
+  "GBTI Network: draft, check and publish your articles, projects and prompts on gbti.network.",
+  "Before you write or edit a body, call list_components (every block and markdown feature the site renders, with its exact syntax, an example, and the writing rules) and list_fields (the fields of each content type). Use those blocks by name; a fence with any other name shows as plain code.",
+  "Send images in the images argument of add_post, add_product or add_prompt. Run validate_content, save a draft and give the member its preview_link before publishing.",
+  "Publishing needs an active paid membership: check whoami first. After publish_content, check pr_status before saying an item is live."
+].join("\n");
 async function dispatch(message, ctx2) {
   const { id, method, params } = message ?? {};
   const isNotification = id === void 0 || id === null;
@@ -22508,7 +22581,8 @@ async function dispatch(message, ctx2) {
     return rpcResult(id, {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
-      serverInfo: { name: "gbti-network", version: CLIENT_VERSION }
+      serverInfo: { name: "gbti-network", version: CLIENT_VERSION },
+      instructions: SERVER_INSTRUCTIONS
     });
   }
   if (method === "notifications/initialized" || method === "initialized") {

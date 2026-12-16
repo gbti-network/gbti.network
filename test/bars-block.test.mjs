@@ -23,6 +23,7 @@ import { sanitizeSchema, rehypeIframeHostAllowlist, rehypeStyleAllowlist, rehype
 import { parseBlocks, serializeBlocks } from '../client-ui/src/markdown-blocks.mjs';
 import { COMPONENTS } from '../client/src/components-catalog.mjs';
 import { dataBlocksToMarkdown } from '../clients/syndication/devto-body.mjs';
+import { TOOLS } from '../client/src/mcp-tools.mjs';
 
 const bars = await import('../client/src/content-bars.mjs').catch(() => ({}));
 const fonts = await import('../client/src/specimen-fonts.mjs').catch(() => ({}));
@@ -124,7 +125,9 @@ test('bars: the agent catalog describes it, and its example renders with no warn
   assert.deepEqual(blocks.checkComponentBlocks(c.example), []);
   assert.equal((renderMarkdown(c.example).match(/<div class="gbti-bars-row">/g) || []).length, 4);
   for (const f of fonts.SPECIMEN_FONTS.filter((x) => x.lookalike)) assert.ok(c.purpose.includes(f.name), `the catalog names ${f.name}`);
-  assert.match(read('client/src/mcp-tools.mjs'), /tags, bar, bars, facts/, 'the list_components description names it');
+  // Chain #6: the description is built from the catalog, so check what the server sends, not its source text.
+  const desc = TOOLS.find((t) => t.name === 'list_components').description;
+  assert.match(desc, /\bbars\b/, 'the list_components description names it');
 });
 
 test('bars: a WorkBench save writes the block back exactly as it was read', () => {

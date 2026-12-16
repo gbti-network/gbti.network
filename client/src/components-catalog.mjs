@@ -4,6 +4,7 @@
 // fails when a renderer learns a fence this list does not describe (KNOWN_FENCES in content-blocks.mjs).
 import { IMAGE_LAYOUT_WORDS } from './image-attrs.mjs';
 import { LIST_STYLE_WORDS } from './list-attrs.mjs';
+import { MEMBER_MARKER } from './member-content.mjs';
 
 const F = '```';
 
@@ -99,7 +100,7 @@ export const COMPONENTS = Object.freeze([
   {
     name: 'cards',
     kind: 'fence',
-    purpose: 'A grid of cards, such as products or projects to try: two across in the article column (three with cards 3) and one on a phone. Each card is a picture, a name, a line of text and a small meta line (versions, a price), and with a link: the whole card is the link, with label: as its link line (Read more when there is none). A line holding only --- starts the next card. The picture is an ordinary image line, ./images/<file> beside the article, an https address or a site path, and it is shown at 16 by 10. Every field is plain text, so put no links or footnote markers in them.',
+    purpose: 'A grid of cards, such as products or projects to try: two across in the article column (three with cards 3) and one on a phone. Each card is a picture, a name, a line of text and a small meta line (versions, a price), and with a link: (a full https address, a site path is not accepted) the whole card is the link, with label: as its link line (Read more when there is none). A line holding only --- starts the next card. The picture is an ordinary image line, ./images/<file> beside the article, an https address or a site path, and it is shown at 16 by 10. Every field is plain text, so put no links or footnote markers in them.',
     syntax: `${F}cards [3]\n![<alt text>](./images/<file>.webp)\ntitle: <name>\ntext: <one line>\nmeta: <small print>\nlink: https://<address>\nlabel: <link line>\n---\n<the next card>\n${F}`,
     example: `${F}cards\n![Jockey Radio music discs in many colours](./images/jockey-radio.webp)\ntitle: Jockey Radio\ntext: Live radio, streams and your own audio on music discs, heard through Simple Voice Chat.\nmeta: Minecraft 26.2 · Free\nlink: https://gbti.network/projects/jockey-radio/\nlabel: See the plugin\n---\n![A Traveler's Chest on a sandy shore](./images/travelers-chest.webp)\ntitle: Traveler's Chest\ntext: Chests that refill themselves after a cooldown you set.\nmeta: Minecraft 1.20 to 1.20.4, 1.21 to 1.21.11, 26.1 to 26.3\nlink: https://gbti.network/projects/travelers-chest/\nlabel: See the plugin\n${F}`,
     renders: 'Site, preview and reader: the cards in a grid that steps down to one column as the page narrows; on the site the pictures are resized like any article image. Cross-posts: each card as its picture, its name in bold linking to its page with its line, and its meta in italics.',
@@ -136,12 +137,84 @@ export const COMPONENTS = Object.freeze([
     example: '1. First step {lower-alpha}\n2. Second step',
     renders: 'Site, preview and reader: the marker style. Cross-posts: a plain list, with the brace word shown as text.',
   },
+  // Chain #6 (owner, 2026-12-15: "make sure that our MCP has an excellent understanding of our available components"):
+  // the markdown the site renders that is not a fence. Each was real before this list named it; an agent that was
+  // never told wrote around it. test/components-catalog.test.mjs renders every example through the site pipeline and the reader.
+  {
+    name: 'table',
+    kind: 'markdown',
+    purpose: 'A table in GitHub markdown: a header row, a row of dashes under it, then one line per row, the cells between | pipes. A column of numbers lines up on the right. A table with at least 5 rows under the header and one column that is numbers all the way down gets sort controls on its headings, so readers can reorder it. A cell counts as a number with thousands separators, a currency sign or a percent sign ($7.99, 1,200, 45%); a column of numbers sorts by value and any other column alphabetically. To decide yourself, put <!-- sort: on --> on the line just before the table to give it sort controls whatever its shape, or <!-- sort: off --> to keep the order as written (steps, or a ranking that must not move). The sort controls show on the published page only, not in the preview.',
+    syntax: '<!-- sort: on|off --> (optional, the line before)\n| <heading> | <heading> |\n| --- | --- |\n| <cell> | <cell> |',
+    example: '<!-- sort: on -->\n| Plugin | Active installs |\n| --- | --- |\n| Jockey Radio | 1,200 |\n| Traveler\'s Chest | 850 |\n| Simple Voice Chat | 4,000,000 |',
+    renders: 'Site: the table, scrolling sideways on a narrow screen, with sort controls when it earns them or the marker asks. Preview and reader: the table in the order written; the sort controls are on the published page. Cross-posts: the markdown table. The marker never shows.',
+  },
+  {
+    name: 'footnote',
+    kind: 'markdown',
+    purpose: 'A numbered note, the usual way to cite a source. Put [^1] right after the words it supports and a line "[^1]: <the note>" anywhere in the body, usually at the end. Label them 1, 2, 3 in the order they are first cited: the published page numbers notes in that order across the whole article (faq answers included), and the preview and the reader show the label as written, so numbers keep all three the same. Notes are listed at the end with a link back to each citation. A marker with no matching line stays as plain text. With a members-only section (see rules), each part is drawn on its own, so keep every note line in the same part as its citations: notes for the public part go above the marker.',
+    syntax: 'Text that needs a source.[^1]\n\n[^1]: The source, with a [link](https://example.com).',
+    example: 'The agent server is a single file.[^1]\n\n[^1]: It is [gbti-network-mcp.mjs](https://gbti.network/extension/gbti-network-mcp.mjs), which runs with Node 20 or newer.',
+    renders: 'Site: a small raised number linking to the note in a list at the end, with a back link. Preview and reader: the same, showing the label as written. Cross-posts: the markdown as written.',
+  },
+  {
+    name: 'captioned image',
+    kind: 'markdown',
+    purpose: 'An image with a caption under it: an image on its own line with the caption in quotes after the address. The caption is plain text, with no links, formatting, footnote markers or double quotes; cite a source in the paragraph above. The image layout words (see image layout) go after it in braces and apply to the image and caption together. Use the alt text to describe the picture and the caption to say why it is there.',
+    syntax: '![<alt text>](<./images/<file>.webp, or a site path> "<caption>"){<optional layout words>}',
+    example: '![The GBTI Network logo on a dark background](/og-image.png "The card a GBTI page shows when it is shared without a picture of its own.")',
+    renders: 'Site, preview and reader: the image with the caption under it. Cross-posts: the image, with the caption as its title.',
+  },
+  {
+    name: 'code block',
+    kind: 'markdown',
+    purpose: 'Code, a command or a config file, shown exactly as written. Three backticks and a language name (js, bash, json, yaml, php, python and so on), the code, then three backticks. A fence named after a block above (callout, faq, cards) is that block; any other name is a code block in that language, so a mistyped block name shows as code. For a short piece inside a sentence, use single backticks.',
+    syntax: `${F}<language>\n<code>\n${F}`,
+    example: `${F}bash\nclaude mcp add gbti-network -- node ./gbti-network-mcp.mjs\n${F}`,
+    renders: 'Site: coloured by language. Preview and reader: the code as written, in a code box. Cross-posts: the fence as written.',
+  },
 ]);
+
+/**
+ * Rules for writing a body that are not visual blocks: what is kept, what is removed, and the one marker that
+ * changes who can read part of an item. Returned to the agent by list_components; the WorkBench handbook shows only
+ * COMPONENTS. The raw HTML list names the useful tags of the sanitizer's allowlist (src/lib/markdown-sanitize.mjs);
+ * a test proves each one survives and that the ones it leaves out are removed.
+ */
+export const RAW_HTML_TAGS = Object.freeze(['details', 'summary', 'kbd', 'sub', 'sup', 'del', 'ins', 'br', 'dl', 'dt', 'dd', 'q', 'samp', 'var']);
+
+export const WRITING_RULES = Object.freeze([
+  {
+    name: 'members-only section',
+    rule: `A line holding only ${MEMBER_MARKER} splits the body. On a public item, everything after it is for paid members: the published page shows a locked panel in its place, and the section never reaches the repository or a cross-post as readable text. On an item whose visibility is "members", the part before it stays public as a teaser and the rest is locked. Use it once per body. Without it, a public item is entirely public and a members item is entirely locked. Everything after the marker, headings included, is locked and left out of the list of contents, so put a ## heading above the marker when readers should see what the locked part is about. Keep footnote lines in the same part as their citations. visibility is an input of add_post, add_product and add_prompt, public when left out.`,
+  },
+  {
+    name: 'headings',
+    rule: 'The title is the page heading, so start the body with text or a ## section heading, never a # heading (one is turned into ## when the page is built). Use ## for sections, since the article\'s list of contents is built from the ## headings, and ### for parts of a section.',
+  },
+  {
+    name: 'raw HTML',
+    rule: `Prefer markdown and the blocks above. A few HTML tags are kept when written by hand: ${RAW_HTML_TAGS.join(', ')}. Every other tag is removed when the page is built, including script, style and video, and so are class and style attributes on the kept tags. Put a video or a player in the embed or audio block, never in an iframe.`,
+  },
+  {
+    name: 'pictures',
+    rule: 'A picture of your own is written as ./images/<name> and its file is sent in the images argument of add_post, add_product or add_prompt (the file rules are under images). A site path such as /og-image.png is used as written and needs no upload. Give every picture alt text that says what it shows.',
+  },
+  {
+    name: 'links',
+    rule: 'Write links as [words](https://address). A link to another site opens in a new tab on its own, so do not add target or rel. In an ordinary link, a page on gbti.network may be written as its path, such as /projects/jockey-radio/; the link: of a card and the address of a button must be a full https address. A partner\'s name may be linked for you when the page is built.',
+  },
+]);
+
+/** Every component's name, in catalog order: the list_components tool description is built from it. */
+export function componentNames() {
+  return COMPONENTS.map((c) => c.name);
+}
 
 /** What the MCP tool list_components returns. */
 export function listComponents() {
   return {
     components: COMPONENTS.map((c) => ({ ...c })),
-    notes: 'Blocks go in the markdown body. A fence is three backticks, the block name, the lines, then three backticks. validate_content warns about a malformed block before you publish.',
+    rules: WRITING_RULES.map((r) => ({ ...r })),
+    notes: 'Blocks go in the markdown body. A fence is three backticks, the block name, the lines, then three backticks. Read rules too: they say what a page keeps, what it removes, and how to lock a section for paid members. validate_content warns about a malformed block before you publish.',
   };
 }

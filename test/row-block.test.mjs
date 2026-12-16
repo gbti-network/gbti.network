@@ -29,6 +29,7 @@ import { dataBlocksToMarkdown, rewriteRelativeImages } from '../clients/syndicat
 import { resolveMarkdownAssets } from '../client-ui/src/assets.mjs';
 import { bodyImageRefs } from '../src/lib/workbench-client-core.mjs';
 import { readFileSync } from 'node:fs';
+import { TOOLS } from '../client/src/mcp-tools.mjs';
 
 const row = await import('../client/src/content-row.mjs').catch(() => ({}));
 
@@ -152,7 +153,9 @@ test('row: the agent catalog describes it, and its example renders with no warni
   assert.equal(c.kind, 'fence');
   assert.deepEqual(blocks.checkComponentBlocks(c.example), []);
   assert.equal((renderMarkdown(c.example).match(/<span class="gbti-row-item">/g) || []).length, 2);
-  assert.match(readFileSync(new URL('../client/src/mcp-tools.mjs', import.meta.url), 'utf8'), /cards, row, image layout words/, 'list_components names it');
+  // Chain #6: the description is built from the catalog, so check what the server sends, not its source text.
+  const desc = TOOLS.find((t) => t.name === 'list_components').description;
+  assert.match(desc, /\brow\b/, 'the list_components description names it');
 });
 
 test('row: a WorkBench save writes the block back exactly as it was read', () => {

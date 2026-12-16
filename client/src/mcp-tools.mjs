@@ -37,7 +37,8 @@ import {
   tidyCommunityAnswersOp,
 } from './operations.mjs';
 import { startDeviceLogin, confirmDeviceLogin, logout } from './mcp-auth.mjs';
-import { listComponents } from './components-catalog.mjs';
+import { listComponents, componentNames, WRITING_RULES } from './components-catalog.mjs';
+import { MEMBER_MARKER } from './member-content.mjs';
 import { FIELDS } from './form-fields.mjs'; // sow-509: the field lists in the descriptions come from the drift-tested form list
 import { imageRulesText, imageRulesFor, IMAGE_FILE_RULES } from './image-requirements.mjs'; // sow-509: one image table
 // sow-271: resolve the retired `product` type name at the MCP BOUNDARY, so nothing downstream has to know it
@@ -66,6 +67,8 @@ const IMAGES_PARAM = {
   items: { type: 'object', properties: { name: { type: 'string' }, path: { type: 'string' }, dataBase64: { type: 'string' } }, required: ['name'], additionalProperties: false },
 };
 const fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
+// Chain #6: the add tools say how to lock part of a body; list_components carries the whole rule.
+const MEMBERS_SECTION_SENTENCE = ` To lock only part of a public body for paid members, put ${MEMBER_MARKER} on its own line before that part (list_components, rules).`;
 const AUTHOR_NOTE_SENTENCE = ' Optional `authorNote` (markdown): your from-the-author note, published as your public intro comment in the same pull request, and kept with a draft until it is published.';
 const COMMENT_TARGET = { type: 'string', enum: ['post', 'project', 'prompt', 'share', 'news'] }; // SOW-072
 // sow-193: `path` + `scope`, which authorContent forwards to publish()/saveDraft() now. `path` is what turns a
@@ -164,7 +167,7 @@ export const TOOLS = [
   // sow-453 (owner, 2026-10-13): writers' agents list the article component library instead of guessing at it.
   {
     name: 'list_components',
-    description: 'List the article component library: every block you can use in a markdown body (callout, embed with lightbox, the sortable directory, tags, bar, bars, facts, stats, button, reveal, audio, faq, cards, row, image layout words, list styles), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts. No sign-in needed. validate_content warns about a malformed block.',
+    description: `List the article component library: everything you can use in a markdown body (${componentNames().join(', ')}), each with its purpose, exact syntax, an example and how it shows on the site and in cross-posts, plus the writing rules (${WRITING_RULES.map((r) => r.name).join(', ')}). Call it before writing or editing a body. No sign-in needed. validate_content warns about a malformed block.`,
     inputSchema: obj({}),
     // sow-509 (Stefano, point 9): say plainly what happens to video and where images go.
     handler: () => ({ ...listComponents(), images: IMAGE_FILE_RULES.text, video: 'Video is embed-only: use the embed block with a YouTube, Vimeo, TikTok or Rumble link (or a project\'s video field). A video file is refused, and a raw <video> tag is removed when the page is built.' }),
@@ -191,19 +194,19 @@ export const TOOLS = [
   // signed-in member; publishing is paid-only). Call validate_content first if unsure which fields are required.
   {
     name: 'add_prompt',
-    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages('prompt'),
+    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('prompt'),
     inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'prompt' }),
   },
   {
     name: 'add_product',
-    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages('project'),
+    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('project'),
     inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'project' }),
   },
   {
     name: 'add_post',
-    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + AUTHOR_NOTE_SENTENCE + fieldsAndImages('post'),
+    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('post'),
     inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'post' }),
   },
@@ -511,6 +514,18 @@ function toolText(value) {
 }
 
 /**
+ * Chain #6 (owner, 2026-12-15): sent in the initialize reply, which MCP 2024-11-05 defines for exactly this and which
+ * the agent sees before its first call. Without it an agent writes a body from general markdown habits and never
+ * learns the blocks, the sort switch, footnotes or the members-only section exist.
+ */
+export const SERVER_INSTRUCTIONS = [
+  'GBTI Network: draft, check and publish your articles, projects and prompts on gbti.network.',
+  'Before you write or edit a body, call list_components (every block and markdown feature the site renders, with its exact syntax, an example, and the writing rules) and list_fields (the fields of each content type). Use those blocks by name; a fence with any other name shows as plain code.',
+  'Send images in the images argument of add_post, add_product or add_prompt. Run validate_content, save a draft and give the member its preview_link before publishing.',
+  'Publishing needs an active paid membership: check whoami first. After publish_content, check pr_status before saying an item is live.',
+].join('\n');
+
+/**
  * Handle one JSON-RPC message. Returns a response object, or null for notifications (no id). Never throws:
  * tool/operation errors become an isError tool result or a JSON-RPC error.
  */
@@ -523,6 +538,7 @@ export async function dispatch(message, ctx) {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
       serverInfo: { name: 'gbti-network', version: CLIENT_VERSION },
+      instructions: SERVER_INSTRUCTIONS,
     });
   }
 
