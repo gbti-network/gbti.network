@@ -11,6 +11,7 @@
   "scripts": {
     "astro": "astro",
     "backup-kv": "node --env-file-if-exists=.env scripts/backup-kv.mjs",
+    "build:brand": "node scripts/build-brand-assets.mjs",
     "build": "astro build",
     "build:extension": "node extension/package.mjs",
     "build:pages": "npm run build:extension && astro build && node scripts/compose-redirects.mjs && node scripts/compose-headers.mjs && npm run verify:dist",

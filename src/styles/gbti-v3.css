@@ -286,16 +286,14 @@ section { position: relative; }
 .site-head .brand-word { color: var(--ink); }
 .head-inner { height: 72px; display: flex; align-items: center; justify-content: space-between; }
 .brand { display: flex; align-items: center; gap: 11px; }
-/* Brand mark: the GBTI monogram, masked so it recolors to match the wordmark (ink on the light site header,
-   white on dark grounds). The source is the white-on-transparent mark under /brand/logo/. */
-.brand-mark {
-  width: 30px; height: 28px; flex: none;
-  background-color: #fff;
-  -webkit-mask: url("/brand/logo/mark-white.png") center / contain no-repeat;
-  mask: url("/brand/logo/mark-white.png") center / contain no-repeat;
-}
-.site-head .brand-mark { background-color: var(--ink); }
-[data-theme="dark"] .site-head .brand-mark { background-color: var(--fg); }
+/* Brand mark (2.0): the chalice, rendered INLINE by Header.astro rather than masked. A CSS mask carries
+   one colour and the mark is two, a solid cup plus rays in a second colour, so the two travel as custom
+   properties and the theme toggle swaps them. On a dark ground the cup is white and the rays are brand
+   green; on paper both are ink. Changing the light-mode ray colour is a one-line change here. */
+.brand-mark { width: 30px; height: 30px; flex: none; display: block; --mark-cup: #fff; --mark-ray: var(--green); }
+.brand-mark svg { display: block; width: 100%; height: 100%; }
+.site-head .brand-mark { --mark-cup: var(--ink); --mark-ray: var(--ink); }
+[data-theme="dark"] .site-head .brand-mark { --mark-cup: var(--fg); --mark-ray: var(--green); }
 .brand-word { font-family: var(--f-display); font-weight: 700; font-size: 20px; color: #fff; white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 30px; }
 .nav a { font-size: 15.5px; font-weight: 500; color: var(--fg-soft); transition: color .15s; white-space: nowrap; }

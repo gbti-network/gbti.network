@@ -297,7 +297,7 @@ const { contentItems, membersItems, shareItems, membersShareCount, avatarIndex }
       ].filter(Boolean));
     }
 
-    av?.addEventListener('error', () => { if (av) av.src = '/favicon-32x32.png'; });
+    av?.addEventListener('error', () => { if (av) av.src = '/brand/logo/mark-on-ink-bare.png'; });
     render(currentIdentity(readMemberSignal()));
     onMemberSignal(render); // BaseLayout invokes hydrateMemberSignal(); the cookie member arrives here
     document.querySelector('[data-account-signout]')?.addEventListener('click', async () => {

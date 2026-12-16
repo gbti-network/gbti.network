@@ -99,9 +99,15 @@ const ogImageSize = measuredOgImageSize ?? knownImageSize(ogImage || DEFAULT_OG_
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {/* Brand favicon set: the GBTI monogram on an ink tile (see /brand). */}
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    {/* Brand 2.0 favicon set: the chalice (see /brand). A tab strip is light or dark by the viewer's
+        own choice, so a single transparent mark is wrong half the time. favicon.svg carries a
+        prefers-color-scheme rule and is correct in both; the PNG pair below is the fallback for
+        browsers without SVG favicon support, selected by the same media query. */}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-light-32x32.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-light-16x16.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-dark-32x32.png" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-dark-16x16.png" media="(prefers-color-scheme: dark)" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     {/* The signup Worker serves the public news feed + membership oracles; warm the connection early. */}
     <link rel="preconnect" href="https://signup.gbti.network" crossorigin />

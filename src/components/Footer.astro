@@ -3,6 +3,17 @@
 // the brand, real social links, and link columns. Classes from gbti-v3.css.
 import { SOCIAL_LINKS } from '../lib/social';
 import { FOOTER_FEED_LINKS } from '../lib/site-nav'; // sow-187: the one consolidated feed-nav source (omits Network)
+import { markSvg } from '../../scripts/lib/brand-mark.mjs';
+
+// Brand 2.0: the chalice inline, same as the header. The footer is dark in BOTH themes by design, so
+// it takes the dark-ground pair unconditionally and needs no theme rule of its own.
+const brandMark = markSvg({
+  size: 30,
+  treatment: 'rays',
+  fill: 'var(--mark-cup)',
+  line: 'var(--mark-cup)',
+  ray: 'var(--mark-ray)',
+});
 
 const year = new Date().getFullYear();
 // Owner QA 2026-07-22: three columns. Feeds (leftmost) carries the feed views; Pages keeps the
@@ -29,7 +40,7 @@ const columns = [
   <div class="wrap">
     <div class="foot-top">
       <div>
-        <a class="brand" href="/" aria-label="GBTI Network home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">GBTI Network</span></a>
+        <a class="brand" href="/" aria-label="GBTI Network home"><span class="brand-mark" aria-hidden="true" set:html={brandMark}></span><span class="brand-word">GBTI Network</span></a>
         <div class="foot-social">
           {SOCIAL_LINKS.map((s) => (
             <a href={s.href} target="_blank" rel="noopener noreferrer" data-tooltip={s.label} aria-label={s.label}>

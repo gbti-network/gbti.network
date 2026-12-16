@@ -5,7 +5,11 @@
 // tokens (src/styles/gbti-v3.css). The raw asset package lives in .product/brand/ for manual reuse.
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
-const MARK = (variant: string) => `/brand/logo/mark-${variant}.png`;
+// Brand 2.0: the mark is named by the GROUND it sits on, not by a colour. The cup is one solid
+// colour whose outline matches its own fill, so the interior detail disappears, and the rays carry
+// the second colour. There is no longer a free choice of four colourways: each ground has one
+// correct pair. `-bare` is the same mark with the rays removed, for small or furniture use.
+const MARK = (ground: string) => `/brand/logo/mark-${ground}.png`;
 // The packaged avatar files (the mark on a brand ground, 1024 x 1024, square + pre-cropped round).
 const AVATAR = (variant: string) => `/brand/avatars/avatar-${variant}.png`;
 // The packaged social cover files (the lockup on a brand ground, per platform at native dimensions, in three
@@ -67,10 +71,10 @@ const newsFeatures = CATEGORIES.map((c) => [newsCategorySlug(c.name), c.name]);
     <section class="b-sec">
       <div class="b-sect-t"><h2>Primary lockups</h2><span class="n">mark plus wordmark</span></div>
       <div class="b-grid g2">
-        <div class="tile"><div class="stage bg-paper"><div class="lockup"><img class="mk" src={MARK('ink')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Horizontal, primary</span><span class="sw">ink on paper</span></div></div>
-        <div class="tile"><div class="stage bg-ink on-dark"><div class="lockup"><img class="mk" src={MARK('white')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Horizontal, reversed</span><span class="sw">white on ink</span></div></div>
-        <div class="tile"><div class="stage bg-paper"><div class="lockup stack"><img class="mk" src={MARK('ink')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Stacked</span><span class="sw">ink on paper</span></div></div>
-        <div class="tile"><div class="stage bg-green on-dark"><div class="lockup"><img class="mk" src={MARK('white')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Horizontal, on green</span><span class="sw">white on brand</span></div></div>
+        <div class="tile"><div class="stage bg-paper"><div class="lockup"><img class="mk" src={MARK('on-paper')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Horizontal, primary</span><span class="sw">ink on paper</span></div></div>
+        <div class="tile"><div class="stage bg-ink on-dark"><div class="lockup"><img class="mk" src={MARK('on-ink')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Horizontal, reversed</span><span class="sw">white on ink</span></div></div>
+        <div class="tile"><div class="stage bg-paper"><div class="lockup stack"><img class="mk" src={MARK('on-paper')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Stacked</span><span class="sw">ink on paper</span></div></div>
+        <div class="tile"><div class="stage bg-green on-dark"><div class="lockup"><img class="mk" src={MARK('on-ink')} alt="GBTI mark" /><span class="word"><span class="wm">GBTI</span><span class="net">Network</span></span></div></div><div class="cap"><span>Horizontal, on green</span><span class="sw">white on brand</span></div></div>
       </div>
     </section>
 
@@ -78,10 +82,10 @@ const newsFeatures = CATEGORIES.map((c) => [newsCategorySlug(c.name), c.name]);
     <section class="b-sec">
       <div class="b-sect-t"><h2>Mark treatments</h2><span class="n">the standalone symbol</span></div>
       <div class="b-grid g4">
-        <div class="tile"><div class="stage bg-paper"><img class="sym" src={MARK('ink')} alt="GBTI mark, ink" /></div><div class="cap"><span>Ink</span><span class="sw">#25232b</span></div></div>
-        <div class="tile"><div class="stage bg-paper"><img class="sym" src={MARK('green')} alt="GBTI mark, green" /></div><div class="cap"><span>Brand green</span><span class="sw">#1f9e5f</span></div></div>
-        <div class="tile"><div class="stage bg-ink"><img class="sym" src={MARK('white')} alt="GBTI mark, white" /></div><div class="cap"><span>Reversed</span><span class="sw">white on ink</span></div></div>
-        <div class="tile"><div class="stage bg-ink"><img class="sym" src={MARK('mint')} alt="GBTI mark, mint" /></div><div class="cap"><span>Mint on ink</span><span class="sw">#5fd49a</span></div></div>
+        <div class="tile"><div class="stage bg-paper"><img class="sym" src={MARK('on-paper')} alt="GBTI mark on a light ground" /></div><div class="cap"><span>On paper</span><span class="sw">ink cup, ink rays</span></div></div>
+        <div class="tile"><div class="stage bg-ink"><img class="sym" src={MARK('on-ink')} alt="GBTI mark on a dark ground" /></div><div class="cap"><span>On ink</span><span class="sw">white cup, green rays</span></div></div>
+        <div class="tile"><div class="stage bg-green"><img class="sym" src={MARK('on-green')} alt="GBTI mark on the brand green" /></div><div class="cap"><span>On brand green</span><span class="sw">white cup, white rays</span></div></div>
+        <div class="tile"><div class="stage bg-ink"><img class="sym" src={MARK('on-ink-bare')} alt="GBTI mark without rays" /></div><div class="cap"><span>Without rays</span><span class="sw">small sizes and furniture</span></div></div>
       </div>
     </section>
 
@@ -103,21 +107,21 @@ const newsFeatures = CATEGORIES.map((c) => [newsCategorySlug(c.name), c.name]);
     <section class="b-sec">
       <div class="b-sect-t"><h2>Favicon scaling</h2><span class="n">legible at small sizes</span></div>
       <div class="tile"><div class="stage bg-paper" style="justify-content:flex-start;gap:22px;padding:34px 40px;flex-wrap:wrap;align-items:flex-end">
-        <span class="fav"><img src="/favicon-512x512.png" width="96" height="96" alt="favicon 96" /><span class="fl">96</span></span>
-        <span class="fav"><img src="/favicon-192x192.png" width="64" height="64" alt="favicon 64" /><span class="fl">64</span></span>
-        <span class="fav"><img src="/favicon-48x48.png" width="48" height="48" alt="favicon 48" /><span class="fl">48</span></span>
-        <span class="fav"><img src="/favicon-32x32.png" width="32" height="32" alt="favicon 32" /><span class="fl">32</span></span>
-        <span class="fav"><img src="/favicon-16x16.png" width="16" height="16" alt="favicon 16" /><span class="fl">16</span></span>
-      </div><div class="cap"><span>Ink tile, white mark</span><span class="sw">the favicon set</span></div></div>
+        <span class="fav"><img src="/favicon-dark-512x512.png" width="96" height="96" alt="favicon 96" /><span class="fl">96</span></span>
+        <span class="fav"><img src="/favicon-dark-192x192.png" width="64" height="64" alt="favicon 64" /><span class="fl">64</span></span>
+        <span class="fav"><img src="/favicon-dark-48x48.png" width="48" height="48" alt="favicon 48" /><span class="fl">48</span></span>
+        <span class="fav"><img src="/favicon-dark-32x32.png" width="32" height="32" alt="favicon 32" /><span class="fl">32</span></span>
+        <span class="fav"><img src="/favicon-dark-16x16.png" width="16" height="16" alt="favicon 16" /><span class="fl">16</span></span>
+      </div><div class="cap"><span>For a dark tab strip</span><span class="sw">white cup, green rays</span></div></div>
     </section>
 
     <!-- CLEAR SPACE + MISUSE -->
     <section class="b-sec">
       <div class="b-sect-t"><h2>Clear space and misuse</h2><span class="n">usage guardrails</span></div>
       <div class="b-grid g3">
-        <div class="tile"><div class="stage bg-paper"><span class="cs"><img class="sym" src={MARK('ink')} alt="GBTI mark" /></span></div><div class="cap"><span>Clear space</span><span class="sw">keep 25% of the mark</span></div></div>
-        <div class="tile misuse"><div class="stage bg-paper"><span class="x">x</span><img class="sym stretch" src={MARK('green')} alt="stretched mark" /></div><div class="cap"><span>Do not stretch</span><span class="sw">keep the aspect</span></div></div>
-        <div class="tile misuse"><div class="stage bg-tint"><span class="x">x</span><img class="sym" src={MARK('mint')} alt="low contrast mark" /></div><div class="cap"><span>Do not lower contrast</span><span class="sw">keep it legible</span></div></div>
+        <div class="tile"><div class="stage bg-paper"><span class="cs"><img class="sym" src={MARK('on-paper')} alt="GBTI mark" /></span></div><div class="cap"><span>Clear space</span><span class="sw">keep 25% of the mark</span></div></div>
+        <div class="tile misuse"><div class="stage bg-paper"><span class="x">x</span><img class="sym stretch" src={MARK('on-paper')} alt="stretched mark" /></div><div class="cap"><span>Do not stretch</span><span class="sw">keep the aspect</span></div></div>
+        <div class="tile misuse"><div class="stage bg-tint"><span class="x">x</span><img class="sym" src={MARK('on-green')} alt="low contrast mark" /></div><div class="cap"><span>Do not lower contrast</span><span class="sw">keep it legible</span></div></div>
       </div>
     </section>
 
@@ -209,17 +213,17 @@ const newsFeatures = CATEGORIES.map((c) => [newsCategorySlug(c.name), c.name]);
         in the repository under <span class="mono">.product/brand/</span>. The site-served files link directly below; the social covers download from
         the section above.</p>
       <div class="dl-grid">
-        <a class="dl" href={MARK('ink')} download><img src={MARK('ink')} alt="" /><span>Mark, ink</span></a>
-        <a class="dl" href={MARK('green')} download><img src={MARK('green')} alt="" /><span>Mark, green</span></a>
-        <a class="dl" href={MARK('white')} download><span class="dl-dark"><img src={MARK('white')} alt="" /></span><span>Mark, white</span></a>
-        <a class="dl" href={MARK('mint')} download><span class="dl-dark"><img src={MARK('mint')} alt="" /></span><span>Mark, mint</span></a>
+        <a class="dl" href={MARK('on-paper')} download><img src={MARK('on-paper')} alt="" /><span>Mark, on paper</span></a>
+        <a class="dl" href={MARK('on-ink')} download><span class="dl-dark"><img src={MARK('on-ink')} alt="" /></span><span>Mark, on ink</span></a>
+        <a class="dl" href={MARK('on-green')} download><span class="dl-dark"><img src={MARK('on-green')} alt="" /></span><span>Mark, on green</span></a>
+        <a class="dl" href="/favicon.svg" download><img src="/favicon.svg" alt="" /><span>Favicon, adaptive SVG</span></a>
         <a class="dl" href={AVATAR('ink')} download><img class="dl-av sq" src={AVATAR('ink')} alt="" /><span>Avatar, ink</span></a>
         <a class="dl" href={AVATAR('green')} download><img class="dl-av sq" src={AVATAR('green')} alt="" /><span>Avatar, green</span></a>
         <a class="dl" href={AVATAR('white')} download><img class="dl-av sq bordered" src={AVATAR('white')} alt="" /><span>Avatar, white</span></a>
         <a class="dl" href={AVATAR('ink-round')} download><img class="dl-av" src={AVATAR('ink-round')} alt="" /><span>Avatar, ink round</span></a>
         <a class="dl" href={AVATAR('green-round')} download><img class="dl-av" src={AVATAR('green-round')} alt="" /><span>Avatar, green round</span></a>
         <a class="dl" href={AVATAR('white-round')} download><img class="dl-av bordered rd" src={AVATAR('white-round')} alt="" /><span>Avatar, white round</span></a>
-        <a class="dl" href="/favicon-512x512.png" download><img src="/favicon-512x512.png" alt="" /><span>Favicon 512</span></a>
+        <a class="dl" href="/favicon-dark-512x512.png" download><span class="dl-dark"><img src="/favicon-dark-512x512.png" alt="" /></span><span>Favicon 512</span></a>
         <a class="dl" href="/apple-touch-icon.png" download><img src="/apple-touch-icon.png" alt="" /><span>Apple touch icon</span></a>
       </div>
     </section>

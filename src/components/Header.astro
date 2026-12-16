@@ -12,17 +12,28 @@
 // sow-131 follow-up (owner, 2026-08-27): the signed-out nav is now flat links too, not a "Feeds" dropdown.
 import { SIGNED_IN_NAV, SIGNED_OUT_NAV } from '../lib/site-nav';
 import { extensionCtaEnabled } from '../lib/site-settings';
+import { markSvg } from '../../scripts/lib/brand-mark.mjs';
 // The signed-out standalone pages (kept out of the signed-in nav per the owner: only the five feed items there).
 // sow-201 (owner decision): Revenue Model comes OUT of the header nav and stays in the footer (Footer.astro).
 // sow-271: the extension advertising in the header is governed by the superadmin site setting. sow-435 (owner,
 // 2026-09-30): the "Get Extension" nav item is gone; the homepage banner and the share-page banner carry the
 // promotion now. The "Get the extension to continue" nudge in the account menu stays behind the same switch.
 const extensionCtaShown = extensionCtaEnabled();
+// Brand 2.0: the chalice is rendered INLINE rather than through a CSS mask. A mask carries exactly
+// one colour, and the mark is two: a solid cup plus rays in a second colour. The colours come from
+// CSS custom properties so the theme toggle flips them without a second copy of the geometry.
+const brandMark = markSvg({
+  size: 30,
+  treatment: 'rays',
+  fill: 'var(--mark-cup)',
+  line: 'var(--mark-cup)',
+  ray: 'var(--mark-ray)',
+});
 ---
 <header class="site-head" id="top">
   <div class="wrap head-inner">
     <a class="brand" href="/" aria-label="GBTI Network home">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-mark" aria-hidden="true" set:html={brandMark}></span>
       <span class="brand-word">GBTI</span>
     </a>
 
@@ -304,7 +315,7 @@ import { isGithubLogin } from '../lib/github-login.mjs'; // sow-369: the hint is
       if (submitCta) submitCta.style.display = ''; // back to the stylesheet, which shows it from 920px up
     }
   }
-  meAv?.addEventListener('error', () => { if (meAv) meAv.src = '/favicon-32x32.png'; });
+  meAv?.addEventListener('error', () => { if (meAv) meAv.src = '/brand/logo/mark-on-ink-bare.png'; });
   applyHeaderIdentity(currentIdentity(readMemberSignal()));
   onMemberSignal(applyHeaderIdentity);
 

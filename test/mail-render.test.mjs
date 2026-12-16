@@ -562,22 +562,22 @@ test('v2 CONTRACT: a hostile thumb or source name is escaped and fails closed, l
 test('the header carries the logo beside the week and no "GBTI Digest" wordmark', () => {
   const issue = { generatedAt: Date.UTC(2026, 7, 24), counts: { article: 1 }, layout: [] };
   const { html } = renderIssue(issue, {});
-  assert.match(html, /<img src="https:\/\/gbti\.network\/brand\/logo\/mark-ink-96\.png" width="30" height="30" alt="GBTI Network"/);
+  assert.match(html, /<img src="https:\/\/gbti\.network\/brand\/logo\/mark-on-paper-96\.png" width="30" height="30" alt="GBTI Network"/);
   assert.match(html, /WEEK 35, 2026/);
   // The wordmark is gone from the BODY. It survives in the <title>, which is the subject line and a different
   // string, so anchor on the styled markup rather than on the words.
   assert.doesNotMatch(html, /GBTI <span style="color:#187a4b">Digest<\/span>/);
   // Order matters: the owner asked for the mark to the RIGHT of the week.
-  assert.ok(html.indexOf('WEEK 35, 2026') < html.indexOf('mark-ink-96.png'), 'week first, then the mark');
+  assert.ok(html.indexOf('WEEK 35, 2026') < html.indexOf('mark-on-paper-96.png'), 'week first, then the mark');
 });
 
 test('the mark is themed, because a solid silhouette has no contrast of its own', () => {
   // The ink mark vanishes on the dark card and the white mark vanishes on the light one, so this is a
   // legibility guard, not a polish one. It is picked from the same theme that picks the palette.
   const issue = { generatedAt: Date.UTC(2026, 7, 24), counts: { article: 1 }, layout: [] };
-  assert.match(renderIssue(issue, { theme: 'light' }).html, /mark-ink-96\.png/);
-  assert.match(renderIssue(issue, { theme: 'dark' }).html, /mark-white-96\.png/);
-  assert.doesNotMatch(renderIssue(issue, { theme: 'dark' }).html, /mark-ink-96\.png/);
+  assert.match(renderIssue(issue, { theme: 'light' }).html, /mark-on-paper-96\.png/);
+  assert.match(renderIssue(issue, { theme: 'dark' }).html, /mark-on-ink-96\.png/);
+  assert.doesNotMatch(renderIssue(issue, { theme: 'dark' }).html, /mark-on-paper-96\.png/);
 });
 
 test('the mark links to the site and honours a custom siteUrl', () => {

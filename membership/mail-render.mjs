@@ -608,7 +608,9 @@ export function renderIssue(issue, ctx = {}) {
   const siteUrl = safeUrl(ctx.siteUrl) || 'https://gbti.network';
   // The themed mark, absolute because an email has no page to be relative to. 96px source for a 30px
   // slot, so it stays sharp on a retina client without shipping the 512px brand asset to every inbox.
-  const logoUrl = `${siteUrl}/brand/logo/mark-${ctx.theme === 'dark' ? 'white' : 'ink'}-96.png`;
+  // Brand 2.0: the mark is named by the GROUND it sits on. A dark issue puts it on ink, so it takes
+  // the white cup with green rays; a light issue puts it on paper, so it takes the ink cup.
+  const logoUrl = `${siteUrl}/brand/logo/mark-on-${ctx.theme === 'dark' ? 'ink' : 'paper'}-96.png`;
   // The campaign is the ISSUE ID (weekly-YYYY-MM-DD, welcome-YYYY-MM-DD, test-...), so one issue reads as one
   // row and the welcome is separable from the weekly without a second scheme. Absent on a bare fixture, and an
   // absent campaign simply omits that one param rather than inventing a name.
