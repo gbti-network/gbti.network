@@ -191,10 +191,14 @@ test('there is no masthead: no GBTI NETWORK eyebrow, the mark sits top right of 
     assert.doesNotMatch(html, /GBTI NETWORK/, `${label}: no eyebrow (the footer's "joined GBTI Network" is mixed case)`);
     // The mark follows the heading in the heading's own row, in a right-aligned cell, both cells top aligned.
     const row = html.slice(html.lastIndexOf('<tr>', html.indexOf('<h1')), html.indexOf('</table>', html.indexOf('<h1')));
-    const mark = rec.theme === 'dark' ? 'white' : 'ink';
+    const mark = rec.theme === 'dark' ? 'on-ink' : 'on-paper';
     assert.match(row, /^<tr><td valign="top"[^>]*><h1/, `${label}: the heading cell comes first, top aligned`);
     assert.match(row, new RegExp(`</h1></td><td width="34" valign="top" align="right"[^>]*><img src="https://gbti\\.network/brand/logo/mark-${mark}-96\\.png" width="34" height="34" alt="GBTI Network"`),
       `${label}: the ${mark} mark, top right of the heading`);
+    // The URL is absolute on gbti.network, so a name the site no longer serves ships as a broken image while the
+    // markup above still matches. That happened when brand 2.0 deleted mark-ink-96 and mark-white-96 (2026-12-16).
+    assert.ok(fs.existsSync(path.join(HERE, '..', 'public', 'brand', 'logo', `mark-${mark}-96.png`)),
+      `${label}: public/brand/logo/mark-${mark}-96.png is committed`);
     assert.equal((html.slice(0, html.indexOf('<h1')).match(/<img /g) || []).length, 0, `${label}: no image above or before the heading`);
     assert.match(html.slice(html.lastIndexOf('<td style=', html.indexOf('<h1')), html.indexOf('<h1')), /^<td style="padding:26px 26px 26px">/,
       `${label}: 26px under the heading, before the card (owner, 2026-10-27; was 14px)`);

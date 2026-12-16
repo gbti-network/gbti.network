@@ -465,7 +465,7 @@ function sponsorHtml(p, safe) {
     + `</td></tr></table>`;
 }
 
-// The masthead: the week on the right, the logo to the right of it, and nothing on the left.
+// The masthead: a small plain cup, then the week, both at the right, and nothing on the left.
 //
 // OWNER RULING, 2026-08-24: the "GBTI Digest" wordmark is gone from the top left and the logo takes the
 // corner. The identity is carried by the mark and by the greeting directly beneath it, so the wordmark was
@@ -478,12 +478,19 @@ function sponsorHtml(p, safe) {
 // IMAGES ARE OFF BY DEFAULT IN MANY INBOXES, which is why the mark is an addition to the week rather than a
 // replacement for the wordmark's job. With images blocked the reader still sees the week, the alt text and
 // the greeting; nothing that identifies the sender depends on a fetch succeeding.
-const LOGO_PX = 30;
+//
+// OWNER RULING, 2026-12-16 (option C on the brand 2.0 canvas, board "Where the cup sits"): the cup is SMALL,
+// has NO RAYS, and sits BEFORE the week, at 16px. It replaced a 30px cup with rays after the week. The brand
+// rules already draw the cup without rays below 24px (scripts/lib/brand-mark.mjs treatmentForSize), because
+// at that size the rays cost the cup more than they add. The ROW keeps its old 30px height (MASTHEAD_ROW_PX),
+// so the greeting below does not move; the smaller cup is centred in it.
+const LOGO_PX = 16;
+const MASTHEAD_ROW_PX = 30;
 function logoCellHtml(logoUrl, links) {
   if (!logoUrl) return '';
   const img = `<img src="${escapeHtml(logoUrl)}" width="${LOGO_PX}" height="${LOGO_PX}" alt="GBTI Network"`
     + ` style="display:block;border:0;outline:none;text-decoration:none;width:${LOGO_PX}px;height:${LOGO_PX}px">`;
-  return `<td width="${LOGO_PX}" style="width:${LOGO_PX}px;padding-left:12px;line-height:0">`
+  return `<td width="${LOGO_PX}" valign="middle" style="width:${LOGO_PX}px;padding-right:8px;line-height:0;vertical-align:middle">`
     + `<a href="${escapeHtml(trackUrl('/', links, 'masthead'))}" style="text-decoration:none">${img}</a>`
     + `</td>`;
 }
@@ -492,7 +499,7 @@ function headerHtml(p, ctx, range, launchNote, logoUrl, links, webUrl = '') {
   const greeting = escapeHtml(str(ctx.greeting).trim() || 'This week on the network');
   const headerLine = escapeHtml(str(ctx.headerLine).trim() || WEEKLY_HEADER_LINE);
   const weekCell = range
-    ? `<td align="right" style="font-family:'Courier New',monospace;font-size:10.5px;letter-spacing:.1em;color:${p.meta};mso-line-height-rule:exactly;line-height:${LOGO_PX}px">${escapeHtml(range.mono)}</td>`
+    ? `<td align="right" style="font-family:'Courier New',monospace;font-size:10.5px;letter-spacing:.1em;color:${p.meta};mso-line-height-rule:exactly;line-height:${MASTHEAD_ROW_PX}px">${escapeHtml(range.mono)}</td>`
     : '';
   const logoCell = logoCellHtml(logoUrl, links);
   // sow-383: "View this issue on the web" takes the empty left of the row, in the email only.
@@ -503,8 +510,8 @@ function headerHtml(p, ctx, range, launchNote, logoUrl, links, webUrl = '') {
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="480" style="width:480px"><tr>`
       + webCell
       + `<td align="right"><table role="presentation" cellpadding="0" cellspacing="0" border="0" align="right"><tr>`
-      + weekCell
       + logoCell
+      + weekCell
       + `</tr></table></td>`
       + `</tr></table>`
     : '';
@@ -606,11 +613,11 @@ export function renderIssue(issue, ctx = {}) {
   const counts = issue?.counts || null;
   const range = coverageWeek(issue?.generatedAt);
   const siteUrl = safeUrl(ctx.siteUrl) || 'https://gbti.network';
-  // The themed mark, absolute because an email has no page to be relative to. 96px source for a 30px
+  // The themed mark, absolute because an email has no page to be relative to. A 48px source for a 16px
   // slot, so it stays sharp on a retina client without shipping the 512px brand asset to every inbox.
-  // Brand 2.0: the mark is named by the GROUND it sits on. A dark issue puts it on ink, so it takes
-  // the white cup with green rays; a light issue puts it on paper, so it takes the ink cup.
-  const logoUrl = `${siteUrl}/brand/logo/mark-on-${ctx.theme === 'dark' ? 'ink' : 'paper'}-96.png`;
+  // Brand 2.0: the mark is named by the GROUND it sits on. A dark issue puts it on ink, so it takes the
+  // white cup; a light issue puts it on paper, so it takes the green cup. `-bare` = no rays (owner, 2026-12-16).
+  const logoUrl = `${siteUrl}/brand/logo/mark-on-${ctx.theme === 'dark' ? 'ink' : 'paper'}-bare-48.png`;
   // The campaign is the ISSUE ID (weekly-YYYY-MM-DD, welcome-YYYY-MM-DD, test-...), so one issue reads as one
   // row and the welcome is separable from the weekly without a second scheme. Absent on a bare fixture, and an
   // absent campaign simply omits that one param rather than inventing a name.

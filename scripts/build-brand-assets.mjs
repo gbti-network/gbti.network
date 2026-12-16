@@ -85,8 +85,12 @@ async function buildLogos() {
     // so the template points at a fixed raster and displays it at 30, which leaves it crisp on a
     // retina screen. membership/mail-render.mjs picks the ground from the issue's theme.
     await png(svg, out('logo', `mark-${name}-96.png`), 96);
+    // A 48 of the bare cup for the digest email's masthead since 2026-12-16 (owner, option C on the brand canvas):
+    // a 16px cup with no rays before the week. 48 is three times the slot, so it stays sharp on a dense screen
+    // without sending the 512 bare file to every inbox. The 96 above stays for anything still pointing at it.
+    await png(bare, out('logo', `mark-${name}-bare-48.png`), 48);
   }
-  return Object.keys(GROUNDS).length * 5;
+  return Object.keys(GROUNDS).length * 6;
 }
 
 async function buildAvatars() {

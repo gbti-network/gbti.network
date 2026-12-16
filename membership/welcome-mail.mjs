@@ -196,9 +196,14 @@ const cell = (inner, padding) => `<tr><td style="padding:${padding}">${inner}</t
  * on the design canvas: "right is best"). The heading cell comes first, so it is still the first thing read; both
  * cells align to the top, so a heading that wraps on a phone keeps the mark level with its first line. Black on the
  * light card; the white mark on the dark variant.
+ *
+ * Brand 2.0 (2026-12-16) names the mark by the GROUND it sits on, as membership/mail-render.mjs does: the green cup
+ * on paper, the white cup on ink. The old `mark-ink-96` and `mark-white-96` files were deleted in that rollout and
+ * this line still named them, so every welcome sent in between carried a broken image. At 34px the cup keeps its
+ * rays (scripts/lib/brand-mark.mjs treatmentForSize draws them from 32px up).
  */
 function headingHtml(t, base, theme, heading) {
-  const logo = `${base}/brand/logo/mark-${theme === 'dark' ? 'white' : 'ink'}-96.png`;
+  const logo = `${base}/brand/logo/mark-on-${theme === 'dark' ? 'ink' : 'paper'}-96.png`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%"><tr>`
     + `<td valign="top" style="padding:2px 16px 0 0">`
     + `<h1 style="margin:0;font-family:${DISPLAY};font-size:23px;font-weight:700;color:${t.ink};`
