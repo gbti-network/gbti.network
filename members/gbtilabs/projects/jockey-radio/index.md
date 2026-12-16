@@ -57,9 +57,12 @@ sidebarPosition: right
 video: 69d1GtO3CP8
 links:
   - type: download
-    url: https://github.com/gbti-network/jockey-radio/releases
-    label: Download from GitHub
+    url: https://modrinth.com/mod/jockey-radio
+    label: Download from Modrinth
     primary: true
+  - type: download
+    url: https://github.com/gbti-network/jockey-radio/releases
+    label: Linux and Windows jar (GitHub)
   - type: repository
     url: https://github.com/gbti-network/jockey-radio
   - type: documentation
@@ -123,6 +126,9 @@ The release jar bundles three tools: ffmpeg for decoding and RTMP ingest, yt-dlp
 deno, the JavaScript runtime yt-dlp needs for some of them. They extract into the server configuration directory on first use, so the mod runs on managed
 hosts that offer no shell access. Server operators can turn the bundled binaries off and provide their own
 executable paths instead. The release includes third-party notices and license texts.
+
+The jar on Modrinth bundles these tools for Linux (AMD64) only. A Windows server takes the Linux and Windows
+jar from the [GitHub releases](https://github.com/gbti-network/jockey-radio/releases), or puts the tools on its `PATH`.
 
 ## Platform links
 
