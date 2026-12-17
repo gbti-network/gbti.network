@@ -28,7 +28,7 @@
 //   - postal address: rendered ONLY from ctx.postalAddress, and ONLY when the drain supplies it (the CAN-SPAM
 //     7704(a)(5) footer slot). There is no default and nothing hardcoded: absent ctx renders no address at all,
 //     which is the permanent contract that keeps the value off the default render path. OWNER 2026-08-21: the
-//     digest ships with NO postal address for now (the primary-purpose position, .data/ops/mail-ops/), and a
+//     digest ships with NO postal address for now (the primary-purpose position, .data/ops/email-ops/), and a
 //     PO Box is a LATER intent. So this inert ctx.postalAddress slot is now LOAD-BEARING, not defensive: when
 //     the PO Box exists it becomes a MAIL_POSTAL_ADDRESS Worker secret the drain reads and passes in ctx, a
 //     config change, NOT a code change here. It must NEVER reach a committed file: the content repo is public,
@@ -401,7 +401,7 @@ function emptyLineHtml(empties, p, firstIssue, links) {
 }
 
 // THE MEMBERSHIP CTA, and the CAN-SPAM primary-purpose position makes its SHAPE a compliance constraint, not a
-// design choice (see .data/ops/mail-ops/can-spam-primary-purpose-position.md). It is deliberately ONE modest
+// design choice (see .data/ops/email-ops/can-spam-primary-purpose-position.md). It is deliberately ONE modest
 // block, placed AFTER all editorial content and before the footer, and it renders only for an issue that has at
 // least one editorial section (an all-empty issue carrying a solicitation would read as primarily promotional).
 // Modest by construction: body-size type, no filled button, no accent background, one text link, no price (the

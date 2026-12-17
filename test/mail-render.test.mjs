@@ -326,7 +326,7 @@ test('a member item derives its author avatar from the member folder; a news ite
 });
 
 // ---- CAN-SPAM PRIMARY-PURPOSE GUARDS ----
-// The digest is operated as an editorial publication (see .data/ops/mail-ops/can-spam-primary-purpose-position.md).
+// The digest is operated as an editorial publication (see .data/ops/email-ops/can-spam-primary-purpose-position.md).
 // The FTC's mixed-message factors are placement, proportion and emphasis, all PROPERTIES OF THE RENDERED OUTPUT,
 // so a prose position becomes a control here. A membership CTA is ANY membership solicitation; the renderer emits
 // exactly one, marked with an inert sentinel. Each CTA guard FIRST asserts the CTA EXISTS, because an assertion

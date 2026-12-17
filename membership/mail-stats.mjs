@@ -98,7 +98,7 @@ const OPENS_NOTE = 'Opens are approximate. Image proxies (Apple Mail Privacy Pro
   + 'the headcount.';
 const CLICKS_NOTE = 'Clicks are total clicks, not unique clickers: the click store records no reader identity. '
   + 'Over a small send that makes a click rate above 100% ordinary rather than an error.';
-const WHERE_NOTE = 'Per-link and per-placement clicks are in mail:clicks:<issueId>. Notes: .data/ops/mail-ops/.';
+const WHERE_NOTE = 'Per-link and per-placement clicks are in mail:clicks:<issueId>. Notes: .data/ops/email-ops/.';
 
 // TWO tables, not one eight-column table, and this was measured rather than guessed. Eight columns is
 // too many for an email: at a 375px viewport the numeric columns hold their width, the only column that can give
