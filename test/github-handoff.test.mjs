@@ -82,8 +82,10 @@ test('Welcome back: this tab only, within 30 minutes of the press, never once si
 test('"What happens next" on both pages, in the approved words and the writing rules', () => {
   const s = read(LANDER);
   assert.match(s, /GitHub asks you to sign in, if you are not already, and to approve read-only access to your profile and email\./);
-  assert.match(s, /You come straight back to set up your account, and your free year starts\./);
-  assert.match(s, /<p class="ci-fine">No card at any point during the free year, and nothing bills automatically\.<\/p>/, 'the fine print no longer repeats the GitHub line');
+  // Owner, 2026-12-17: invitations state no duration and no price, so "your free year starts" became "your membership
+  // starts" and the fine print lost its free year (sow-510).
+  assert.match(s, /You come straight back to set up your account, and your membership starts\./);
+  assert.match(s, /<p class="ci-fine">No card at any point, and nothing is ever billed\.<\/p>/, 'the fine print no longer repeats the GitHub line');
   const l = read(LOGIN);
   assert.match(l, /GitHub may ask you to sign in and, the first time, to approve read-only access to your profile and email\./);
   assert.match(l, /You come straight back, signed in\./);

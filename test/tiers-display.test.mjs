@@ -203,17 +203,6 @@ test('the committed registry no longer sells feed curation or shop talk as tier 
   assert.ok(!labels('creator').some((l) => l.includes('shop talk')), 'Content Creator still sells shop talk');
 });
 
-test('the membership FAQ composes the tier difference from the registry instead of typing it', () => {
-  const page = fs.readFileSync(new URL('../src/pages/membership.astro', import.meta.url), 'utf8');
-  // Half of this is structural and half would be worthless alone. A "does the page contain a forbidden
-  // string" check passes while a page is wrong, which is the failure test/invite-lander-parity.test.mjs
-  // documents at length. Paired with the import assertion it holds: the page cannot state a benefit that is
-  // absent from the registry, because it does not state benefits at all.
-  assert.match(page, /benefitProse/, 'membership.astro must compose the FAQ answer from the registry');
-  const tiers = parseTierDisplay(yaml.load(fs.readFileSync(new URL('../house/membership-tiers.yml', import.meta.url), 'utf8')));
-  for (const key of ['member', 'creator']) {
-    for (const b of tiers.find((t) => t.key === key).benefits) {
-      assert.ok(!page.includes(b.label), `membership.astro hand-writes the benefit "${b.label}"`);
-    }
-  }
-});
+// The membership FAQ test that stood here read src/pages/membership.astro, which was unpublished on 2026-12-17
+// (owner: membership is no longer sold). The page and its subject went together; test/join-redirect.test.mjs pins the
+// forward that replaced it.

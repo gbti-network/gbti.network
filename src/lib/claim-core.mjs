@@ -211,9 +211,11 @@ export function messageToNodes(text, doc) {
 }
 
 /**
- * The one line about the free year, from the tier registry (`tiers` is the build-time `{ member, creator }` map of
+ * The one line about what the invitation grants (`tiers` is the build-time `{ member, creator }` map of
  * `{ label, priceAnnual }` the dialog serializes from tierDisplay). An unknown tier, or terms the Worker could not
- * read, omit the line rather than guess at an offer.
+ * read, omit the line rather than guess at an offer. Since 2026-12-17 (owner) the line states no duration and no price:
+ * an invitation offers to claim a place on the network (sow-510). It still reads both, because it must still FAIL
+ * CLOSED on terms it cannot read; the tier and the length are checked, not printed.
  */
 /**
  * @param {{ tier?: string|null, freeDays?: number|null }} [terms]
@@ -224,9 +226,7 @@ export function tierLine({ tier, freeDays } = {}, tiers = {}) {
   const t = typeof tier === 'string' && tiers && Object.prototype.hasOwnProperty.call(tiers, tier) ? tiers[tier] : null;
   if (!t || typeof t.label !== 'string' || !t.label.trim()) return null;
   if (!Number.isInteger(freeDays) || freeDays <= 0) return null;
-  const length = freeDays >= 365 && freeDays <= 366 ? 'a free year' : `${freeDays} free days`;
-  const price = Number.isFinite(t.priceAnnual) && t.priceAnnual > 0 ? `, normally $${t.priceAnnual} a year` : '';
-  return `The invitation comes with ${length} at the ${t.label.trim()} tier${price}. No card is needed, and nothing bills automatically.`;
+  return 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.';
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -631,7 +631,6 @@ export function welcomeHref(_projectUrl) {
 /** A new account is sent on to the welcome steps this long after the success panel appears. */
 export const WELCOME_REDIRECT_MS = 6000;
 
-const MEMBERSHIP = { kind: 'link', label: 'See membership', href: '/membership/', primary: true };
 const HOME = { kind: 'link', label: 'Visit GBTI Network', href: '/', primary: false };
 
 /**
@@ -678,9 +677,9 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
       break;
     case 'redeem':
       Object.assign(v, {
-        title: 'Accept your free year',
-        text: 'You are signed in, and this invitation includes a free year for this account. Sign in with GitHub once more to accept it, then publish the listing.',
-        tier: true, signin: { label: 'Accept the free year' },
+        title: 'Accept your invitation',
+        text: 'You are signed in, and this invitation makes this account a member. Sign in with GitHub once more to accept it, then publish the listing.',
+        tier: true, signin: { label: 'Accept the invitation' },
       });
       break;
     case 'ready':
@@ -751,17 +750,19 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
       break;
     case 'year_used':
       Object.assign(v, {
-        title: 'Your free year has been used',
-        text: 'This account has already had its free year, so the invitation cannot add another. Become a member to publish this listing. It stays prepared for you, and this link works once you are a member.',
+        title: 'This account has already used an invitation',
+        text: 'This account has already accepted an invitation, so this one cannot add another. Reply to whoever sent you the link to publish this listing. It stays prepared for you, and this link works once you are a member.',
       });
-      v.actions.push({ ...MEMBERSHIP, primary: !welcome });
+      // Owner, 2026-12-17: membership is no longer sold, so the "See membership" link these two states carried
+      // left with the page it opened. The way forward is the person who sent the invitation.
+      v.actions.push({ ...HOME, primary: !welcome });
       break;
     case 'year_unavailable':
       Object.assign(v, {
-        title: 'The free year is not available',
-        text: 'The free year on this invitation cannot be added to this account right now. Become a member to publish this listing. It stays prepared for you, and this link works once you are a member.',
+        title: 'Membership cannot be added right now',
+        text: 'This invitation cannot make this account a member right now. Reply to whoever sent you the link to publish this listing. It stays prepared for you, and this link works once you are a member.',
       });
-      v.actions.push({ ...MEMBERSHIP, primary: !welcome });
+      v.actions.push({ ...HOME, primary: !welcome });
       break;
     case 'inactive':
       Object.assign(v, {

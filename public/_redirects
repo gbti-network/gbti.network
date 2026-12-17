@@ -56,14 +56,18 @@
 /products/email-signature-generator/ /utilities/email-signature-generator/ 301
 # sow-359: the tracked partner links from house/outbound-links.yml are emitted here by scripts/compose-redirects.mjs.
 /shares/atwellpub/20260910215127-google-deepmind-releases-predictions-for-9-billi/ /shares/gbtilabs/20260910215127-google-deepmind-releases-predictions-for-9-billi/ 301
-/join /membership/ 301
-/join/ /membership/ 301
+/join / 301
+/join/ / 301
+/membership / 301
+/membership/ / 301
+/revenue-model / 301
+/revenue-model/ / 301
 /hire/ /contact/ 301
 /hire/wordpress-developers/ /contact/ 301
 /hire/minecraft-developers/ /contact/ 301
 /hire/mcp-server-developers/ /contact/ 301
 /ai/15-nano-bana-prompts-for-generating-linkedin-headshots/ /articles/15-nano-banana-prompts-for-generating-linkedin-headshots/ 301
-/co-op/terms-of-operation/ /revenue-model/ 301
+/co-op/terms-of-operation/ / 301
 /co-op/guides/gbti-network-product-submission-process-guide/ /submit-content/ 301
 /co-op/submit/ /submit-content/ 301
 /minecraft/how-to-edit-flan-text-messages-in-minecraft /articles/how-to-edit-flan-text-messages-in-minecraft/ 301

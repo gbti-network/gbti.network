@@ -62,7 +62,9 @@ if (fs.existsSync(membersDir)) {
 const CONTENT_DEST = /^\/(articles|projects|products|prompts)\/[^/]+\/$/;
 const MEMBER_DEST = /^\/members\/[^/]+\/$/;
 const MEMBERS_INDEX = '/members/';
-const MEMBERSHIP = '/membership/';
+// Where a redirect whose destination is not a public page lands. It was /membership/ until the owner unpublished that
+// page (2026-12-17: membership is no longer sold); the homepage is where its own links now forward.
+const RETARGET = '/';
 const csv = fs.readFileSync(path.join(ROOT, '.data/legacy/redirect-map.csv'), 'utf8').trim().split(/\r?\n/).slice(1);
 
 const lines = [
@@ -77,8 +79,8 @@ for (const row of csv) {
   let newPath = newPathRaw;
   // A content destination that is no longer a public page (Mode A / draft / removed) must not 301 to a 404.
   if (CONTENT_DEST.test(newPath) && !publicPaths.has(newPath)) {
-    retargeted.push(`${newPath} -> ${MEMBERSHIP}`);
-    newPath = MEMBERSHIP;
+    retargeted.push(`${newPath} -> ${RETARGET}`);
+    newPath = RETARGET;
   } else if (MEMBER_DEST.test(newPath) && !memberPaths.has(newPath)) {
     // A member-profile destination that no longer resolves (a renamed/removed member, a draft profile) falls
     // back to the members directory rather than 301-ing to a 404.
@@ -130,10 +132,18 @@ const EXTRA = [
   // in the 0.6.0 release audit, 2026-10-07). The extension now builds /membership/?ref= directly, but every copy
   // already shared, and every install still on an older version, keeps sending /join. Cloudflare Pages carries the
   // query string through a redirect (measured live on the /author/ rules), and ReferralCapture on the membership
-  // page records ?ref on arrival, so the credit survives the hop. Both spellings, because a pasted link may carry
-  // the slash.
-  ['/join', '/membership/'],
-  ['/join/', '/membership/'],
+  // page recorded ?ref on arrival. Both spellings, because a pasted link may carry the slash. Since 2026-12-17 the
+  // membership page is unpublished, so these go to the homepage with it.
+  ['/join', '/'],
+  ['/join/', '/'],
+
+  // Owner, 2026-12-17: membership is no longer sold, so the pages that sold and explained it are unpublished, and
+  // every link to them (the header, footer, locked content, the extension, the weekly email) lands on the homepage.
+  // Both spellings of each. The members directory, /members/, is a different page and stays.
+  ['/membership', '/'],
+  ['/membership/', '/'],
+  ['/revenue-model', '/'],
+  ['/revenue-model/', '/'],
 
   // sow-462 (the sow-461 decision, owner 2026-10-16): old addresses that answered 404 after the 2026-06-16 launch and
   // that Google still sent people to, or that a live article still links to. The hire pages offered to arrange
@@ -145,7 +155,7 @@ const EXTRA = [
   ['/hire/minecraft-developers/', '/contact/'],
   ['/hire/mcp-server-developers/', '/contact/'],
   ['/ai/15-nano-bana-prompts-for-generating-linkedin-headshots/', '/articles/15-nano-banana-prompts-for-generating-linkedin-headshots/'],
-  ['/co-op/terms-of-operation/', '/revenue-model/'],
+  ['/co-op/terms-of-operation/', '/'], // was /revenue-model/, unpublished 2026-12-17
   ['/co-op/guides/gbti-network-product-submission-process-guide/', '/submit-content/'],
   ['/co-op/submit/', '/submit-content/'],
   ['/minecraft/how-to-edit-flan-text-messages-in-minecraft', '/articles/how-to-edit-flan-text-messages-in-minecraft/'],
@@ -194,10 +204,16 @@ for (const [from, to] of [
   ['/projects/email-signature-generator/', '/utilities/email-signature-generator/'],
 ]) { lines.push(`${from} ${to} 301`); n++; }
 
+// sow-502 removed the signed-in Browse page. Its two rows were appended to public/_redirects by hand, so the next run
+// of this script dropped them; they live here now, emitted exactly as they were committed.
+lines.push('');
+lines.push('# sow-502 (2026-11-29): the signed-in Browse page was removed at the owner\'s request; the feed views are the reading surface.');
+for (const [from, to] of [['/browse', '/feeds/'], ['/browse/', '/feeds/']]) { lines.push(`${from} ${to} 301`); n++; }
+
 fs.mkdirSync(path.join(ROOT, 'public'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'public/_redirects'), lines.join('\n') + '\n');
 console.log(`Wrote public/_redirects with ${n} redirects.`);
 if (retargeted.length) {
-  console.log(`Retargeted ${retargeted.length} redirect(s) whose destination is not a public page (to ${MEMBERSHIP}):`);
+  console.log(`Retargeted ${retargeted.length} redirect(s) whose destination is not a public page (to ${RETARGET}):`);
   for (const r of retargeted) console.log('  - ' + r);
 }

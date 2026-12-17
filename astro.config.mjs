@@ -56,7 +56,9 @@ export default defineConfig({
   // change. It has to be the same change: this map is static, and a redirect key that collides with a live
   // page is the /model collision sow-010 already paid for. A private link to the application is in
   // circulation, so the address forwards rather than 404ing.
-  redirects: { '/model': '/revenue-model', '/about': '/revenue-model', '/co-op': '/revenue-model', '/news': '/feeds/news', '/creator-application': '/submit-content' },
+  // 2026-12-17 (owner): the revenue model page these three pointed at is unpublished with the membership page, so
+  // they land on the homepage like every other link to it (public/_redirects carries /revenue-model/ itself).
+  redirects: { '/model': '/', '/about': '/', '/co-op': '/', '/news': '/feeds/news', '/creator-application': '/submit-content' },
   // SOW-062 5d: remarkContentBlocks renders the body ```callout / ```embed fences (runs on mdast, before Shiki).
   // sow-158 Phase 1a: member markdown is SANITIZED at build. ORDER IS LOAD-BEARING: rehypeRaw first
   // (parses the raw-HTML nodes the fences + Shiki emit into real elements; sanitize alone would DELETE

@@ -102,8 +102,8 @@ test('the terms line is the registry one, and it names the tier the campaign gra
   const copy = INVITE_CLAIM_COPY.YOUTUBE2026;
   const line = tierLine({ tier: copy.tier, freeDays: copy.freeDays }, { member: { label: member.label, priceAnnual: member.priceAnnual } });
   assert.ok(line, 'the terms line must resolve for the campaign the dialog ships');
-  assert.match(line, new RegExp(member.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'it names the registry label');
-  assert.match(line, /a free year/, '365 days reads as a free year');
+  // Owner, 2026-12-17: the line names no tier, length or price; it only has to resolve (and fail closed below).
+  assert.equal(line, 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
   // And it fails CLOSED: an unresolvable tier shows nothing rather than a half-built offer.
   assert.equal(tierLine({ tier: 'wizard', freeDays: 365 }, {}), null);
   assert.equal(tierLine({ tier: copy.tier, freeDays: null }, { member: { label: member.label, priceAnnual: 50 } }), null);

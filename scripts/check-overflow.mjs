@@ -43,7 +43,7 @@ catch { skip('playwright is not installed'); }
 // FAILS the guard below rather than being absent from a reassuring count.
 const sample = samplePages(DIST);
 const pages = [
-  '/', '/articles/', '/projects/', '/prompts/', '/members/', '/membership/', '/revenue-model/', '/terms/', '/account/', '/utilities/',
+  '/', '/articles/', '/projects/', '/prompts/', '/members/', '/terms/', '/account/', '/utilities/', // /membership/ + /revenue-model/ unpublished 2026-12-17
   ...sample.pages,
   '/this-page-does-not-exist/', // the 404
 ];

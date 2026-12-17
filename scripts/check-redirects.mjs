@@ -3,7 +3,7 @@
 // the SOW-112 frontmatter-composed lines) must resolve to a real page in dist,
 // so a 301 never lands on a 404. This is what catches a content visibility change (a post going Mode A, a slug
 // rename, a draft) that would otherwise turn a legacy URL into a broken redirect and lose the SEO equity.
-// `scripts/gen-redirects.mjs` already retargets such destinations to /membership/; this guard is the backstop
+// `scripts/gen-redirects.mjs` already retargets such destinations to the homepage; this guard is the backstop
 // that fails the build if the generator was not re-run after a content change.
 //   node scripts/check-redirects.mjs
 import fs from 'node:fs';

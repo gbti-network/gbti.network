@@ -144,11 +144,10 @@ test('the greeting names the person, or says Hello; the preparer line names only
 });
 
 test('the free-year line comes from the registry data and is omitted when the tier or its terms are unknown', () => {
-  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, TIERS),
-    'The invitation comes with a free year at the Network Supporter tier, normally $50 a year. No card is needed, and nothing bills automatically.');
-  assert.match(tierLine({ tier: 'member', freeDays: 90 }, TIERS), /^The invitation comes with 90 free days at the Network Supporter tier/);
-  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, { member: { label: 'Free', priceAnnual: 0 } }),
-    'The invitation comes with a free year at the Free tier. No card is needed, and nothing bills automatically.');
+  // Owner, 2026-12-17: the line states no duration and no price (sow-510). It still reads both, to fail closed.
+  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, TIERS), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
+  assert.equal(tierLine({ tier: 'member', freeDays: 90 }, TIERS), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.', 'no length is stated, whatever the grant');
+  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, { member: { label: 'Free', priceAnnual: 0 } }), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
   assert.equal(tierLine({ tier: 'founder', freeDays: 365 }, TIERS), null, 'an unknown tier omits the line');
   assert.equal(tierLine({ tier: 'member', freeDays: null }, TIERS), null, 'terms the Worker could not read omit it');
   assert.equal(tierLine({ tier: null, freeDays: null }, TIERS), null);
@@ -379,7 +378,7 @@ test('only ready and claim_failed offer the note; only signed-out and redeem off
     assert.equal(v.poll, POLLING_STATES.includes(s), `${s} poll`);
   }
   assert.equal(claimView('signin').signin.label, 'Sign in with GitHub to claim this listing');
-  assert.equal(claimView('redeem').signin.label, 'Accept the free year');
+  assert.equal(claimView('redeem').signin.label, 'Accept the invitation');
 });
 
 test('nothing of the listing is on the inactive, claimed or failed-read pages', () => {
@@ -441,10 +440,12 @@ test('the success view links the project only through safeHref, and the welcome 
   }
 });
 
-test('wrong account offers sign out; the free-year states offer membership; the preparer gets no claim control', () => {
+test('wrong account offers sign out; the used-invitation states point home; the preparer gets no claim control', () => {
   assert.deepEqual(claimView('wrong_account').actions.map((a) => a.kind), ['signout']);
   for (const s of ['year_used', 'year_unavailable']) {
-    assert.deepEqual(claimView(s).actions.map((a) => [a.kind, a.href]), [['link', '/membership/']]);
+    // Membership is no longer sold (owner, 2026-12-17), so there is no membership page to send them to.
+    assert.deepEqual(claimView(s).actions.map((a) => [a.kind, a.href]), [['link', '/']]);
+    assert.match(claimView(s).text, /Reply to whoever sent you the link/);
     assert.match(claimView(s).text, /link works once you are a member/);
   }
   const prev = claimView('preview_only');
@@ -472,7 +473,7 @@ function everySentence() {
   return out.filter(Boolean);
 }
 
-test('the page copy follows the writing rules: no dashes, no contractions, and "free year", never "trial"', () => {
+test('the page copy follows the writing rules: no dashes, no contractions, no free year and never "trial"', () => {
   const words = everySentence();
   assert.ok(words.length > 60, `read ${words.length} sentences: this check is broken if that is small`);
   const all = words.join('\n');
@@ -481,7 +482,9 @@ test('the page copy follows the writing rules: no dashes, no contractions, and "
   assert.doesNotMatch(all, /\btrial\b/i, 'free year, never trial');
   assert.doesNotMatch(all, /\b\w+n't\b|\b\w+'(?:re|ve|ll|d|m)\b|\b(?:it|that|there|what|here|he|she|who|let)'s\b/i, 'no contractions');
   assert.doesNotMatch(all, /[\u2018\u2019]/, 'no curly apostrophes hiding a contraction');
-  assert.match(all, /free year/, 'the control: the offer is named');
+  // Owner, 2026-12-17: an invitation offers to claim a place, with no duration and no price.
+  assert.doesNotMatch(all, /free year|first year|free days|\$\d/i, 'no duration or price in the claim copy');
+  assert.match(all, /The invitation makes this account a member/, 'the control: the offer is named');
   // Control: the same scans fire on a sentence that breaks them.
   assert.match("It isn't ready", /\b\w+n't\b/);
   assert.match('a trial \u2014 now', /[\u2014\u2013]/);

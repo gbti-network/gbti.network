@@ -53,7 +53,9 @@ export const SOCIAL_LINKS = [
   // publication, and the owner kept it (sow-217 question 1), matching how sow-159 left member Mastodon values.
 
   { label: 'Daily.dev', href: 'https://daily.dev/squads/gbti/', path: siDailydotdev.path },
-  { label: 'Discord', href: '/membership/', path: siDiscord.path },
+  // Discord joins go through /welcome/, which links the account and grants the role (the membership page this
+  // pointed at was unpublished 2026-12-17).
+  { label: 'Discord', href: '/welcome/', path: siDiscord.path },
   { label: 'Reddit', href: 'https://www.reddit.com/r/GBTI_network', path: siReddit.path },
   // sow-159: Mastodon retired (2026-07-28, fediverse turn-away). The GBTI footer link is removed.
   { label: 'LinkedIn', href: 'https://www.linkedin.com/company/gbti-network/posts', path: LINKEDIN_PATH },

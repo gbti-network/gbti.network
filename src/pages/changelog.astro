@@ -64,7 +64,7 @@ const anchorFor = (e) => (e.type === 'release' ? `v${e.version}` : `build-${e.bu
   .cl-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 28px 0 10px; }
   .cl-toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
   .cl-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
-  .cl-toggle-track { position: relative; width: 40px; height: 22px; border-radius: 999px; background: var(--paper-3); border: 1.5px solid var(--line); transition: background .15s, border-color .15s; }
+  .cl-toggle-track { position: relative; width: 40px; height: 22px; border-radius: 999px; background: var(--tint); border: 1.5px solid var(--line); transition: background .15s, border-color .15s; }
   .cl-toggle-thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--fg-mute); transition: transform .15s, background .15s; }
   .cl-toggle input:checked + .cl-toggle-track { background: var(--green-tint); border-color: var(--green); }
   .cl-toggle input:checked + .cl-toggle-track .cl-toggle-thumb { transform: translateX(18px); background: var(--green); }
@@ -83,7 +83,7 @@ const anchorFor = (e) => (e.type === 'release' ? `v${e.version}` : `build-${e.bu
   .cl-entry-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
   .cl-badge { font-family: var(--f-mono); font-size: 12.5px; font-weight: 700; color: var(--green-700); text-decoration: none; padding: 3px 10px; border: 1.5px solid var(--green); border-radius: 999px; background: var(--green-tint); }
   .cl-badge:hover { background: var(--green); color: #fff; }
-  .cl-build .cl-badge { color: var(--fg-mute); border-color: var(--line-2); background: var(--paper-3); }
+  .cl-build .cl-badge { color: var(--fg-mute); border-color: var(--line-2); background: var(--tint); }
   .cl-build .cl-badge:hover { background: var(--fg-mute); color: var(--paper); }
   .cl-tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-mute); }
   .cl-date { font-family: var(--f-mono); font-size: 12.5px; color: var(--fg-mute); margin-left: auto; }

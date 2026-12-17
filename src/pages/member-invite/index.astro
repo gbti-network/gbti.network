@@ -13,27 +13,25 @@
 // this one to point at. The answers that told the reader publishing lived at the higher tier now say that this
 // tier publishes, which is what house/membership-tiers.yml says.
 //
-// The FAQ answers the OFFER first (what am I getting, will I be charged, what happens when the year ends, how
-// do I claim it), then the network. NO BENEFIT LIST IN THE FAQ, NO REVENUE COPY (banned-patterns.md #2).
+// The FAQ answers the OFFER first (what am I getting, will I be charged, how do I claim it), then the network. NO BENEFIT LIST IN THE FAQ, NO REVENUE COPY (banned-patterns.md #2).
 //
 // THE CAMPAIGN. A shared link carries a plain visible ?coupon=LINKEDINCONNECT, which prefills the coupon field
 // (QA 2026-07-18: no secret token links); with no parameter the field is hand-editable. The parity test reads
 // this line to check that the campaign's tier and this page's tier agree.
 import InviteLander from '../../components/invite/InviteLander.astro';
-import { BILLING_PERIOD } from '../../lib/membership';
 // sow-323: tierLabel/TIER are gone from this import with the answer that named the other paid tier. There is
 // one paid plan now, so there is no second product for this page to name.
 import { tierDisplay } from '../../lib/tiers';
 
 const memberTier = tierDisplay('member');
-const TIER_LABEL = memberTier?.label ?? 'Network Supporter';
-const TIER_PRICE_LABEL = `$${memberTier?.priceAnnual ?? 50}`;
+// Owner, 2026-12-17: an invitation offers to claim a place, with no duration and no price (sow-510), so this page no
+// longer names the tier or its price. tierDisplay() still supplies the benefit list, which is what binds the page to
+// the tier its campaign grants.
 const memberBenefits = memberTier?.benefits ?? [];
 
 const faqs = [
-  ['What does this invite give me?', `A full year at the ${TIER_LABEL} tier, with everything listed above, at no cost. It is a normal membership for the year, not a limited preview.`],
-  ['Do I need a card to claim it?', 'No. No card is collected at any point during the free year, and nothing bills automatically.'],
-  ['What happens when the free year ends?', `${TIER_LABEL} is ${TIER_PRICE_LABEL} per ${BILLING_PERIOD} if you decide to continue, and you will not be charged unless you choose to.`],
+  ['What does this invite give me?', 'Membership of the GBTI Network, with everything listed above, at no cost. It is a full membership, not a limited preview.'],
+  ['Do I need a card to claim it?', 'No. No card is collected at any point, and nothing is ever billed.'],
   ['How do I claim it?', 'Sign in with GitHub from this page. Your coupon is already applied, so there is nothing to enter or remember.'],
   ['Can I pass this on to someone else?', 'It is meant for you, but the link works for whoever opens it first, so treat it as personal rather than forwardable.'],
   ['What is the GBTI Network?', 'A professional publishing network for developers. Members read and discuss the work published across it, publish their own articles, projects and prompts, and take part in a private community.'],
@@ -41,26 +39,26 @@ const faqs = [
   ['Are comments on public-facing content also public?', 'By default, they are not, and can only be read inside the extension by other members. There is, however, the option to make a comment fully public.'],
   ['What does GBTI stand for?', 'God Bless The Internet; a phrase that expresses appreciation and goodwill toward the continued growth and enrichment of the internet.'],
   // The founding story is a FACT about GBTI and stays true for any audience (owner, 2026-08-15).
-  ['Why is my first year free?', `The GBTI Network was founded by members of the Codeable network seeking a place to discuss the nuances of project development. This is a private invitation, so your first year at the ${TIER_LABEL} tier is on us.`],
+  ['Why is it free?', 'The GBTI Network was founded by members of the Codeable network seeking a place to discuss the nuances of project development. Membership comes by invitation, and this one is yours.'],
 ] as const;
 ---
 
 <InviteLander
-  title="Your first year on us"
-  description={`A private invitation: a full year at the ${TIER_LABEL} tier, first year free with your coupon.`}
-  tierLabel={TIER_LABEL}
-  tierPriceLabel={TIER_PRICE_LABEL}
+  title="Claim your place on the network"
+  description="A private invitation to the GBTI Network."
+  tierLabel="Network member"
   benefits={memberBenefits}
-  benefitsHeading={`What ${TIER_LABEL} gives you`}
+  benefitsHeading="What membership gives you"
   benefitsLayout="grid2"
   nav={[{ href: '#benefits', label: 'What you get' }, { href: '#faq', label: 'FAQ' }]}
-  navCta={{ href: '#claim', label: 'Claim free year' }}
+  navCta={{ href: '#claim', label: 'Claim your place' }}
   hero={{
-    titleHtml: 'Your first year<br />on us.',
+    titleHtml: 'Claim your place<br />on the network.',
     lead: `GBTI is a professional publishing network for developers. Participate in a members-only community. Curate with peers. Connecting creators and linking lives together.`,
-    ctaLabel: 'Claim your free year',
-    // The design's four mono chips: facts about the OFFER (how billing works), not benefit claims.
-    meta: ['no card', 'no auto-bill', 'cancel anytime', 'github sign-in'],
+    ctaLabel: 'Claim your place',
+    // The design's mono chips: facts about the OFFER, not benefit claims. Nothing is billed, so the two billing
+    // chips became one (2026-12-17).
+    meta: ['no card', 'nothing to pay', 'github sign-in'],
   }}
   claimStyle="panel"
   faqs={faqs}
@@ -72,9 +70,9 @@ const faqs = [
         <h2>Ready when you are</h2>
         <!-- A short recap of the registry bullets above it, never a claim of its own (sow-323 added
              publishing, which is the fifth benefit in house/membership-tiers.yml). -->
-        <p>Your coupon covers the first year. Sign in with GitHub and you are in: commenting, Discord,
+        <p>Your invitation is already applied. Sign in with GitHub and you are in: commenting, Discord,
           members-only reading, and publishing your own work to the network.</p>
-        <a href="#claim" class="btn-primary">Claim your free year</a>
+        <a href="#claim" class="btn-primary">Claim your place</a>
         <!-- The design ended this line with "expires when the invite closes". DROPPED, because it is not
              true: every live coupon carries `expiresAt: null`, so none of them expires. -->
         <div class="ci-close-code" data-close-code hidden>coupon <span data-coupon-echo></span></div>

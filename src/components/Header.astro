@@ -54,16 +54,17 @@ const brandMark = markSvg({
         <svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-moon" /></svg>
         <svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-sun" /></svg>
       </button>
-      {/* sow-394 (owner's design, 2026-09-24): the way in to publishing for a signed-out reader. It goes straight to
-          the plans on /membership/ (owner, 2026-09-24: publishing is part of the paid plan, so the plans are the
-          next step); the explainer at /submit-content/ stays, linked from the footer. The mono label with a
+      {/* sow-394 (owner's design, 2026-09-24): the way in to publishing for a signed-out reader. It went to the plans
+          on /membership/ (owner, 2026-09-24) until that page was unpublished on 2026-12-17 (owner: membership is no
+          longer sold), and now goes to the explainer at /submit-content/. The mono label with a
           green dot is the owner's pick from ten versions on the design canvas (2026-09-24, "7. Mono label").
           Hidden with Sign in once identity resolves (applyHeaderIdentity below), and shown only from 940px up:
           the nav is centred with equal gaps and this button is 159px wide below 1080px, so the gaps are 39px at
           940px, 29px at 920px and 19px at 900px (measured on the live header). Between 651px and 940px it is
           simply absent; the end of every article and the footer still carry the link. At 650px and below it is
           an item in the phone menu. */}
-      <a href="/membership/" class="head-submit" data-submit-cta><span class="head-submit-dot" aria-hidden="true"></span>Submit content</a>
+      {/* 2026-12-17 (owner): membership is no longer sold, so the button goes to the page it is named for. */}
+      <a href="/submit-content/" class="head-submit" data-submit-cta><span class="head-submit-dot" aria-hidden="true"></span>Submit content</a>
       <a href="/login/" class="btn-gh" data-signin><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#ico-github" /></svg> Sign in</a>
       {/* SOW-186 C2: the site notification bell. Ships inert + hidden; upgrades (setClient + the element module)
           only for a signed-in WEBSITE member with a cookie session, then reveals itself. A visitor never sees it. */}
@@ -122,9 +123,9 @@ const brandMark = markSvg({
           any standalone pages + Sign in; signed-in = the flat member list. Swapped by identity (script below). */}
       <div data-mnav-set="out">
         {SIGNED_OUT_NAV.map((i) => <a href={i.href}>{i.label}</a>)}
-        {/* sow-394: the phone home of the header's Submit content button, going to the plans like it. Inside the
-            signed-out set, so the identity swap above removes it for a signed-in reader. */}
-        <a href="/membership/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit content</a>
+        {/* sow-394: the phone home of the header's Submit content button, going where it goes (the Submit content
+            page since 2026-12-17). Inside the signed-out set, so the identity swap above removes it for a signed-in reader. */}
+        <a href="/submit-content/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit content</a>
         <a href="/login/" class="m-join">Sign in / Join</a>
       </div>
       <div data-mnav-set="in" hidden>

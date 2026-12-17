@@ -28,52 +28,50 @@
 // (QA 2026-07-18: no secret token links); with no parameter the field is hand-editable. The parity test reads
 // this line to check that the campaign's tier and this page's tier agree.
 import InviteLander from '../../components/invite/InviteLander.astro';
-import { BILLING_PERIOD } from '../../lib/membership';
 // sow-323: tierLabel/TIER are gone from this import with the answers that named the other paid tier. One paid
 // plan means there is no second product for this page to name.
 import { tierDisplay } from '../../lib/tiers';
 
 const memberTier = tierDisplay('member');
-const TIER_LABEL = memberTier?.label ?? 'Network Supporter';
-const TIER_PRICE_LABEL = `$${memberTier?.priceAnnual ?? 50}`;
+// Owner, 2026-12-17: an invitation offers to claim a place, with no duration and no price (sow-510), so this page no
+// longer names the tier or its price. tierDisplay() still supplies the benefit list, which is what binds the page to
+// the tier its campaign grants.
 const memberBenefits = memberTier?.benefits ?? [];
 
 const faqs = [
-  ['What does this invite give me?', `A full year at the ${TIER_LABEL} tier, with everything listed above, at no cost. It is a normal membership for the year, not a limited preview.`],
-  ['Do I need a card to claim it?', 'No. No card is collected at any point during the free year, and nothing bills automatically.'],
-  ['What happens when the free year ends?', `Nothing happens on its own. ${TIER_LABEL} is ${TIER_PRICE_LABEL} per ${BILLING_PERIOD} if you decide to continue, and you will not be charged unless you choose to.`],
+  ['What does this invite give me?', 'Membership of the GBTI Network, with everything listed above, at no cost. It is a full membership, not a limited preview.'],
+  ['Do I need a card to claim it?', 'No. No card is collected at any point, and nothing is ever billed.'],
   ['How do I claim it?', 'Sign in with GitHub from this page. Your coupon is already applied, so there is nothing to enter or remember.'],
   ['Can I pass this on to someone else?', 'It is meant for you, but the link works for whoever opens it first, so treat it as personal rather than forwardable.'],
   ['What is the GBTI Network?', 'A professional publishing network for developers. Members read and discuss the work published across it, publish their own articles, projects and prompts, and take part in a private community.'],
   // ASKED AND ANSWERED PLAINLY, because the audience makes it the obvious question. Codeable experts are
   // working professionals, and this is the first thing they want to know. sow-323 turned the answer from no to
   // yes: publishing is part of the one paid plan. The review step it used to state was retired on 2026-10-16.
-  ['Can I publish my own work with this invite?', `Yes. A year at ${TIER_LABEL} includes publishing your own articles, projects and prompts. Your work is live on the public website when you publish it, unless you choose to keep it for members only.`],
+  ['Can I publish my own work with this invite?', `Yes. Membership includes publishing your own articles, projects and prompts. Your work is live on the public website when you publish it, unless you choose to keep it for members only.`],
   ['Is all content public or private?', 'Both. New work is public by default, and an author can choose to keep any piece for members only. For members-only work, a stub with a short description appears on the public website, while the full content is readable by members inside the login-gated browser extension.'],
   ['Are comments on public-facing content also public?', 'By default, they are not, and can only be read inside the extension by other members. There is, however, the option to make a comment fully public.'],
   ['What does GBTI stand for?', 'God Bless The Internet; a phrase that expresses appreciation and goodwill toward the continued growth and enrichment of the internet.'],
   // The founding story is a FACT about GBTI and stays true whatever tier the invite confers. The sentence
   // about Codeable is the one thing on this page that is genuinely audience-specific and is sourced.
-  ['Why is my first year free?', `The GBTI Network was founded by members of the Codeable network seeking a place to discuss the nuances of project development. The expertise at Codeable is well known and respected, and we are happy to be an answer to any interest in community that Codeable experts might have. As a Codeable expert your first year at the ${TIER_LABEL} tier is on us.`],
+  ['Why is it free?', 'The GBTI Network was founded by members of the Codeable network seeking a place to discuss the nuances of project development. The expertise at Codeable is well known and respected, and we are happy to be an answer to any interest in community that Codeable experts might have. Membership comes by invitation, and as a Codeable expert, this one is yours.'],
 ] as const;
 ---
 
 <InviteLander
-  title="Codeable experts: your first year on us"
-  description={`A private invitation for Codeable experts: a full year of ${TIER_LABEL} access, first year free with your coupon.`}
-  tierLabel={TIER_LABEL}
-  tierPriceLabel={TIER_PRICE_LABEL}
+  title="Codeable experts: claim your place on the network"
+  description="A private invitation for Codeable experts to the GBTI Network."
+  tierLabel="Network member"
   benefits={memberBenefits}
-  benefitsHeading={`What ${TIER_LABEL} gives you`}
+  benefitsHeading="What membership gives you"
   benefitsLayout="grid2"
   nav={[{ href: '#benefits', label: 'What you get' }, { href: '#faq', label: 'FAQ' }]}
   hero={{
-    titleHtml: 'Welcome, Codeable experts!',
-    lead: `GBTI is a professional publishing network for developers. Read the work published across it, publish your own, and join the conversation. Your Codeable invite covers a full year at the ${TIER_LABEL} tier, no card required.`,
-    ctaLabel: 'Claim your free year',
+    titleHtml: 'Codeable experts: claim your place on the network.',
+    lead: `GBTI is a professional publishing network for developers. Read the work published across it, publish your own, and join the conversation. Your Codeable invite makes you a member of the network, with no card required.`,
+    ctaLabel: 'Claim your place',
     secondaryCta: { href: '#benefits', label: 'What you get' },
     // Facts about the OFFER, not benefit claims about the tier.
-    ticks: ['No card required', 'Nothing bills automatically'],
+    ticks: ['No card required', 'Nothing to pay'],
   }}
   claimStyle="classic"
   faqs={faqs}

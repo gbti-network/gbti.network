@@ -36,11 +36,13 @@ export const INVITE_CLAIM_COPY = Object.freeze({
     freeDays: 365,
     kicker: 'An invitation to GBTI Network',
     heading: 'Congrats on recent placement!',
-    message: 'Your channel is one of the hundred in this article. As a thank you, your first year of membership '
-      + 'is on us, and no card is collected.',
+    // Owner, 2026-12-17: an invitation offers to claim a place, with no duration and no price (sow-510). freeDays
+    // above stays, because the grant behind a claim is unchanged until the donation plan's first phase.
+    message: 'Your channel is one of the hundred in this article. As a thank you, there is a place on the network '
+      + 'for you to claim, and no card is collected.',
     // The strip that is left behind when the dialog is dismissed, so the offer is recoverable rather than gone.
-    stripNote: 'You are on this list, and your first year is on us.',
-    openLabel: 'Claim your free year',
+    stripNote: 'You are on this list, and your place on the network is waiting.',
+    openLabel: 'Claim your place',
     signinLabel: 'Sign in with GitHub',
     laterLabel: 'Read the article first',
   }),

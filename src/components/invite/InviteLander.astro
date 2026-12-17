@@ -29,15 +29,16 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { REF_COOKIE, REF_VIA_COOKIE } from '../../lib/referral';
 import { TOUCH_CAPTURE_ENABLED, TOUCH_SID_COOKIE } from '../../lib/touch.mjs';
-import { BILLING_PERIOD, TURNSTILE_SITE_KEY, SIGNUP_BASE } from '../../lib/membership';
+import { TURNSTILE_SITE_KEY, SIGNUP_BASE } from '../../lib/membership';
+import { markSvg } from '../../../scripts/lib/brand-mark.mjs';
 
 export interface Benefit { label: string; description?: string }
 export interface Props {
   title: string;
   description: string;
-  /** The tier label and annual price label the PAGE resolved from the tier registry; rendered, never derived here. */
+  /** The claim card's eyebrow, written by the page. Since 2026-12-17 (owner) an invitation states no price and no
+   *  duration, so the annual price prop that sat beside it is gone. */
   tierLabel: string;
-  tierPriceLabel: string;
   /** The benefit list the page resolved from house/membership-tiers.yml. */
   benefits: readonly Benefit[];
   benefitsHeading: string;
@@ -64,11 +65,15 @@ export interface Props {
   faqHeading?: string;
 }
 const {
-  title, description, tierLabel, tierPriceLabel, benefits, benefitsHeading, benefitsLead, benefitsLayout = 'grid2',
+  title, description, tierLabel, benefits, benefitsHeading, benefitsLead, benefitsLayout = 'grid2',
   nav, navCta, hero, claimStyle = 'classic', claimCtaLabel = 'Claim with GitHub', faqs, faqHeading = 'Network FAQ',
 } = Astro.props;
 const panel = claimStyle === 'panel';
 const year = new Date().getFullYear();
+// The cup beside the headline (owner's pick B on the brand canvas, 2026-12-16): the header's inline mark, so it takes
+// the theme's colours (a green cup with ink rays on paper, a white cup with green rays on dark) from two custom
+// properties rather than shipping two images.
+const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)', line: 'var(--mark-cup)', ray: 'var(--mark-ray)' });
 ---
 
 <BaseLayout title={title} description={description} noindex bare>
@@ -97,7 +102,10 @@ const year = new Date().getFullYear();
     <div class="ci-hero">
       <div class="ci-hero-in">
         <div>
-          <h1 set:html={hero.titleHtml} />
+          <div class="ci-h1-row">
+            <span class="ci-h1-mark" aria-hidden="true" set:html={headMark}></span>
+            <h1 set:html={hero.titleHtml} />
+          </div>
           <p class="lead">{hero.lead}</p>
           <div class="ci-cta-row">
             <!-- sow-442: on desktop the claim box is already beside this button, so it starts the claim (or points
@@ -129,11 +137,11 @@ const year = new Date().getFullYear();
           {panel && (
             <div class="ci-claim-top">
               <span class="ci-tier">{tierLabel}</span>
-              <span class="ci-was">{tierPriceLabel}/yr</span>
             </div>
           )}
-          <div class="ci-price">Year one free</div>
-          <div class="ci-sub">then {tierPriceLabel}/{BILLING_PERIOD} if you choose to stay</div>
+          <!-- Owner, 2026-12-17: invitations offer to claim, with no duration and no price (sow-510). -->
+          <div class="ci-price">By invitation</div>
+          <div class="ci-sub">No card, and nothing to pay.</div>
           {panel ? (
             <Fragment>
               <!-- Two states, and the design draws only one: the applied panel shows with a ?coupon=, the entry
@@ -179,10 +187,10 @@ const year = new Date().getFullYear();
             <div class="ci-next-h">What happens next</div>
             <ol>
               <li><span class="ci-next-n" aria-hidden="true">1</span><span>GitHub asks you to sign in, if you are not already, and to approve read-only access to your profile and email.</span></li>
-              <li><span class="ci-next-n" aria-hidden="true">2</span><span>You come straight back to set up your account, and your free year starts.</span></li>
+              <li><span class="ci-next-n" aria-hidden="true">2</span><span>You come straight back to set up your account, and your membership starts.</span></li>
             </ol>
           </div>
-          <p class="ci-fine">No card at any point during the free year, and nothing bills automatically.</p>
+          <p class="ci-fine">No card at any point, and nothing is ever billed.</p>
           {panel && benefits.length > 0 && (
             <!-- The design's quick wins, from the registry labels, so they cannot drift from the list they summarize. -->
             <div class="ci-wins">
@@ -500,6 +508,15 @@ const year = new Date().getFullYear();
   .ci .ci-hero-in { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: 1fr 400px; gap: 56px; padding: 72px 40px 76px; }
   @media (max-width: 960px) { .ci .ci-hero-in { grid-template-columns: minmax(0, 1fr); padding: 48px 24px 56px; } }
   .ci .ci-hero h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(40px, 6vw, 64px); line-height: 1.02; letter-spacing: -0.02em; color: var(--ci-fg); margin: 0 0 24px; text-wrap: balance; }
+  /* The cup beside the headline: two line heights tall and level with the first line, so on a phone, where the
+     headline runs to three or four lines, it still stops at two (pick B, 2026-12-16). Sized off the h1's own font
+     size, so the clamp() above moves both together. */
+  .ci .ci-h1-row { display: flex; align-items: flex-start; gap: 0.32em; font-size: clamp(40px, 6vw, 64px); }
+  .ci .ci-h1-row h1 { min-width: 0; }
+  .ci .ci-h1-mark { flex: none; display: block; width: 2.04em; height: 2.04em; margin-top: 0.02em;
+    --mark-cup: var(--ci-green-ink); --mark-ray: var(--ci-fg); }
+  .ci .ci-h1-mark svg { display: block; width: 100%; height: 100%; }
+  html[data-theme="dark"] .ci .ci-h1-mark { --mark-cup: var(--ci-fg); --mark-ray: var(--ci-green-ink); }
   .ci .ci-hero .lead { font-size: 18px; line-height: 1.6; color: var(--ci-soft); max-width: 46ch; margin: 0 0 34px; }
   .ci .ci-cta-row { display: flex; gap: 13px; align-items: center; flex-wrap: wrap; }
   .ci .ci-ticks { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 38px; font-size: 13.5px; color: var(--ci-mute); }
@@ -512,7 +529,6 @@ const year = new Date().getFullYear();
   @media (max-width: 960px) { .ci .ci-claim { position: static; } }
   .ci .ci-claim-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .ci .ci-tier { font-family: var(--f-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .09em; color: var(--ci-green); }
-  .ci .ci-was { font-family: var(--f-mono); font-size: 13px; color: var(--ci-mute); text-decoration: line-through; }
   .ci .ci-price { font-family: var(--f-display); font-weight: 700; font-size: 36px; line-height: 1.1; color: var(--ci-fg); text-align: center; margin-top: 8px; }
   .ci .ci-sub { text-align: center; color: var(--ci-mute); font-size: 13.5px; margin-top: 6px; }
   .ci .ci-claim-top + .ci-price, .ci .ci-claim-top ~ .ci-sub { text-align: left; }

@@ -112,7 +112,8 @@ test('a tied newcomer and an untied invitation keep the offer, and an untied one
   const r = await post(a, CREATE({ githubLogin: 'Sam-Dev' }), false);
   assert.equal(a.json(listingKey(r.body.listing.id)).recipientMember, false);
   const view = await publicRead(a, r.body.code);
-  assert.match(tierLine({ tier: view.tier, freeDays: view.freeDays }, TIERS), /comes with a free year at the Network Supporter tier/);
+  // The offer stays (the line resolves); since 2026-12-17 it states no duration or price (owner, sow-510).
+  assert.match(tierLine({ tier: view.tier, freeDays: view.freeDays }, TIERS), /^The invitation makes this account a member of the network\./);
 
   const b = seedKv();
   const calls = [];

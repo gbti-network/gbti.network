@@ -12,7 +12,8 @@
 // so the tier this page used to advertise is no longer offered (house/membership-tiers.yml carries
 // `offered: false` on it) and the plan that remains includes publishing. Left pointed at the old tier, the
 // page would sell a plan nobody can buy. THE ONE LINE THAT MUST NEVER DRIFT is the tierDisplay('member')
-// call below: every sentence here takes its label and its price from house/membership-tiers.yml through it.
+// call below: the benefit list comes from house/membership-tiers.yml through it (the label and price it used to
+// supply left the page on 2026-12-17, when invitations stopped stating a price or a duration).
 // The coupon flow is untouched, so a link already sent keeps working and now lands on accurate copy.
 //
 // THE BENEFIT CARDS ARE RENDERED FROM THE REGISTRY, NOT WRITTEN HERE (sow-243). This page used to carry five
@@ -24,22 +25,21 @@
 // the network rather than the plan, so they carry no benefit or price claim; they ride in the slots so no
 // line of them sits in the shared template.
 import InviteLander from '../../components/invite/InviteLander.astro';
-import { BILLING_PERIOD } from '../../lib/membership';
 import { tierDisplay } from '../../lib/tiers';
 
 // sow-323: ONE paid plan. Named for the tier it resolves, because `const curatorTier = tierDisplay('member')`
 // would work and would be a false name, which is how a lander advertised the wrong tier once already.
 const memberTier = tierDisplay('member');
-const TIER_LABEL = memberTier?.label ?? 'Network Supporter';
-const TIER_PRICE_LABEL = `$${memberTier?.priceAnnual ?? 50}`;
+// Owner, 2026-12-17: an invitation offers to claim a place, with no duration and no price (sow-510), so this page no
+// longer names the tier or its price. tierDisplay() still supplies the benefit list, which is what binds the page to
+// the tier its campaign grants.
 const memberBenefits = memberTier?.benefits ?? [];
 
 // THE FAQ ANSWERS THE OFFER, not the network in general; network context follows, and for a publishing tier
 // that legitimately includes how content is stored. NO BENEFIT LIST HERE, NO REVENUE COPY (banned-patterns #2).
 const faqs = [
-  ['What does this invite give me?', `A full year at the ${TIER_LABEL} tier, with everything listed above, at no cost. It is a normal membership for the year, not a limited preview.`],
-  ['Do I need a card to claim it?', 'No. No card is collected at any point during the free year, and nothing bills automatically.'],
-  ['What happens when the free year ends?', `Nothing happens on its own. ${TIER_LABEL} is ${TIER_PRICE_LABEL} per ${BILLING_PERIOD} if you decide to continue, and you will not be charged unless you choose to.`],
+  ['What does this invite give me?', 'Membership of the GBTI Network, with everything listed above, at no cost. It is a full membership, not a limited preview.'],
+  ['Do I need a card to claim it?', 'No. No card is collected at any point, and nothing is ever billed.'],
   ['How do I claim it?', 'Sign in with GitHub from this page. Your coupon is already applied, so there is nothing to enter or remember.'],
   ['Can I pass this on to someone else?', 'It is meant for you, but the link works for whoever opens it first, so treat it as personal rather than forwardable.'],
   ['What is the GBTI Network?', 'A professional publishing network where members publish articles, projects, and prompts, for members only or for everyone. It combines a private community, weekly shop talk, and distribution support.'],
@@ -49,24 +49,23 @@ const faqs = [
   ['Are comments on public-facing content also public?', 'By default, they are not, and can only be read inside the extension by other members. There is, however, the option to make a comment fully public.'],
   ['What happens during weekly shop talk?', 'A recurring two-hour session, live on Google Meet and coordinated on Discord, where members talk project development, track progress, share knowledge, set goals, and hold each other accountable to progress.'],
   ['What does GBTI stand for?', 'God Bless The Internet; a phrase that expresses appreciation and goodwill toward the continued growth and enrichment of the internet.'],
-  ['Why is my first year free?', `The GBTI Network was founded by members of the Codeable network seeking a place to discuss the nuances of project development. This is a private invitation, so your first year at the ${TIER_LABEL} tier is on us.`],
+  ['Why is it free?', 'The GBTI Network was founded by members of the Codeable network seeking a place to discuss the nuances of project development. Membership comes by invitation, and this one is yours.'],
 ] as const;
 ---
 
 <InviteLander
-  title="Your first year on us"
-  description={`A private invitation: a full year at the ${TIER_LABEL} tier, first year free with your coupon.`}
-  tierLabel={TIER_LABEL}
-  tierPriceLabel={TIER_PRICE_LABEL}
+  title="Claim your place on the network"
+  description="A private invitation to the GBTI Network."
+  tierLabel="Network member"
   benefits={memberBenefits}
   benefitsHeading="What membership gives you"
   benefitsLead="Built for professionals who want a place to publish useful work, improve alongside other members, and belong to a network that rewards contribution."
   benefitsLayout="grid2"
   nav={[{ href: '#network', label: 'The network' }, { href: '#shoptalk', label: 'Shop talk' }, { href: '#benefits', label: 'Membership' }, { href: '#faq', label: 'FAQ' }]}
   hero={{
-    titleHtml: 'Welcome to GBTI Network',
-    lead: `GBTI is a professional publishing network for developers. Publish under your own name and build with people who ship. Your invite covers a full year at the ${TIER_LABEL} tier: full network participation, including content creation, no card required.`,
-    ctaLabel: 'Claim your free year',
+    titleHtml: 'Claim your place<br />on the network.',
+    lead: `GBTI is a professional publishing network for developers. Publish under your own name and build with people who ship. Your invite makes you a member: full network participation, including content creation, with no card required.`,
+    ctaLabel: 'Claim your place',
     secondaryCta: { href: '#network', label: 'How the network works' },
     // This page's own tier claims, true of the one paid plan it binds to (campaign data, not template).
     ticks: ['Publish under your own name', 'Weekly shop talk'],

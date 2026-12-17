@@ -29,13 +29,14 @@ test('committed sources win; duplicates and self-redirects are dropped; drafts a
   assert.equal(text, COMMITTED); // byte-stable when nothing to add
 });
 
-test('a non-public destination retargets to /membership/ (never a 301 to a 404)', () => {
+// It retargeted to /membership/ until that page was unpublished on 2026-12-17 (owner); the homepage took its place.
+test('a non-public destination retargets to the homepage (never a 301 to a 404)', () => {
   const items = [
     { seg: 'prompts', slug: 'secret', status: 'published', visibility: 'members', publicStub: false, redirectFrom: ['/prompts/old-secret/'] },
     { seg: 'prompts', slug: 'stub', status: 'published', visibility: 'members', publicStub: true, redirectFrom: ['/prompts/old-stub/'] },
   ];
   const { text } = composeRedirects('', items);
-  assert.match(text, /\/prompts\/old-secret\/ \/membership\/ 301/);
+  assert.match(text, /\/prompts\/old-secret\/ \/ 301/);
   assert.match(text, /\/prompts\/old-stub\/ \/prompts\/stub\/ 301/); // a Mode B stub is a real public page
 });
 
@@ -57,9 +58,9 @@ test('sow-365: a moved share 301s from its old author url to its new one', () =>
   const { text, added } = composeRedirects('', items);
   assert.equal(added, 2, 'a draft share contributes nothing');
   assert.match(text, /\n\/shares\/adbox85\/x\/ \/shares\/gbtilabs\/x\/ 301/);
-  // A members-only share has no public page, so its old url points at the membership page rather than at a
-  // destination the build never writes.
-  assert.match(text, /\n\/shares\/adbox85\/y\/ \/membership\/ 301/);
+  // A members-only share has no public page, so its old url points at the homepage (the membership page until
+  // 2026-12-17) rather than at a destination the build never writes.
+  assert.match(text, /\n\/shares\/adbox85\/y\/ \/ 301/);
   assert.equal(/\/shares\/adbox85\/z\//.test(text), false);
 });
 

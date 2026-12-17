@@ -3,7 +3,7 @@
 // generator needs the gitignored migration CSV, unavailable in CI); this script APPENDS the
 // frontmatter-driven lines — every published item's `redirectFrom` entries 301 to the item's current URL —
 // and writes the composed result to `dist/_redirects` AFTER the Astro build (which copied the committed base
-// there). Visibility-aware like gen-redirects: a non-public destination retargets to /membership/ so a rename
+// there). Visibility-aware like gen-redirects: a non-public destination retargets to the homepage so a rename
 // of a Mode A item never 301s to a 404. Dedupe by SOURCE, committed lines win (a legacy CSV row for the same
 // old path keeps its curated destination). Runs in build:pages between `astro build` and verify:dist.
 //   node scripts/compose-redirects.mjs
@@ -18,7 +18,8 @@ import { memberAvatarRedirects } from '../membership/member-avatar.mjs'; // sow-
 
 const ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
 const SEG = { posts: 'articles', projects: 'projects', products: 'projects', prompts: 'prompts' };
-const MEMBERSHIP = '/membership/';
+// A non-public destination lands here. It was /membership/ until that page was unpublished (owner, 2026-12-17).
+const RETARGET = '/';
 
 /** Parse the leading YAML frontmatter block, or null. Never throws. */
 function frontmatter(txt) {
@@ -123,8 +124,8 @@ export function composeRedirects(committedText, items, outbound = [], avatars = 
     if (it.status !== 'published' || !it.redirectFrom.length) continue;
     const isPublic = it.visibility === 'public' || it.publicStub;
     // An item may name its own destination (a share, whose url carries the author as well as the id). A
-    // non-public destination still retargets to /membership/ rather than 301-ing to a page that is not built.
-    const dest = isPublic ? (it.dest || `/${it.seg}/${it.slug}/`) : MEMBERSHIP;
+    // non-public destination still retargets (to the homepage) rather than 301-ing to a page that is not built.
+    const dest = isPublic ? (it.dest || `/${it.seg}/${it.slug}/`) : RETARGET;
     for (const src of it.redirectFrom) {
       const from = String(src).trim();
       if (!from.startsWith('/') || from === dest || taken.has(from)) continue;
