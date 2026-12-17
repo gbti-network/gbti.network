@@ -4229,13 +4229,13 @@ ${barWidthCss(s)}`;
         /** Quote and code block toggle: the same control puts a block back to a paragraph. */
         _formatBlock(tag) {
           const sel = this._sel();
-          const inside = sel && this._closest(sel.anchorNode, tag);
-          const line = inside && tag === "BLOCKQUOTE" ? this._quoteLine(inside, sel.anchorNode) : null;
+          const inside2 = sel && this._closest(sel.anchorNode, tag);
+          const line = inside2 && tag === "BLOCKQUOTE" ? this._quoteLine(inside2, sel.anchorNode) : null;
           if (line) {
-            this._liftLine(inside, line);
+            this._liftLine(inside2, line);
             return;
           }
-          document.execCommand("formatBlock", false, inside ? "p" : tag.toLowerCase());
+          document.execCommand("formatBlock", false, inside2 ? "p" : tag.toLowerCase());
         }
         /** The P or DIV directly inside `quote` that holds `node`, or null. */
         _quoteLine(quote, node) {
@@ -12625,9 +12625,9 @@ ${link}` : ""}`;
       return { row, rowGap, brandFull, brandMark, controls: controlsWidth, quickLaunch, clusterGap: count2 > 0 ? clusterGap : 0 };
     };
     const apply = () => {
-      const fit = decideTopbarFit(measure());
-      if (topbar.dataset.fitBrand !== fit.brand) topbar.dataset.fitBrand = fit.brand;
-      const ql = fit.quickLaunch ? "on" : "off";
+      const fit2 = decideTopbarFit(measure());
+      if (topbar.dataset.fitBrand !== fit2.brand) topbar.dataset.fitBrand = fit2.brand;
+      const ql = fit2.quickLaunch ? "on" : "off";
       if (topbar.dataset.fitQl !== ql) topbar.dataset.fitQl = ql;
     };
     const ro = new ResizeObserver(apply);
@@ -12639,6 +12639,305 @@ ${link}` : ""}`;
     apply();
     return () => ro.disconnect();
   }
+
+  // scripts/lib/brand-mark.mjs
+  var N2 = (v2) => Number(v2).toFixed(2);
+  function bezier(p0, p1, p2, p3, t) {
+    const m = 1 - t;
+    return [
+      m * m * m * p0[0] + 3 * m * m * t * p1[0] + 3 * m * t * t * p2[0] + t * t * t * p3[0],
+      m * m * m * p0[1] + 3 * m * m * t * p1[1] + 3 * m * t * t * p2[1] + t * t * t * p3[1]
+    ];
+  }
+  var CUP_DEFAULTS = {
+    rw: 19.6,
+    // rim half width
+    ry: 27,
+    // rim height
+    rise: 2.6,
+    // how far the rim's centre sits above its edge
+    rimDip: 4.6,
+    // how far the inside of the rim dips below its edge
+    bw: 4.8,
+    // bowl base half width
+    by: 61.5,
+    // bowl base height
+    k1: 1,
+    // upper bowl profile
+    k2: 0.8,
+    // lower bowl profile
+    sw: 3.9,
+    // stem half width
+    sy: 66,
+    // stem top
+    knop: true,
+    ky: 69.5,
+    // knop centre
+    knopW: 2.9,
+    // knop projection
+    fw: 18.2,
+    // foot half width
+    fy: 77.5,
+    // where the foot starts to flare
+    hy: 90,
+    // hem
+    bands: [0.44],
+    // band positions along the bowl, 0 at the rim and 1 at the base
+    bandDip: 3,
+    facets: 0
+  };
+  function cup(opts = {}) {
+    const o = { ...CUP_DEFAULTS, ...opts };
+    const L2 = (x) => 50 - x;
+    const { rw, ry, rise, rimDip, bw, by, k1, k2, sw, sy, knop, ky, knopW, fw, fy, hy } = o;
+    const P0 = [L2(rw), ry];
+    const P1 = [L2(rw * k1), ry + (by - ry) * 0.45];
+    const P2 = [L2(rw * k2), ry + (by - ry) * 0.82];
+    const P3 = [L2(bw), by];
+    const C2 = (a, b, c, d2, e, f) => `C${N2(a)} ${N2(b)} ${N2(c)} ${N2(d2)} ${N2(e)} ${N2(f)} `;
+    let d = `M50 ${N2(ry - rise)} `;
+    d += C2(L2(rw * 0.3), ry - rise * 0.96, L2(rw * 0.74), ry - rise * 0.46, L2(rw), ry);
+    d += C2(P1[0], P1[1], P2[0], P2[1], P3[0], P3[1]);
+    d += C2(L2(bw * 0.7), by + 1.8, L2(sw + 0.7), by + 3.2, L2(sw), sy);
+    if (knop) {
+      d += C2(L2(sw + knopW), ky - 1.2, L2(sw + knopW * 1.1), ky + 1.6, L2(sw + 0.8), ky + 3);
+      d += C2(L2(sw - 0.1), ky + 4.2, L2(sw), ky + 5.4, L2(sw), fy);
+    } else {
+      d += C2(L2(sw), sy + 4, L2(sw), fy - 5, L2(sw), fy);
+    }
+    d += C2(L2(sw + (fw - sw) * 0.3), fy + (hy - fy) * 0.3, L2(fw * 0.88), fy + (hy - fy) * 0.68, L2(fw), hy - 4);
+    d += C2(L2(fw + 0.9), hy - 2.4, L2(fw - 1.4), hy - 0.2, L2(fw - 3.4), hy + 0.2);
+    d += `C${N2(L2(fw * 0.52))} ${N2(hy + 0.9)} ${N2(L2(fw * 0.22))} ${N2(hy + 1.1)} 50 ${N2(hy + 1.15)}`;
+    const across = (x, y2, dip, k = 0.24) => `M${N2(x)} ${N2(y2)} C${N2(50 - (50 - x) * 0.62)} ${N2(y2 + dip * 0.62)} ${N2(50 - (50 - x) * k)} ${N2(y2 + dip)} 50 ${N2(y2 + dip)}`;
+    const inner = [across(L2(rw), ry, rimDip, 0.26)];
+    for (const t of o.bands) {
+      const [x, y2] = bezier(P0, P1, P2, P3, t);
+      inner.push(across(x, y2, o.bandDip));
+    }
+    if (knop) {
+      inner.push(
+        `M${N2(L2(sw + knopW * 0.92))} ${N2(ky + 1.4)} C${N2(L2(sw * 0.6))} ${N2(ky + 2)} ${N2(L2(sw * 0.25))} ${N2(ky + 2.2)} 50 ${N2(ky + 2.25)}`
+      );
+    }
+    for (let i = 0; i < o.facets; i += 1) {
+      const u = (i + 1) / (o.facets + 1);
+      const x0 = L2(rw * u);
+      const y0 = ry + rimDip * (1 - u * u);
+      const [x1] = bezier(P0, P1, P2, P3, 0.9);
+      inner.push(
+        `M${N2(x0)} ${N2(y0)} C${N2(x0 - 0.4)} ${N2(y0 + (by - y0) * 0.42)} ${N2(50 - (50 - x1) * u * 1.1)} ${N2(y0 + (by - y0) * 0.78)} ${N2(50 - (50 - x1) * u * 0.95)} ${N2(by - 1.2)}`
+      );
+    }
+    return { d, inner };
+  }
+  var mirror = (svg6) => `<g transform="translate(100,0) scale(-1,1)">${svg6}</g>`;
+  function symmetric(d, inner = [], fill = "#1f9e5f") {
+    const body = `<path d="${d} Z" fill="${fill}" stroke="${fill}"></path>`;
+    const edge = `<path d="${d}" fill="none"></path>`;
+    const ins = inner.map((p) => `<path d="${p}" fill="none"></path>`).join("");
+    return body + mirror(body) + edge + mirror(edge) + ins + mirror(ins);
+  }
+  function pathPoints(d, steps2 = 14) {
+    const toks = d.match(/[MC]|-?\d*\.?\d+/g) || [];
+    const pts = [];
+    let cur = [0, 0];
+    let i = 0;
+    while (i < toks.length) {
+      if (toks[i] === "M") {
+        cur = [parseFloat(toks[i + 1]), parseFloat(toks[i + 2])];
+        pts.push(cur);
+        i += 3;
+      } else if (toks[i] === "C") {
+        const p1 = [parseFloat(toks[i + 1]), parseFloat(toks[i + 2])];
+        const p2 = [parseFloat(toks[i + 3]), parseFloat(toks[i + 4])];
+        const p3 = [parseFloat(toks[i + 5]), parseFloat(toks[i + 6])];
+        for (let k = 1; k <= steps2; k += 1) pts.push(bezier(cur, p1, p2, p3, k / steps2));
+        cur = p3;
+        i += 7;
+      } else {
+        i += 1;
+      }
+    }
+    return pts;
+  }
+  function cupPolygon(opts = {}) {
+    const half = pathPoints(cup(opts).d);
+    return half.concat(half.slice().reverse().map(([x, y2]) => [100 - x, y2]));
+  }
+  function inside(poly, x, y2) {
+    let c = false;
+    for (let i = 0, j2 = poly.length - 1; i < poly.length; j2 = i, i += 1) {
+      const [x1, y1] = poly[i];
+      const [x2, y22] = poly[j2];
+      if (y1 > y2 !== y22 > y2 && x < (x2 - x1) * (y2 - y1) / (y22 - y1 + 1e-12) + x1) c = !c;
+    }
+    return c;
+  }
+  function boundaryDist(poly, cx, cy, angDeg, hi = 70, step = 0.25) {
+    const t = angDeg * Math.PI / 180;
+    const ux = Math.cos(t);
+    const uy = -Math.sin(t);
+    let last = 0;
+    for (let r = 0; r <= hi; r += step) {
+      if (inside(poly, cx + r * ux, cy + r * uy)) last = r;
+    }
+    return last;
+  }
+  function paddedRays(poly, angles, lens, { cx = 50, cy = 49, pad = 6.5, w: w2 = 1.6 } = {}) {
+    let segs = "";
+    const pts = [];
+    angles.forEach((a, i) => {
+      const t = a * Math.PI / 180;
+      const ux = Math.cos(t);
+      const uy = -Math.sin(t);
+      const r0 = boundaryDist(poly, cx, cy, a) + pad;
+      const L2 = lens[i];
+      const x1 = cx + r0 * ux;
+      const y1 = cy + r0 * uy;
+      const x2 = cx + (r0 + L2) * ux;
+      const y2 = cy + (r0 + L2) * uy;
+      segs += `<path d="M${N2(x1)} ${N2(y1)} L${N2(x2)} ${N2(y2)}" fill="none" stroke-width="${w2}" stroke-linecap="round"></path>`;
+      pts.push([x1, y1], [x2, y2], [100 - x1, y1], [100 - x2, y2]);
+    });
+    return { svg: segs + mirror(segs), pts };
+  }
+  function fit(group, pts, lo = 4, hi = 96) {
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const w2 = Math.max(...xs) - Math.min(...xs);
+    const h = Math.max(...ys) - Math.min(...ys);
+    const s = Math.min((hi - lo) / w2, (hi - lo) / h);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    return {
+      svg: `<g transform="translate(50,50) scale(${s.toFixed(4)}) translate(${(-cx).toFixed(3)},${(-cy).toFixed(3)})">${group}</g>`,
+      scale: s
+    };
+  }
+  var RAY_ANGLES = [124, 138, 152, 166, 180, 194, 208];
+  var RAY_LENGTHS = [10.5, 13.5, 10, 13.5, 10.5, 13, 9];
+  var LIGHT_ANGLES = [102, 120, 138, 156];
+  var LIGHT_LENGTHS = [11.5, 14, 10.5, 13];
+  var SMALL_RAY_ANGLES = [138, 166, 194];
+  var SMALL_RAY_LENGTHS = [12, 14, 12];
+  var SMALL_RAY_WIDTH = 3.4;
+  var SMALL_RAY_PAD = 7;
+  function artParts({
+    treatment = "rays",
+    fill = "#1f9e5f",
+    pad = 6.5,
+    rayWidth = 1.6,
+    ...cupOpts
+  } = {}) {
+    const poly = cupPolygon(cupOpts);
+    const c = cup(cupOpts);
+    const body = symmetric(c.d, c.inner, fill);
+    let rays = "";
+    let rayPts = [];
+    let rayStroke = rayWidth;
+    if (treatment === "rays") {
+      const r = paddedRays(poly, RAY_ANGLES, RAY_LENGTHS, { cy: 49, pad, w: rayWidth });
+      rays = r.svg;
+      rayPts = r.pts;
+    } else if (treatment === "raysSmall") {
+      const r = paddedRays(poly, SMALL_RAY_ANGLES, SMALL_RAY_LENGTHS, {
+        cy: 49,
+        pad: SMALL_RAY_PAD,
+        w: SMALL_RAY_WIDTH
+      });
+      rays = r.svg;
+      rayPts = r.pts;
+      rayStroke = SMALL_RAY_WIDTH;
+    } else if (treatment === "light") {
+      const r = paddedRays(poly, LIGHT_ANGLES, LIGHT_LENGTHS, { cy: 44, pad, w: rayWidth });
+      rays = r.svg;
+      rayPts = r.pts;
+    }
+    return { art: rays + body, rays, body, polyPts: poly, rayPts, rayStroke };
+  }
+  function markGroup2({
+    treatment = "rays",
+    fill = "#1f9e5f",
+    line = "#25232b",
+    ray = null,
+    pad = 6.5,
+    strokeWidth = 1.8,
+    rayWidth = 1.6,
+    ...cupOpts
+  } = {}) {
+    const { rays, body, polyPts, rayPts } = artParts({ treatment, fill, pad, rayWidth, ...cupOpts });
+    const art = ray && ray !== line && rays ? `<g stroke="${ray}">${rays}</g>${body}` : rays + body;
+    const { svg: svg6, scale } = fit(art, polyPts.concat(rayPts));
+    return `<g stroke="${line}" stroke-width="${(strokeWidth / scale).toFixed(3)}" stroke-linejoin="round" stroke-linecap="round">${svg6}</g>`;
+  }
+  function markBoxes({
+    treatment = "rays",
+    pad = 6.5,
+    strokeWidth = 1.8,
+    rayWidth = 1.6,
+    ...cupOpts
+  } = {}) {
+    const { polyPts, rayPts, rayStroke } = artParts({ treatment, pad, rayWidth, ...cupOpts });
+    const all = polyPts.concat(rayPts);
+    const xs = all.map((p) => p[0]);
+    const ys = all.map((p) => p[1]);
+    const w2 = Math.max(...xs) - Math.min(...xs);
+    const h = Math.max(...ys) - Math.min(...ys);
+    const scale = Math.min(92 / w2, 92 / h);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const toX = (x) => 50 + (x - cx) * scale;
+    const toY = (y2) => 50 + (y2 - cy) * scale;
+    const halfBody = strokeWidth / 2;
+    const halfRay = rayStroke * scale / 2;
+    const box = (pts, half) => {
+      if (!pts.length) return null;
+      const X2 = pts.map((p) => toX(p[0]));
+      const Y = pts.map((p) => toY(p[1]));
+      return {
+        x: Math.min(...X2) - half,
+        y: Math.min(...Y) - half,
+        w: Math.max(...X2) - Math.min(...X2) + half * 2,
+        h: Math.max(...Y) - Math.min(...Y) + half * 2
+      };
+    };
+    const cupBox = box(polyPts, halfBody);
+    const rayBox = box(rayPts, halfRay);
+    const merge = (a, b) => {
+      if (!b) return a;
+      const x = Math.min(a.x, b.x);
+      const y2 = Math.min(a.y, b.y);
+      return { x, y: y2, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y2 };
+    };
+    return { art: { ...merge(cupBox, rayBox), scale }, cup: cupBox, rays: rayBox, scale };
+  }
+  function cupAlignedMark({ treatment = "rays", title = "", ...opts } = {}) {
+    const boxes = markBoxes({ treatment, ...opts });
+    const { art, cup: body } = boxes;
+    const n = (v2) => Number(v2.toFixed(3));
+    const label = title ? ` role="img" aria-label="${title}"` : ' aria-hidden="true" focusable="false"';
+    const svg6 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(art.x)} ${n(body.y)} ${n(art.w)} ${n(body.h)}" overflow="visible"${label}>${markGroup2({ treatment, ...opts })}</svg>`;
+    return { svg: svg6, aspect: n(art.w / body.h) };
+  }
+  var BRAND = {
+    ink: "#25232b",
+    inkDeep: "#1c1a21",
+    green: "#1f9e5f",
+    mint: "#5fd49a",
+    paper: "#ffffff",
+    paperWarm: "#faf9f8",
+    white: "#ffffff"
+  };
+  var STATES = {
+    // Settled by the owner, 2026-12-16: a GREEN cup with INK rays. It is the mirror of the dark
+    // pairing rather than a different idea, and it was the only unrejected option that keeps two
+    // colours. Ink cup with green rays was rejected the same day, and a white cup is invisible here.
+    onPaper: { fill: BRAND.green, line: BRAND.green, ray: BRAND.ink },
+    onInk: { fill: BRAND.white, line: BRAND.white, ray: BRAND.green },
+    // No ink rays on the green ground. Owner, 2026-12-16: the white cup keeps white rays here, which
+    // is what the green banner did before any of this, and is the thing that started the direction.
+    onGreen: { fill: BRAND.white, line: BRAND.white, ray: BRAND.white }
+  };
 
   // extension/src/submit-content.mjs
   var SITE7 = "https://gbti.network";
@@ -12832,9 +13131,10 @@ ${link}` : ""}`;
     <button class="nt-submit" type="button" data-submit-content aria-haspopup="dialog" aria-label="Submit content"><span class="nt-submit-dot" aria-hidden="true"></span><span class="nt-submit-pen" data-ico="pencil" aria-hidden="true"></span><span class="nt-submit-tx">Submit content</span></button>
   </div>`;
   }
+  var BRAND_MARK = cupAlignedMark({ treatment: "rays", fill: "var(--mark-cup)", line: "var(--mark-cup)", ray: "var(--mark-ray)" });
   function brandHtml() {
     return `<a class="nt-brand" href="https://gbti.network/" target="_blank" rel="noopener" aria-label="GBTI Network website, opens in a new tab">
-    <img class="nt-brand-mk" src="icons/icon-128.png" alt="" width="26" height="26" />
+    <span class="nt-brand-mk" aria-hidden="true">${BRAND_MARK.svg}</span>
     <span class="nt-brand-tx">GBTI</span>
   </a>`;
   }
@@ -17762,8 +18062,8 @@ ${listStyleProseCss(".doc-blocks")}
     _applySlug(v2, input = this.$("#slugfield"), { typePath, loaded } = {}) {
       this._slugVal = v2;
       if (input && input.value !== v2) input.value = v2;
-      const mirror = this.$('[data-key="slug"]');
-      if (mirror) mirror.value = v2;
+      const mirror2 = this.$('[data-key="slug"]');
+      if (mirror2) mirror2.value = v2;
       const inline4 = this.root?.querySelector(".doc-slug .slug-val");
       if (inline4) inline4.textContent = v2;
       const note = input?.closest(".fld")?.querySelector(".urlprev");
@@ -17796,9 +18096,9 @@ ${listStyleProseCss(".doc-blocks")}
       }
       const v2 = this._slugVal ?? loaded;
       const field2 = this.$("#slugfield");
-      const mirror = this.$('[data-key="slug"]');
+      const mirror2 = this.$('[data-key="slug"]');
       const inline4 = this.root?.querySelector(".doc-slug .slug-val");
-      if (field2 && field2.value !== v2 || mirror && mirror.value !== v2 || inline4 && inline4.textContent !== v2) this._applySlug(v2, field2);
+      if (field2 && field2.value !== v2 || mirror2 && mirror2.value !== v2 || inline4 && inline4.textContent !== v2) this._applySlug(v2, field2);
       return v2 !== loaded;
     }
   };

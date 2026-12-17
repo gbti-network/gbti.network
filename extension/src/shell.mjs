@@ -17,6 +17,7 @@ import { expiryPopupDecision, expiryPopupCopy } from '../../client-ui/src/member
 import { devlog, devlogFlagOn, setDevlogFlag } from './devlog.mjs'; // SOW-124: the page realm's devlog + the shared flag
 import { mountQuickLaunch } from './quick-launch.mjs'; // sow-397: the quick launch pill + its settings popup
 import { watchTopbarFit } from './topbar-fit.mjs'; // sow-440: drop the word, the logo, then the quick launch before wrapping
+import { cupAlignedMark } from '../../scripts/lib/brand-mark.mjs'; // the top-bar cup, drawn inline in the theme's colours
 import { openSubmitDialog, PENCIL_SVG } from './submit-content.mjs'; // sow-396: the top-bar Submit content dialog
 
 const SITE = 'https://gbti.network';
@@ -112,9 +113,14 @@ function controlsHtml({ compose = false } = {}) {
 // packaged extension logo, accessible by a page-relative path. sow-411 (owner, 2026-09-26): it reads "GBTI" (no
 // "Network") and opens the public site in a new tab, like the quick launch; the pages besides the feed lead back to it
 // with a breadcrumb instead.
+// Owner, 2026-12-17 (brand canvas, option D): the cup is smaller, keeps its seven rays, and stands exactly as tall as
+// the letters: its top meets the top of GBTI and its foot meets their baseline (shell.css sizes it in cap units). It is
+// drawn inline rather than as the packaged icon, so it follows the theme: the icon is a white cup, which all but
+// vanished on the light theme.
+const BRAND_MARK = cupAlignedMark({ treatment: 'rays', fill: 'var(--mark-cup)', line: 'var(--mark-cup)', ray: 'var(--mark-ray)' });
 function brandHtml() {
   return `<a class="nt-brand" href="https://gbti.network/" target="_blank" rel="noopener" aria-label="GBTI Network website, opens in a new tab">
-    <img class="nt-brand-mk" src="icons/icon-128.png" alt="" width="26" height="26" />
+    <span class="nt-brand-mk" aria-hidden="true">${BRAND_MARK.svg}</span>
     <span class="nt-brand-tx">GBTI</span>
   </a>`;
 }

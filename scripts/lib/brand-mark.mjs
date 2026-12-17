@@ -404,6 +404,28 @@ export function markTightBox(opts = {}) {
 }
 
 /**
+ * The mark for a lockup beside type, boxed on the CUP: the viewBox runs from the top of the cup to its foot, and
+ * across the full width of the art, so the rays overhang the box (`overflow="visible"`) instead of setting its
+ * height. Size the element to the word's cap height and sit its bottom on the baseline, and the cup's top meets the
+ * top of the letters while its foot meets their baseline (owner, 2026-12-17, the site header and the extension top
+ * bar: "the top of the chalice should match the top of the font and the bottom should match the bottom").
+ *
+ * The SVG carries no width or height, so CSS sizes it; `aspect` is width over height, for that CSS.
+ *
+ * @returns {{ svg: string, aspect: number }}
+ */
+export function cupAlignedMark({ treatment = 'rays', title = '', ...opts } = {}) {
+  const boxes = markBoxes({ treatment, ...opts });
+  const { art, cup: body } = boxes;
+  const n = (v) => Number(v.toFixed(3));
+  const label = title ? ` role="img" aria-label="${title}"` : ' aria-hidden="true" focusable="false"';
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(art.x)} ${n(body.y)} ${n(art.w)} ${n(body.h)}" ` +
+    `overflow="visible"${label}>${markGroup({ treatment, ...opts })}</svg>`;
+  return { svg, aspect: n(art.w / body.h) };
+}
+
+/**
  * The mark as a complete standalone SVG document. The density follows the size unless a treatment
  * is named, so asking for a 16 pixel mark gives one that is legible at 16 pixels.
  */

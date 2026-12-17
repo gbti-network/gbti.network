@@ -298,16 +298,23 @@ section { position: relative; }
    live header disagreeing with every file built from what is meant to be the same source. */
 .site-head .brand-mark { --mark-cup: var(--green); --mark-ray: var(--ink); }
 
-/* The header lockup. A cap height equal to the cup was tried and rejected on sight: at 39px the
-   wordmark swamped the 15.5px nav and the header stopped reading as a header. Owner, 2026-12-16,
-   from their own devtools: the word goes back to 20px and takes a 6px top nudge, and the chalice
-   keeps the size it already had. So the two are deliberately NOT tied to one ratio any more.
-   The nudge only means what it meant on their screen while the row aligns to flex-start, because
-   under centre alignment flexbox splits a top margin between both sides and moves the word half as
-   far. Keep the two rules together. */
-.site-head .brand { align-items: flex-start; }
-.site-head .brand-word { font-size: 20px; line-height: 1; margin-top: 6px; }
-.site-head .brand-mark { margin-top: 2px; }
+/* The header lockup. Owner, 2026-12-17 (brand canvas, option D, replacing the 30px cup and the 6px nudge of
+   2026-12-16): a small cup with all seven rays, exactly as tall as the word. The SVG is boxed on the cup
+   (cupAlignedMark in scripts/lib/brand-mark.mjs; the rays overhang), so a box one cap height tall whose foot sits
+   on the word's baseline puts the cup's top on the top of GBTI and its foot on their baseline. The box takes the
+   word's font, so `cap` measures the same letters (.7em stands in where `cap` is unsupported), and a block with no
+   text has no baseline of its own, so baseline alignment sits its bottom edge on the word's. 1.096 is the mark's
+   width over its cup height (test/brand-lockup.test.mjs holds it to the helper).
+   Baloo Da 2 paints its flat capitals a little past its own cap-height metric: rendered at 200px, T and I reach
+   123px above the baseline and 1px below it, against a 120.4px cap. So the box is 1.03 caps tall and drops .008
+   cap, which puts the cup level with them at both ends. Measure the paint, not canvas text metrics: those round
+   outward and overstated the letters by two pixels at that size. */
+.site-head .brand { align-items: baseline; gap: 8px; }
+.site-head .brand-word { font-size: 20px; line-height: 1; }
+.site-head .brand-mark { font-family: var(--f-display); font-weight: 700; font-size: 20px;
+  height: .7em; width: calc(.7em * 1.096); height: calc(1cap * 1.03); width: calc(1cap * 1.03 * 1.096);
+  position: relative; top: calc(1cap * .008); }
+.site-head .brand-mark svg { overflow: visible; }
 [data-theme="dark"] .site-head .brand-mark { --mark-cup: var(--fg); --mark-ray: var(--green); }
 .brand-word { font-family: var(--f-display); font-weight: 700; font-size: 20px; color: #fff; white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 30px; }
