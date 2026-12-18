@@ -1,5 +1,5 @@
 ---
-title: "Only a Bowl of Rice"
+title: '"Only a Bowl of Rice"'
 slug: only-a-bowl-of-rice
 status: draft
 visibility: public
@@ -19,7 +19,7 @@ type: post
 author: gbtilabs
 ---
 
-Once there were two young men who were unhappy with their current employment and decided to seek the wisdom of Buddha, hoping he might advise them on whether they should leave their jobs.[^1]
+Once there were two young men who were unhappy with their current employment and decided to seek the wisdom of Buddha, hoping he might advise them on whether they should leave their jobs.
 
 While waiting in line to speak with Buddha, the two young men struck up a conversation and discovered that their circumstances were remarkably similar. Both felt unappreciated by their employers, were frequently criticized, and had grown weary of devoting so much of their lives to work that brought them little satisfaction.
 
@@ -27,7 +27,7 @@ Realizing they had come seeking answers to the same question, they decided to ap
 
 After listening carefully to their troubles, Buddha closed his eyes and, following a long silence, spoke:
 
-**"Only a bowl of rice."**[^2]
+**"Only a bowl of rice."**
 
 The two young men were baffled and underwhelmed by his answer. Having sought the counsel of such a wise sage, they had expected something far more profound. Yet, not wishing to press him further, they departed dismayed, wondering what could possibly be meant by his words.
 
@@ -101,6 +101,7 @@ Buddha closed his eyes and, after a long silence, spoke once more:
 
 **"Only a bowl of rice."**
 
-[^1]: This story is a creative retelling of the Chinese parable *不過一碗飯* (Only a Bowl of Rice), attributed to Taiwanese author Liu Yong (劉墉), and inspired by Derek Lin's English adaptation of the same name. This rendition expands upon the parable to explore the relationship between labor, intent, contentment, excellence, and abundance. Buddha takes the place of the unnamed sage in this retelling. His appearance and extended dialogue are creative additions and are not derived from authenticated Buddhist scripture.
-
-[^2]: The parable can be traced to Chinese publications from at least 2002, although its precise origins remain uncertain. Derek Lin published his English adaptation in 2013, and it subsequently appeared in the May 2014 Monthly Review of the Great Tao Foundation of America. Sources: Liu Yong (劉墉), *不過一碗飯* (Only a Bowl of Rice); [Early Chinese publication, April 21, 2002](https://www.xinsheng.net/xs/articles/big5/2002/4/21/14441.html); Derek Lin, [Only a Bowl of Rice](https://taoism.net/only-a-bowl-of-rice/), Taoism.net, May 17, 2013; The Great Tao Foundation of America, [Monthly Review, May 2014, page 6](https://www.greattao.org/monthly/May2014.pdf#page=6).
+```footnotes
+This story is a creative retelling of the Chinese parable *不過一碗飯* (Only a Bowl of Rice), attributed to Taiwanese author Liu Yong (劉墉), and inspired by Derek Lin's English adaptation of the same name. This rendition expands upon the parable to explore the relationship between labor, intent, contentment, excellence, and abundance. Buddha takes the place of the unnamed sage in this retelling. His appearance and extended dialogue are creative additions and are not derived from authenticated Buddhist scripture.
+The parable can be traced to Chinese publications from at least 2002, although its precise origins remain uncertain. Derek Lin published his English adaptation in 2013, and it subsequently appeared in the May 2014 Monthly Review of the Great Tao Foundation of America. Sources: Liu Yong (劉墉), *不過一碗飯* (Only a Bowl of Rice); [Early Chinese publication, April 21, 2002](https://www.xinsheng.net/xs/articles/big5/2002/4/21/14441.html); Derek Lin, [Only a Bowl of Rice](https://taoism.net/only-a-bowl-of-rice/), Taoism.net, May 17, 2013; The Great Tao Foundation of America, [Monthly Review, May 2014, page 6](https://www.greattao.org/monthly/May2014.pdf#page=6).
+```
