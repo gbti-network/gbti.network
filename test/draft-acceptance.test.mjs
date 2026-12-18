@@ -258,3 +258,26 @@ test('gate: a draft committed to the site publishes by a status flip of exactly 
   assert.equal(more.body.error, 'not_the_accepted_draft');
   assert.equal(parseContentFile(flip).frontmatter.status, 'published');
 });
+
+test('erasure: the member erasure deletes the acceptance records under the same prefix the Worker writes', async () => {
+  const { ACCEPTANCES_PREFIX, eraseAcceptances, planErasure } = await import('../scripts/lib/erase-member.mjs');
+  const { acceptancePrefix, ACCEPTANCE_KEY } = await import('../workers/signup/membership-draft-acceptance.mjs');
+  assert.equal(ACCEPTANCES_PREFIX('42'), acceptancePrefix('42'));
+  assert.ok(ACCEPTANCE_KEY('42', 'post', 'bowl').startsWith(ACCEPTANCES_PREFIX('42')));
+  assert.ok(planErasure({ githubId: '42' }).some((s) => s.step === 'acceptances'), 'the plan lists the step');
+  const deleted = [];
+  const fetchImpl = async (url, init = {}) => {
+    const u = String(url);
+    if ((init.method ?? 'GET') === 'DELETE') { deleted.push(decodeURIComponent(u.split('/values/')[1])); return { ok: true, status: 200, json: async () => ({ success: true }) }; }
+    if (u.includes('/keys?')) {
+      const prefix = new URL(u).searchParams.get('prefix');
+      const all = ['acceptance:42:post:bowl', 'acceptance:42:project:tool', 'acceptance:420:post:other'];
+      return { ok: true, status: 200, json: async () => ({ success: true, result: all.filter((k) => k.startsWith(prefix)).map((name) => ({ name })), result_info: { cursor: '' } }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const env = { CF_API_TOKEN: 't', CF_ACCOUNT_ID: 'a', CF_KV_NAMESPACE_ID: 'n' };
+  const r = await eraseAcceptances({ githubId: '42', env, fetchImpl });
+  assert.equal(r.available, true, JSON.stringify(r));
+  assert.deepEqual(deleted.sort(), ['acceptance:42:post:bowl', 'acceptance:42:project:tool'], 'only member 42, never 420');
+});

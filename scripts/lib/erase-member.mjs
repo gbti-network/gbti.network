@@ -46,6 +46,7 @@ export const NOTIFICATIONS_KEY = (githubId) => `notifications:${githubId}`; // S
 export const DRAFTS_KEY = (githubId) => `drafts:${githubId}`; // SOW-157 hosted draft staging
 export const DRAFT_IMAGES_PREFIX = (githubId) => `draftimg:${githubId}:`; // staged image bytes, one key per image per draft
 export const DRAFT_AUDIO_PREFIX = (githubId) => `draftaudio:${githubId}:`; // sow-483: staged podcast recordings, one key per file per draft
+export const ACCEPTANCES_PREFIX = (githubId) => `acceptance:${githubId}:`; // sow-511: the author's Accept on a draft, one key per item
 export const PREFS_KEY = (githubId) => `prefs:${githubId}`; // SOW-046 member prefs (categories + followed news channels)
 export const LOOKUP_KEY = (githubId) => `gh:${githubId}`; // the github_id -> Stripe customer_id lookup cache
 export const CONV_SNAPSHOT_KEY = (githubId) => `conv:${githubId}`; // SOW-059 P1c: the frozen conversion attribution snapshot
@@ -236,6 +237,24 @@ export async function eraseDraftImages({ githubId, env = process.env, fetchImpl 
 export async function eraseDraftAudio({ githubId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   if (!githubId) throw new Error('a github_id is required');
   const listed = await listKvByPrefix({ prefix: DRAFT_AUDIO_PREFIX(String(githubId)), env, fetchImpl, keysOnly: true });
+  if (!listed.available) return { available: false, reason: listed.reason, deleted: 0 };
+  let deleted = 0;
+  for (const key of listed.keys) {
+    const r = await deleteKvKey({ key, env, fetchImpl });
+    if (r?.deleted !== false) deleted++;
+  }
+  return { available: true, deleted, scanned: listed.keys.length };
+}
+
+/**
+ * sow-511: hard-delete a member's ACCEPTANCES (`acceptance:<github_id>:<type>:<slug>`): the record that they pressed
+ * Accept on a draft's preview, with the version and the time. Per-person state, so it goes with the drafts it
+ * approved. Fail-closed on the listing, as eraseDraftImages is. The network's own acceptances sit under the network
+ * account's id and are not this member's, even when a superadmin pressed Accept.
+ */
+export async function eraseAcceptances({ githubId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  if (!githubId) throw new Error('a github_id is required');
+  const listed = await listKvByPrefix({ prefix: ACCEPTANCES_PREFIX(String(githubId)), env, fetchImpl, keysOnly: true });
   if (!listed.available) return { available: false, reason: listed.reason, deleted: 0 };
   let deleted = 0;
   for (const key of listed.keys) {
@@ -476,6 +495,7 @@ export function planErasure({ githubId, username } = {}) {
     { step: 'coupon-redemptions', auto: true, tool: 'erase-member.mjs --apply', action: `Delete every redemption:<CODE>:${githubId} record (the id is in the key name) and decrement each shared redemptions:<CODE> counter.` },
     { step: 'draft-images', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete every ${DRAFT_IMAGES_PREFIX(githubId)}* key (staged image bytes for unpublished drafts).` },
     { step: 'draft-audio', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete every ${DRAFT_AUDIO_PREFIX(githubId)}* key (staged podcast recordings for unpublished drafts, sow-483).` },
+    { step: 'acceptances', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete every ${ACCEPTANCES_PREFIX(githubId)}* key (the member's Accept on each draft, sow-511).` },
     { step: 'activity', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete the edge-store keys ${ACTIVITY_KEY(githubId)} (favorites + collections) and ${FOLLOWS_KEY(githubId)} (the follow graph).` },
     // sow-313 follow-up: FOUR STEPS RAN AND THE PLAN NEVER LISTED THEM. `runErasure` called eraseFollows,
     // erasePrefs, eraseDrafts and minimizeRedeemedInvites while planErasure declared none of them, so the plan
@@ -618,6 +638,7 @@ export async function runErasure({
   await runStep('drafts', () => eraseDrafts({ githubId, env, fetchImpl })); // SOW-157: hosted draft staging
   await runStep('draft-images', () => eraseDraftImages({ githubId, env, fetchImpl })); // the staged image bytes beside those drafts
   await runStep('draft-audio', () => eraseDraftAudio({ githubId, env, fetchImpl })); // sow-483: the staged recordings beside them
+  await runStep('acceptances', () => eraseAcceptances({ githubId, env, fetchImpl })); // sow-511: the author's Accept records
   await runStep('community', () => eraseCommunity({ githubId, env, fetchImpl })); // sow-494: answers, posts, images, grants in the Durable Object
   await runStep('lookup-cache', () => eraseLookupCache({ githubId, env, fetchImpl }));
   await runStep('news-opens', () => eraseNewsOpens({ githubId, env, fetchImpl })); // SOW-111: per-item opener sets
