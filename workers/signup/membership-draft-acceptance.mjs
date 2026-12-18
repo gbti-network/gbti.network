@@ -139,7 +139,11 @@ export async function resolveReview({ kv, env, callerId, isSuper, params, fetchI
     const version = await repoVersion({ markdown: file.raw, images: images ?? [] });
     const conditions = publishConditions({ type, frontmatter, body, folder, stagedImages: [], siteImages: images ? new Set(images.map((i) => i.name)) : null });
     const published = (frontmatter?.status ?? 'published') !== 'draft';
-    return { ok: true, store, type: reviewType(type), slug, path, folder, ownerId, canAccept, version, conditions, published, markdown: file.raw, previewUrl: previewUrlFor({ type, slug, store, path }) };
+    // markdownSha lets the preview page prove it shows this exact file. The page reads the file at the content commit
+    // its images are pinned to, which lags main for about a minute after a commit; without the hash, an author could
+    // press Accept on the older text while the version accepted is the newer one.
+    const markdownSha = await sha256Hex(file.raw);
+    return { ok: true, store, type: reviewType(type), slug, path, folder, ownerId, canAccept, version, conditions, published, markdown: file.raw, markdownSha, previewUrl: previewUrlFor({ type, slug, store, path }) };
   }
 
   // A draft saved privately: the caller's own store, or the network's shared one for the network's content.
@@ -180,7 +184,8 @@ export function reviewState(review, acceptance, env) {
     ok: true, required, state, ready: met && (state === 'accepted' || !required),
     conditionsMet: met, conditions: review.conditions, version: review.version, canAccept: review.canAccept,
     ...(acceptance ? { acceptedAt: acceptance.at, acceptedVersion: acceptance.version } : {}),
-    type: review.type, slug: review.slug, store: review.store, ...(review.path ? { path: review.path } : {}), previewUrl: review.previewUrl,
+    type: review.type, slug: review.slug, store: review.store, ...(review.path ? { path: review.path } : {}),
+    ...(review.markdownSha ? { markdownSha: review.markdownSha } : {}), previewUrl: review.previewUrl,
   };
 }
 

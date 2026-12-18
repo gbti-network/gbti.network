@@ -23,6 +23,7 @@ import {
   repoUrl as findRepo, resolvePrimaryCta, railLinks, linkLabel, isLockedLink, resolveHeroForType, iconForUrl,
 } from './project-page.mjs';
 import { applyPreviewShell, shellHasToc } from './preview-shells.mjs';
+import { fetchReview, initPreviewAccept, textSha, trackBarHeight } from './preview-accept'; // sow-511: the author's Accept
 import { noteEditSource, noteAfterCommit, introPathFor } from './author-note.mjs';
 import {
   editing, setNoteMeta, initPreviewEdit,
@@ -92,6 +93,11 @@ export async function initWorkbenchPreview() {
   // authoring loop is commit, then open the preview; until the index job finishes (about a minute) this
   // ref is the PREVIOUS content commit, where a just-added image does not exist. Without the retry a
   // pin would turn a stale image into a broken one.
+  // sow-511: the saved draft's review is requested FIRST and awaited before the draft itself is fetched, so the
+  // page never shows text older than the version its Accept sends. Why that ordering is the whole guarantee:
+  // preview-accept.ts. A committed draft is checked a different way, after the render, below.
+  trackBarHeight(root as HTMLElement);
+  const kvReviewP = fetchReview(base, { type, slug });
   let contentSha: string | null = null;
   try {
     const rr = await fetch(`${base}/membership/repo-drafts`, { credentials: 'include' });
@@ -118,6 +124,8 @@ export async function initWorkbenchPreview() {
   // fall back to reading the committed file at main when there is no pending KV draft (the sow-194 fast
   // path for a pristine repo draft, which creates no shadow).
   let fromKv = false;
+  let renderedRaw: string | null = null; // sow-511: the committed file as this page rendered it
+  const kvReview = await kvReviewP;
   try {
     const res = await fetch(`${base}/membership/drafts`, { credentials: 'include' });
     if (res.status === 401 || res.status === 403) { say('Sign in to preview your staged drafts.'); return; }
@@ -142,6 +150,7 @@ export async function initWorkbenchPreview() {
       const data = res.ok ? await res.json() : null;
       const text = data?.text;
       if (typeof text === 'string' && text) {
+        renderedRaw = text;
         const { parseContentFile } = await import('../../client/src/content-ops.mjs');
         const parsed: any = parseContentFile(text);
         let body = parsed.body || '';
@@ -540,6 +549,19 @@ export async function initWorkbenchPreview() {
     wireEditing();
   }));
   apply();
+
+  // sow-511: the Accept control. A saved draft uses the review read before the draft was fetched; a committed one
+  // is read now and compared with the file this page rendered (markdownSha), because that file comes from the
+  // content commit the images are pinned to, which can lag main. Never blocks the render.
+  void (async () => {
+    const target = fromKv
+      ? { type, slug, store: 'kv' as const, path: '' }
+      : { type, slug, store: 'repo' as const, path: repoPath };
+    const review = fromKv ? kvReview : (store === 'repo' && repoPath ? await fetchReview(base, target) : null);
+    const renderedSha = !fromKv && renderedRaw != null ? await textSha(renderedRaw) : null;
+    const { authorDisplay } = await import('./authors.ts');
+    initPreviewAccept({ root: root as HTMLElement, base, target, review, authorName: authorDisplay(String(fm.author || '')), readCsrf, renderedSha });
+  })().catch(() => { /* a preview never fails on its optional trimmings */ });
 
   // The edit-in-place layer (sow-235), in preview-edit.ts. It reads what was resolved above, and it binds the
   // wireEditing and renderNoteCard this half calls before it awaits loadNote.

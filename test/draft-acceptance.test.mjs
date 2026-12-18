@@ -245,6 +245,9 @@ test('gate: a draft committed to the site publishes by a status flip of exactly 
   const { body: state } = await handleDraftAcceptance(getReq(q), ON, cookie);
   assert.equal(state.conditionsMet, true, JSON.stringify(state.conditions));
   assert.equal(state.canAccept, true);
+  // The preview page compares this with the file it rendered, which may come from an older commit than main.
+  const { createHash } = await import('node:crypto');
+  assert.equal(state.markdownSha, createHash('sha256').update(raw).digest('hex'), 'a committed review names the hash of the file it read');
   const ok = await handleDraftAcceptance(postReq({ op: 'accept', ...q, version: state.version }), ON, cookie);
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   const flip = flipContentStatus(raw, 'published').content;

@@ -31,10 +31,17 @@ const labelOf = CATEGORY_LABELS;
       <div class="wrap pv-bar-in">
         <span class="pv-tag">PREVIEW</span>
         <span class="pv-note" data-pv-note>Loading the staged draft…</span>
+        <!-- sow-511 (owner pick, 2026-12-17): the author's Accept lives in this bar. The checklist chip opens the
+             conditions; the action button is Accept, or Withdraw once accepted. preview-accept.ts fills both. -->
+        <div class="pv-acc" data-pv-acc hidden>
+          <button type="button" class="pv-acc-chip" data-pv-acc-chip aria-expanded="false" aria-controls="pv-acc-panel"></button>
+          <div class="pv-acc-panel" id="pv-acc-panel" data-pv-acc-panel role="region" aria-label="Publishing conditions" hidden></div>
+        </div>
         <div class="pv-view" role="group" aria-label="Preview as">
           <button type="button" class="on" data-pv-as="visitor">As a visitor</button>
           <button type="button" data-pv-as="member">As a member</button>
         </div>
+        <button type="button" class="pv-acc-act" data-pv-acc-act hidden></button>
         <!-- sow-508 (owner, 2026-12-15): Preview is view-only. Articles, projects and prompts change through the
              member's AI agent, so the sow-235 Edit and Save draft controls are gone; preview-edit.ts finds no control
              and stays off. -->
@@ -163,6 +170,61 @@ const labelOf = CATEGORY_LABELS;
     .pv-fav-skel i:first-child { margin-left: 0; }
     .pv-fav-skel i:nth-child(2) { opacity: .78; }
     .pv-fav-skel i:nth-child(3) { opacity: .56; }
+  </style>
+
+  <style is:global>
+    /* sow-511: the Accept control. Global because the checklist rows are injected at runtime and would not carry the
+       scoped attribute. Every rule is keyed to .pv-bar, which is always ink, so the colours hold in both themes. */
+    .pv-bar .pv-acc { position: relative; flex: none; }
+    /* Two fixes the Accept control exposed. The scoped `padding: 10px 0` on .pv-bar-in also zeroed the site gutter,
+       so on a phone the bar ran edge to edge. And the edit message (empty since sow-508 removed editing) carried
+       .pv-note's 200px minimum, so it reserved space that squeezed the note onto two lines. */
+    .pv-bar .wrap.pv-bar-in { padding-left: var(--gut); padding-right: var(--gut); }
+    .pv-bar .pv-edit-msg:empty { display: none; }
+    .pv-bar .pv-acc[hidden], .pv-bar .pv-acc-panel[hidden], .pv-bar .pv-acc-act[hidden] { display: none !important; }
+    .pv-bar .pv-acc-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; font: inherit; font-size: 12.5px;
+      font-weight: 600; color: var(--green-mint); background: var(--ink-2); border: 1.5px solid var(--ink-3); border-radius: 8px;
+      padding: 5px 10px; cursor: pointer; }
+    .pv-bar .pv-acc-chip.is-unmet { color: #f0c883; }
+    .pv-bar .pv-acc-chip[aria-expanded="true"] { background: var(--ink-3); border-color: #4a4555; }
+    .pv-bar .pv-acc-chip svg { width: 14px; height: 14px; flex: none; }
+    .pv-bar .pv-acc-chip .pv-acc-chev { width: 12px; height: 12px; color: #b8b4c2; transition: transform .15s ease; }
+    .pv-bar .pv-acc-chip[aria-expanded="true"] .pv-acc-chev { transform: rotate(180deg); }
+    .pv-bar .pv-acc-short { display: none; }
+    .pv-bar .pv-acc-chip:focus-visible, .pv-bar .pv-acc-act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .pv-bar .pv-acc-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; width: 390px; max-width: calc(100vw - 20px);
+      box-sizing: border-box; padding: 16px 18px; background: var(--ink); color: #f5f4f2; border: 1.5px solid #4a4555;
+      border-radius: 10px; box-shadow: 0 16px 36px rgba(20, 18, 24, .38); }
+    .pv-bar .pv-acc-eyebrow { margin: 0 0 12px; font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em;
+      text-transform: uppercase; color: #8b8695; }
+    .pv-bar .pv-acc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+    .pv-bar .pv-acc-rows li { display: flex; gap: 11px; }
+    .pv-bar .pv-acc-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--green); color: #fff;
+      display: grid; place-items: center; }
+    .pv-bar .pv-acc-rows li.is-unmet .pv-acc-dot { background: #b57616; }
+    .pv-bar .pv-acc-dot svg { width: 11px; height: 11px; }
+    .pv-bar .pv-acc-label { margin: 0; font-size: 13.5px; font-weight: 600; color: #f5f4f2; }
+    .pv-bar .pv-acc-detail { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: #b8b4c2; }
+    .pv-bar .pv-acc-foot { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--ink-3); font-size: 12.5px;
+      line-height: 1.5; color: #b8b4c2; }
+    .pv-bar .pv-acc-act { flex: none; font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: var(--green);
+      border: 1.5px solid var(--green); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+    .pv-bar .pv-acc-act:hover:not(:disabled) { filter: brightness(1.08); }
+    .pv-bar .pv-acc-act:disabled { color: #8b8695; background: var(--ink-3); border-color: var(--ink-3); cursor: not-allowed; }
+    .pv-bar .pv-acc-act.is-withdraw { color: #f5f4f2; background: transparent; border-color: #4a4555; font-weight: 600; }
+    .pv-bar .pv-acc-lead.is-mint { color: var(--green-mint); font-weight: 600; }
+    .pv-bar .pv-acc-lead.is-amber { color: #f0c883; font-weight: 600; }
+    .pv-bar .pv-acc-ver { font-family: var(--f-mono); font-size: 11.5px; color: #8b8695; white-space: nowrap; }
+    /* A phone: pill and view toggle, then the note, then the chip and the action, as drawn on the canvas. */
+    @media (max-width: 640px) {
+      .pv-bar .pv-view { margin-left: auto; }
+      .pv-bar .pv-acc { order: 4; position: static; }
+      .pv-bar .pv-acc-act { order: 5; margin-left: auto; }
+      .pv-bar .pv-acc-long { display: none; }
+      .pv-bar .pv-acc-short { display: inline; }
+      .pv-bar .pv-acc-panel { left: 10px; right: 10px; width: auto; max-width: none; top: calc(100% + 6px); }
+    }
+    @media (hover: none) and (pointer: coarse) { .pv-bar .pv-acc-chip, .pv-bar .pv-acc-act { min-height: 44px; } }
   </style>
 
   <script>
