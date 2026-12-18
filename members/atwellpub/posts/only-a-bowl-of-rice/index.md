@@ -35,7 +35,7 @@ As they walked together, they contemplated the meaning of Buddha's advice. Both 
 
 The two men parted ways, each continuing to reflect upon the words of the sage.
 
-![Woodcut print of two young men in robes standing where a path forks under a red sun, rice terraces to the left and a pavilion on a hill to the right.](./images/only-a-bowl-of-rice-two-roads.webp)
+![Woodcut print of two young men in robes standing where a path forks under a blue sun, rice terraces to the left and a pavilion on a hill to the right.](./images/only-a-bowl-of-rice-two-roads.webp)
 
 The first man began to consider how much of his life he surrendered each day in exchange for what amounted to a single bowl of rice. Surely, he thought, he could produce a bowl of rice through his own labor without subjecting himself to the misery of his employment.
 
@@ -47,7 +47,7 @@ What began as an endeavor to feed himself became a pursuit of agricultural excel
 
 With each passing year, his harvests grew more abundant. Before long, he was producing many times more than the single bowl of rice he had originally set out to obtain. He was able to provide for his family, create opportunities for others, and nourish much of his community.
 
-![Woodcut print of the farmer's face in profile under his straw hat, looking toward a red sun rising over terraces of rice.](./images/only-a-bowl-of-rice-farmer.webp)
+![Woodcut print of the farmer's face in profile under his straw hat, looking toward a teal sun rising over terraces of rice.](./images/only-a-bowl-of-rice-farmer.webp)
 
 His ingenuity and mastery of agriculture earned him considerable prestige, and people traveled from neighboring villages to learn from him.
 
@@ -63,7 +63,7 @@ He returned to his employment with a renewed spirit. Criticism became an opportu
 
 Over the years, his discipline, knowledge, and dependability earned him considerable prestige. He rose through the ranks, eventually becoming a respected manager whose judgment and counsel were sought by others.
 
-![Woodcut print of the manager's face in profile under his official's winged cap, looking toward the red sun in a round window.](./images/only-a-bowl-of-rice-manager.webp)
+![Woodcut print of the manager's face in profile under his official's winged cap, looking toward a green sun in a round window.](./images/only-a-bowl-of-rice-manager.webp)
 
 Having once suffered under poor leadership, he became particularly attentive to the welfare of those working beneath him. In time, he became the kind of employer he had once wished to have himself.
 
@@ -83,7 +83,7 @@ The two men were astonished. They had heard the same words, understood them diff
 
 Curious as to which of them had correctly interpreted his wisdom, they returned to Buddha and recounted all that had transpired in the years since their first encounter.
 
-![Woodcut print of the Buddha seated on a lotus with a red sun as his halo and a bowl of rice in his hands, two men before him seen from behind: a farmer with a carrying pole and two baskets of rice, and a manager in an official's winged cap.](./images/only-a-bowl-of-rice-return.webp)
+![Woodcut print of the Buddha seated on a lotus with a gold sun as his halo and a bowl of rice in his hands, two men before him seen from behind: a farmer with a carrying pole and two baskets of rice, and a manager in an official's winged cap.](./images/only-a-bowl-of-rice-return.webp)
 
 "Which of us," they asked, "correctly understood your teaching?"
 
@@ -99,7 +99,7 @@ Buddha smiled.
 
 Buddha closed his eyes and, after a long silence, spoke once more:
 
-**"Only a difference of thought."**
+**"Only a bowl of rice."**
 
 ---
 
