@@ -3869,14 +3869,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error51) {
-  const lines3 = [];
+  const lines4 = [];
   const issues = [...error51.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue2 of issues) {
-    lines3.push(`✖ ${issue2.message}`);
+    lines4.push(`✖ ${issue2.message}`);
     if (issue2.path?.length)
-      lines3.push(`  → at ${toDotPath(issue2.path)}`);
+      lines4.push(`  → at ${toDotPath(issue2.path)}`);
   }
-  return lines3.join("\n");
+  return lines4.join("\n");
 }
 
 // node_modules/zod/v4/core/parse.js
@@ -4694,9 +4694,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines3 = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines3.map((x) => x.length - x.trimStart().length));
-    const dedented = lines3.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines4 = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines4.map((x) => x.length - x.trimStart().length));
+    const dedented = lines4.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -4705,8 +4705,8 @@ var Doc = class {
     const F2 = Function;
     const args = this?.args;
     const content = this?.content ?? [``];
-    const lines3 = [...content.map((x) => `  ${x}`)];
-    return new F2(...args, lines3.join("\n"));
+    const lines4 = [...content.map((x) => `  ${x}`)];
+    return new F2(...args, lines4.join("\n"));
   }
 };
 
@@ -17401,17 +17401,17 @@ function cleanUrlsInProse(text) {
 function stripTrackingParamsInText(input) {
   const src = String(input ?? "");
   if (!src || !/https?:\/\//i.test(src)) return src;
-  const lines3 = src.split("\n");
+  const lines4 = src.split("\n");
   let fence = 0;
-  for (let i = 0; i < lines3.length; i++) {
-    const f2 = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines3[i]);
+  for (let i = 0; i < lines4.length; i++) {
+    const f2 = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines4[i]);
     if (f2) {
       if (!fence) fence = f2[1].length;
       else if (f2[1].length >= fence && !f2[2].trim()) fence = 0;
       continue;
     }
     if (fence) continue;
-    const line = lines3[i];
+    const line = lines4[i];
     if (!/https?:\/\//i.test(line)) continue;
     let out = "";
     let last = 0;
@@ -17422,9 +17422,9 @@ function stripTrackingParamsInText(input) {
       last = m.index + m[0].length;
     }
     out += cleanUrlsInProse(line.slice(last));
-    lines3[i] = out;
+    lines4[i] = out;
   }
-  return lines3.join("\n");
+  return lines4.join("\n");
 }
 
 // membership/share-category.mjs
@@ -19046,9 +19046,23 @@ function barsWarnings(text, meta3 = "") {
   return out;
 }
 
-// client/src/content-blocks.mjs
-var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row"];
+// client/src/content-footnotes.mjs
 var lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+var parseFootnotes = (body) => lines2(body);
+function footnotesWarnings(body, meta3 = "", { rest = "", whole = "" } = {}) {
+  const out = [];
+  if (meta3) out.push(`footnotes takes no options after its name (got "${meta3}")`);
+  const notes = parseFootnotes(body);
+  if (!notes.length) out.push("footnotes is empty; write one note per line");
+  for (const n of notes) if (/\[\^[^\]]+\]/.test(n)) out.push(`footnotes line "${n.slice(0, 40)}" has a footnote marker, which shows as text here; these notes need none`);
+  if (String(rest).trim()) out.push("footnotes should be the last thing in the body, so the notes sit at the bottom");
+  if (/^\[\^[^\]]+\]:/m.test(String(whole))) out.push("this body also has numbered footnotes ([^1]: lines), so the page would show two Footnotes lists; use one or the other");
+  return out;
+}
+
+// client/src/content-blocks.mjs
+var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row", "footnotes"];
+var lines3 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 function parsePercent(v) {
   const m = String(v ?? "").trim().match(/^(\d{1,3})\s*%$/);
   if (!m) return null;
@@ -19063,7 +19077,7 @@ function keyValue(line) {
 }
 function parseBar(body) {
   const out = { label: "", value: null, raw: "", note: "", unknown: [] };
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "label") out.label = v;
@@ -19078,7 +19092,7 @@ function parseBar(body) {
 function parseFacts(body) {
   const rows = [];
   const bad2 = [];
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     if (!k) {
       bad2.push(l);
@@ -19094,7 +19108,7 @@ function parseStats(body) {
   let caption = "";
   const stats = [];
   const bad2 = [];
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     if (k && k.toLowerCase() === "caption") {
       caption = v;
@@ -19109,7 +19123,7 @@ function parseStats(body) {
   return { caption, stats, bad: bad2 };
 }
 function parseButton(body) {
-  const ls = lines2(body);
+  const ls = lines3(body);
   let label = ls[0] ?? "";
   let url2 = ls[1] ?? "";
   if (ls.length === 1 && label.includes("|")) [label, url2] = label.split("|").map((s) => s.trim());
@@ -19180,7 +19194,7 @@ function parseAudio(body, meta3 = "") {
     linkBad: "",
     linkLabel: ""
   };
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "length") out.length = v;
@@ -19233,7 +19247,7 @@ function checkComponentBlocks(md) {
       if (meta3 && meta3 !== "lightbox") warn(`embed option "${meta3}" is not known; only "lightbox" is`);
       if (!/^https?:\/\//.test(text.trim())) warn("embed needs one video URL on its own line");
     }
-    if (name === "tags" && !lines2(text).length) warn("tags is empty; put one tag per line");
+    if (name === "tags" && !lines3(text).length) warn("tags is empty; put one tag per line");
     if (name === "bar") {
       const b = parseBar(text);
       if (b.value == null) warn(`bar needs "value:" as a whole percentage from 0% to 100% (got "${b.raw}")`);
@@ -19296,6 +19310,7 @@ function checkComponentBlocks(md) {
     if (name === "cards") for (const m of cardsWarnings(text, meta3)) warn(m);
     if (name === "row") for (const m of rowWarnings(text)) warn(m);
     if (name === "bars") for (const m of barsWarnings(text, meta3)) warn(m);
+    if (name === "footnotes") for (const m of footnotesWarnings(text, meta3, { rest: src.slice(j + 1).join("\n"), whole: md })) warn(m);
     i = j;
   }
   return out;
@@ -20561,14 +20576,14 @@ function describeContentPublish(built, { hasIntro } = {}) {
   const title = `Publish ${label}: ${name}`;
   const blurb = built?.frontmatter?.shortDescription || built?.frontmatter?.excerpt || "";
   const cats = Array.isArray(built?.frontmatter?.categories) ? built.frontmatter.categories.join(" > ") : "";
-  const lines3 = [`## ${name}`, ""];
-  if (blurb) lines3.push(blurb, "");
-  lines3.push(`- Type: ${label}`);
-  if (cats) lines3.push(`- Category: ${cats}`);
-  lines3.push(`- Path: \`${built?.path ?? ""}\``);
-  if (hasIntro) lines3.push("- Includes the from-the-author intro comment.");
-  lines3.push("", "_Published through the GBTI Network client._");
-  return { title, message: title, body: lines3.join("\n") };
+  const lines4 = [`## ${name}`, ""];
+  if (blurb) lines4.push(blurb, "");
+  lines4.push(`- Type: ${label}`);
+  if (cats) lines4.push(`- Category: ${cats}`);
+  lines4.push(`- Path: \`${built?.path ?? ""}\``);
+  if (hasIntro) lines4.push("- Includes the from-the-author intro comment.");
+  lines4.push("", "_Published through the GBTI Network client._");
+  return { title, message: title, body: lines4.join("\n") };
 }
 function buildIntroCommentFile({ username, built, authorNote, now } = {}) {
   const note = String(authorNote ?? "").trim();
@@ -22103,6 +22118,19 @@ ${F}`,
     syntax: "Text that needs a source.[^1]\n\n[^1]: The source, with a [link](https://example.com).",
     example: "The agent server is a single file.[^1]\n\n[^1]: It is [gbti-network-mcp.mjs](https://gbti.network/extension/gbti-network-mcp.mjs), which runs with Node 20 or newer.",
     renders: "Site: a small raised number linking to the note in a list at the end, with a back link. Preview and reader: the same, showing the label as written. Cross-posts: the markdown as written."
+  },
+  {
+    name: "footnotes",
+    kind: "fence",
+    purpose: "Notes at the bottom with no numbers or markers in the text, for a piece the owner wants that way (a story, where a raised number would break the reading). Anything that cites sources claim by claim uses footnote instead. One note per line, with bold, italic, code and https links. Put it last in the body, and do not mix it with numbered [^1] notes, which would draw a second list.",
+    syntax: `${F}footnotes
+<one note per line>
+${F}`,
+    example: `${F}footnotes
+This story is a retelling of a Chinese parable, inspired by [an English adaptation](https://example.com).
+Its dialogue is a creative addition.
+${F}`,
+    renders: 'Site, preview and reader: a small "Footnotes" heading over the notes in small type, exactly like numbered footnotes but with no numbers or back links. Cross-posts: "Footnotes" in bold, then each note as a paragraph.'
   },
   {
     name: "captioned image",

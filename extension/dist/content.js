@@ -816,15 +816,15 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
     const lead = /^[ \t]*/.exec(s)[0].replace(/\t/g, "    ").length;
     return lead > markerIndent && !BLOCK_OPENER_RE.test(s.trimStart());
   }
-  function takeListRun(lines3, from = 0) {
+  function takeListRun(lines4, from = 0) {
     const items = [];
     let start = 1;
     const stack = [0];
     let topOrdered = null;
     let i = from;
-    while (i < lines3.length) {
-      const m = LIST_ITEM_RE.exec(String(lines3[i] ?? ""));
-      if (!m || THEMATIC_BREAK_RE.test(String(lines3[i] ?? ""))) break;
+    while (i < lines4.length) {
+      const m = LIST_ITEM_RE.exec(String(lines4[i] ?? ""));
+      if (!m || THEMATIC_BREAK_RE.test(String(lines4[i] ?? ""))) break;
       const indent = m[1].replace(/\t/g, "    ").length;
       const ordered = /^\d/.test(m[2]);
       while (stack.length > 1 && indent < stack[stack.length - 1]) stack.pop();
@@ -838,9 +838,9 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); }
       if (!items.length && ordered && depth === 0) start = Number.parseInt(m[2], 10) || 1;
       items.push(item);
       i++;
-      while (i < lines3.length && continuesItem(lines3[i], indent)) {
+      while (i < lines4.length && continuesItem(lines4[i], indent)) {
         item.text += `
-${String(lines3[i]).trimStart()}`;
+${String(lines4[i]).trimStart()}`;
         i++;
       }
     }
@@ -883,7 +883,7 @@ ${String(lines3[i]).trimStart()}`;
   }
   function serializeListItems(items, ordered = false, { start = 1 } = {}) {
     const norm3 = normalizeListItems(items, ordered);
-    const lines3 = [];
+    const lines4 = [];
     const counters = [];
     const indents = [];
     const markerWidth = [];
@@ -907,11 +907,11 @@ ${String(lines3[i]).trimStart()}`;
       markerWidth[it2.depth] = marker.length;
       const suffix = it2.style && it2.text.trim() !== "" ? ` {${it2.style}}` : "";
       const [first, ...more] = it2.text.split("\n");
-      lines3.push(`${indents[it2.depth]}${marker}${first}${suffix}`);
-      for (const l of more) lines3.push(`${indents[it2.depth]}${" ".repeat(marker.length)}${l}`);
+      lines4.push(`${indents[it2.depth]}${marker}${first}${suffix}`);
+      for (const l of more) lines4.push(`${indents[it2.depth]}${" ".repeat(marker.length)}${l}`);
       prevDepth = it2.depth;
     }
-    return lines3;
+    return lines4;
   }
   function withClass(attrs, cls) {
     const a = String(attrs || "");
@@ -1210,12 +1210,12 @@ ${String(lines3[i]).trimStart()}`;
     }
   }
   function parseBlocks(md) {
-    const lines3 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
+    const lines4 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
     const blocks = [];
-    const n = lines3.length;
+    const n = lines4.length;
     let i = 0;
     while (i < n) {
-      const line = lines3[i];
+      const line = lines4[i];
       if (line.trim() === "") {
         i++;
         continue;
@@ -1233,9 +1233,9 @@ ${String(lines3[i]).trimStart()}`;
         const code = [];
         i++;
         while (i < n) {
-          const close = /^(`{3,})\s*$/.exec(lines3[i]);
+          const close = /^(`{3,})\s*$/.exec(lines4[i]);
           if (close && close[1].length >= fenceLen) break;
-          code.push(lines3[i]);
+          code.push(lines4[i]);
           i++;
         }
         i++;
@@ -1253,15 +1253,15 @@ ${String(lines3[i]).trimStart()}`;
       }
       if (isQuote(line)) {
         const q2 = [];
-        while (i < n && isQuote(lines3[i])) {
-          q2.push(lines3[i].replace(/^>\s?/, ""));
+        while (i < n && isQuote(lines4[i])) {
+          q2.push(lines4[i].replace(/^>\s?/, ""));
           i++;
         }
         blocks.push({ type: "quote", text: q2.join("\n") });
         continue;
       }
       if (isListItem(line)) {
-        const run = takeListRun(lines3, i);
+        const run = takeListRun(lines4, i);
         if (run.next <= i) {
           blocks.push({ type: "paragraph", text: line });
           i++;
@@ -1273,15 +1273,15 @@ ${String(lines3[i]).trimStart()}`;
         i = run.next;
         continue;
       }
-      if (isTableStart(lines3, i)) {
-        const head = splitTableRow(lines3[i]);
+      if (isTableStart(lines4, i)) {
+        const head = splitTableRow(lines4[i]);
         const cols = Math.max(1, head.length);
-        const aligns = splitTableRow(lines3[i + 1]).map(tableAlign).slice(0, cols);
+        const aligns = splitTableRow(lines4[i + 1]).map(tableAlign).slice(0, cols);
         while (aligns.length < cols) aligns.push("");
         i += 2;
         const rows = [];
-        while (i < n && lines3[i].trim() !== "" && lines3[i].includes("|") && !isMarker(lines3[i]) && !isFence(lines3[i]) && !isHeading(lines3[i]) && !isQuote(lines3[i])) {
-          const row = splitTableRow(lines3[i]).slice(0, cols);
+        while (i < n && lines4[i].trim() !== "" && lines4[i].includes("|") && !isMarker(lines4[i]) && !isFence(lines4[i]) && !isHeading(lines4[i]) && !isQuote(lines4[i])) {
+          const row = splitTableRow(lines4[i]).slice(0, cols);
           while (row.length < cols) row.push("");
           rows.push(row);
           i++;
@@ -1302,8 +1302,8 @@ ${String(lines3[i]).trimStart()}`;
       }
       const para = [];
       while (i < n) {
-        const l = lines3[i];
-        if (l.trim() === "" || isMarker(l) || isFence(l) || isHeading(l) || isQuote(l) || isListItem(l) || isImageOnly(l) || isBareUrl(l) && isVideoUrl(l) || isTableStart(lines3, i)) break;
+        const l = lines4[i];
+        if (l.trim() === "" || isMarker(l) || isFence(l) || isHeading(l) || isQuote(l) || isListItem(l) || isImageOnly(l) || isBareUrl(l) && isVideoUrl(l) || isTableStart(lines4, i)) break;
         para.push(l);
         i++;
       }
@@ -1458,7 +1458,7 @@ ${String(lines3[i]).trimStart()}`;
       init_underscore_emphasis();
       MEMBERS_MARKER = "<!-- members-only -->";
       isTableDelimLine = (l) => /^\s*\|?(\s*:?-{1,}:?\s*\|)+\s*:?-{1,}:?\s*\|?\s*$/.test(l) || /^\s*\|(\s*:?-{1,}:?\s*\|)+\s*$/.test(l);
-      isTableStart = (lines3, i) => i + 1 < lines3.length && lines3[i].includes("|") && isTableDelimLine(lines3[i + 1]);
+      isTableStart = (lines4, i) => i + 1 < lines4.length && lines4[i].includes("|") && isTableDelimLine(lines4[i + 1]);
       CALLOUT_VARIANTS = ["info", "note", "warning", "tip"];
       normalizeVariant = (v2) => CALLOUT_VARIANTS.includes(v2) ? v2 : "note";
       isMarker = (l) => l.trim() === MEMBERS_MARKER;
@@ -2697,6 +2697,24 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
     }
   });
 
+  // client/src/content-footnotes.mjs
+  function renderFootnotes(body) {
+    const notes = parseFootnotes(body);
+    if (!notes.length) return null;
+    return `<div class="md-footnotes"><h2>${FOOTNOTES_HEADING}</h2>${notes.map((n) => `<p>${inlineMd(esc6(n))}</p>`).join("")}</div>`;
+  }
+  var esc6, lines2, inlineMd, FOOTNOTES_HEADING, parseFootnotes;
+  var init_content_footnotes = __esm({
+    "client/src/content-footnotes.mjs"() {
+      "use strict";
+      esc6 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+      inlineMd = (escaped) => escaped.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+      FOOTNOTES_HEADING = "Footnotes";
+      parseFootnotes = (body) => lines2(body);
+    }
+  });
+
   // client/src/content-blocks.mjs
   function parsePercent(v2) {
     const m = String(v2 ?? "").trim().match(/^(\d{1,3})\s*%$/);
@@ -2710,11 +2728,11 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
     return { k: line.slice(0, i).trim(), v: line.slice(i + 1).trim() };
   }
   function parseTags(body) {
-    return { tags: lines2(body) };
+    return { tags: lines3(body) };
   }
   function parseBar(body) {
     const out = { label: "", value: null, raw: "", note: "", unknown: [] };
-    for (const l of lines2(body)) {
+    for (const l of lines3(body)) {
       const { k, v: v2 } = keyValue(l);
       const key = (k || "").toLowerCase();
       if (key === "label") out.label = v2;
@@ -2729,7 +2747,7 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
   function parseFacts(body) {
     const rows = [];
     const bad = [];
-    for (const l of lines2(body)) {
+    for (const l of lines3(body)) {
       const { k, v: v2 } = keyValue(l);
       if (!k) {
         bad.push(l);
@@ -2745,7 +2763,7 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
     let caption = "";
     const stats = [];
     const bad = [];
-    for (const l of lines2(body)) {
+    for (const l of lines3(body)) {
       const { k, v: v2 } = keyValue(l);
       if (k && k.toLowerCase() === "caption") {
         caption = v2;
@@ -2760,7 +2778,7 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
     return { caption, stats, bad };
   }
   function parseButton(body) {
-    const ls = lines2(body);
+    const ls = lines3(body);
     let label = ls[0] ?? "";
     let url = ls[1] ?? "";
     if (ls.length === 1 && label.includes("|")) [label, url] = label.split("|").map((s) => s.trim());
@@ -2800,8 +2818,8 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
     let list = [];
     let blank2 = false;
     const flush = () => {
-      if (para.length) out.push(`<p>${para.map((l) => inlineMd(esc6(l))).join(" ")}</p>`);
-      if (list.length) out.push(`<ul>${list.map((it2) => `<li>${inlineMd(esc6(it2.text))}${it2.sub.some((s) => s.trim()) ? revealBodyHtml(it2.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
+      if (para.length) out.push(`<p>${para.map((l) => inlineMd2(esc7(l))).join(" ")}</p>`);
+      if (list.length) out.push(`<ul>${list.map((it2) => `<li>${inlineMd2(esc7(it2.text))}${it2.sub.some((s) => s.trim()) ? revealBodyHtml(it2.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
       para = [];
       list = [];
     };
@@ -2880,7 +2898,7 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
       linkBad: "",
       linkLabel: ""
     };
-    for (const l of lines2(body)) {
+    for (const l of lines3(body)) {
       const { k, v: v2 } = keyValue(l);
       const key = (k || "").toLowerCase();
       if (key === "length") out.length = v2;
@@ -2923,12 +2941,12 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
   }
   function renderAudio(body, meta, { origin = "", audioBase = null, relativeAudio = false } = {}) {
     const a = parseAudio(body, meta);
-    const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc6(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc6(a.length)}</span>` : "") + "</div>";
-    const link = a.link ? `<a class="gbti-audio-link" href="${esc6(a.link)}" target="_blank" rel="noopener nofollow">${esc6(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
+    const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc7(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc7(a.length)}</span>` : "") + "</div>";
+    const link = a.link ? `<a class="gbti-audio-link" href="${esc7(a.link)}" target="_blank" rel="noopener nofollow">${esc7(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
     if (a.embed) {
       const e = a.embed;
       const size = e.height > 200 ? `gbti-audio-embed-${e.provider}-tall` : `gbti-audio-embed-${e.provider}`;
-      return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc6(e.src)}" title="${esc6(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
+      return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc7(e.src)}" title="${esc7(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
     }
     if (!a.sources.length) return null;
     const served = a.sources.map((x) => {
@@ -2936,7 +2954,7 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
       return { ...x, url: path ? origin + path : relativeAudio ? x.src : null };
     }).filter((x) => x.url);
     if (!served.length) return `<div class="gbti-audio">${head}${link}</div>`;
-    return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc6(a.label)}">` + served.map((x) => `<source src="${esc6(x.url)}" type="${esc6(x.type)}">`).join("") + `</audio>${link}</div>`;
+    return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc7(a.label)}">` + served.map((x) => `<source src="${esc7(x.url)}" type="${esc7(x.type)}">`).join("") + `</audio>${link}</div>`;
   }
   function weightWidths(weights) {
     const total = weights.reduce((a, w2) => a + w2.n, 0) || 1;
@@ -2951,11 +2969,11 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
     let top = "";
     if (r.weights && r.weights.length <= REVEAL_MAX_PARTS) {
       const ws = weightWidths(r.weights);
-      top += '<div class="gbti-reveal-weights">' + r.weights.map((w2, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w2, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc6(w2.name)}</span> <span class="gbti-reveal-pct">${w2.n}%</span></span>`).join(" ") + "</div>";
-    } else if (r.weightsRaw) top += `<p>${esc6(r.weightsRaw)}</p>`;
-    if (r.note) top += `<div class="gbti-reveal-note">${inlineMd(esc6(r.note))}</div>`;
+      top += '<div class="gbti-reveal-weights">' + r.weights.map((w2, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w2, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc7(w2.name)}</span> <span class="gbti-reveal-pct">${w2.n}%</span></span>`).join(" ") + "</div>";
+    } else if (r.weightsRaw) top += `<p>${esc7(r.weightsRaw)}</p>`;
+    if (r.note) top += `<div class="gbti-reveal-note">${inlineMd2(esc7(r.note))}</div>`;
     if (!r.body) return `<div class="gbti-reveal">${top}</div>`;
-    return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc6(r.label)}</span><span class="gbti-reveal-hide">${esc6(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
+    return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc7(r.label)}</span><span class="gbti-reveal-hide">${esc7(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
   }
   function renderDataBlock(name, body, meta = "", opts = {}) {
     if (name === "reveal") return renderReveal(body, meta);
@@ -2964,31 +2982,32 @@ ${s} .gbti-bars-note{margin:16px 0 0;font-family:${t.mono};font-size:12.5px;line
     if (name === "cards") return renderCards(body, meta);
     if (name === "row") return renderRow(body);
     if (name === "bars") return renderBars(body);
+    if (name === "footnotes") return renderFootnotes(body);
     if (name === "tags") {
       const { tags } = parseTags(body);
       if (!tags.length) return null;
-      return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc6(t)}</span>`).join("")}</div>`;
+      return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc7(t)}</span>`).join("")}</div>`;
     }
     if (name === "bar") {
       const b = parseBar(body);
-      if (b.value == null) return b.label || b.note ? `<p>${esc6([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
-      return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc6(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc6(b.note)}</div>` : "") + "</div>";
+      if (b.value == null) return b.label || b.note ? `<p>${esc7([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
+      return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc7(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc7(b.note)}</div>` : "") + "</div>";
     }
     if (name === "facts") {
       const { rows } = parseFacts(body);
       if (!rows.length) return null;
-      return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc6(r.k)}</dt><dd><span>${esc6(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
+      return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc7(r.k)}</dt><dd><span>${esc7(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
     }
     if (name === "button") {
       const b = parseButton(body);
       if (!b.label) return null;
       const cls = String(meta).trim() === "primary" ? "gbti-button gbti-button-primary" : "gbti-button";
-      return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc6(b.url)}">${esc6(b.label)}</a></div>` : `<p>${esc6(b.label)}</p>`;
+      return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc7(b.url)}">${esc7(b.label)}</a></div>` : `<p>${esc7(b.label)}</p>`;
     }
     if (name === "stats") {
       const s = parseStats(body);
       if (!s.stats.length) return null;
-      return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc6(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc6(x.value)}</span> <span class="gbti-stat-label">${esc6(x.label)}</span></div>`).join(" ")}</div></div>`;
+      return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc7(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc7(x.value)}</span> <span class="gbti-stat-label">${esc7(x.label)}</span></div>`).join(" ")}</div></div>`;
     }
     return null;
   }
@@ -3132,7 +3151,7 @@ ${s} .gbti-audio-row .gbti-audio-link{flex-basis:100%;margin-left:0}
 }
 ${barWidthCss(s)}`;
   }
-  var DATA_BLOCKS, esc6, lines2, safeUrl2, REVEAL_MAX_PARTS, REVEAL_DEFAULT_LABEL, inlineMd, FAQ_Q, FAQ_OPEN, FAQ_ITEM_CLOSE, FAQ_CLOSE, faqItemOpen, AUDIO_SRC_RE, ITEM_FILE_RE, AUDIO_TYPES, AUDIO_STYLES, AUDIO_DEFAULT_LABEL, EMBED_ALLOW, APPLE_SANDBOX, DIRECTORY_STYLES, KNOWN_FENCES;
+  var DATA_BLOCKS, esc7, lines3, safeUrl2, REVEAL_MAX_PARTS, REVEAL_DEFAULT_LABEL, inlineMd2, FAQ_Q, FAQ_OPEN, FAQ_ITEM_CLOSE, FAQ_CLOSE, faqItemOpen, AUDIO_SRC_RE, ITEM_FILE_RE, AUDIO_TYPES, AUDIO_STYLES, AUDIO_DEFAULT_LABEL, EMBED_ALLOW, APPLE_SANDBOX, DIRECTORY_STYLES, KNOWN_FENCES;
   var init_content_blocks = __esm({
     "client/src/content-blocks.mjs"() {
       "use strict";
@@ -3140,18 +3159,19 @@ ${barWidthCss(s)}`;
       init_content_cards();
       init_content_row();
       init_content_bars();
-      DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row"];
-      esc6 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-      lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+      init_content_footnotes();
+      DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row", "footnotes"];
+      esc7 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      lines3 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
       safeUrl2 = (u) => /^https?:\/\/[^\s<>"']+$/i.test(String(u ?? "").trim()) ? String(u).trim() : null;
       REVEAL_MAX_PARTS = 6;
       REVEAL_DEFAULT_LABEL = "Show more";
-      inlineMd = (escaped) => escaped.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+      inlineMd2 = (escaped) => escaped.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
       FAQ_Q = /^\s*Q:\s*(.*)$/;
       FAQ_OPEN = '<div class="gbti-faq">';
       FAQ_ITEM_CLOSE = "</div></details>";
       FAQ_CLOSE = "</div>";
-      faqItemOpen = (q2) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd(esc6(q2))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
+      faqItemOpen = (q2) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd2(esc7(q2))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
       AUDIO_SRC_RE = /^(?:\/media\/podcasts\/|\.\/audio\/)[a-z0-9][a-z0-9_-]*\.(ogg|mp3)$/;
       ITEM_FILE_RE = /(?:^|[\\/])members[\\/]([a-z0-9][a-z0-9-]{0,63})[\\/](posts|projects|products|prompts)[\\/]([a-z0-9][a-z0-9-]{0,63})[\\/]index\.mdx?$/;
       AUDIO_TYPES = { ogg: "audio/ogg; codecs=opus", mp3: "audio/mpeg" };
@@ -3455,10 +3475,10 @@ ${barWidthCss(s)}`;
     });
     return escapeHtml(stripped);
   }
-  function collectFootnoteIds(lines3) {
+  function collectFootnoteIds(lines4) {
     const ids = /* @__PURE__ */ new Set();
     let fence = 0;
-    for (const line of lines3) {
+    for (const line of lines4) {
       const f = /^(`{3,})(.*)$/.exec(line);
       if (f) {
         if (!fence) fence = f[1].length;
@@ -3471,10 +3491,10 @@ ${barWidthCss(s)}`;
     }
     return ids;
   }
-  function collectLinkDefs(lines3) {
+  function collectLinkDefs(lines4) {
     const defs = /* @__PURE__ */ new Map();
     let fence = 0;
-    for (const line of lines3) {
+    for (const line of lines4) {
       const f = /^(`{3,})(.*)$/.exec(line);
       if (f) {
         if (!fence) fence = f[1].length;
@@ -3600,7 +3620,7 @@ ${barWidthCss(s)}`;
     const autoEmbed = !!opts.autoEmbed;
     const audioBase = audioBaseFor(opts.itemPath);
     const relativeAudio = !!opts.relativeAudio;
-    const lines3 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
+    const lines4 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
     const out = [];
     const ranges = [];
     const stamp = (html2, n) => ids ? String(html2).replace(/^(\s*<[a-zA-Z][a-zA-Z0-9-]*)/, `$1 data-blk="${n}"`) : html2;
@@ -3614,15 +3634,15 @@ ${barWidthCss(s)}`;
     let codeBuf = [];
     let codeLang2 = "";
     const footnotes = nest ? nest.footnotes : [];
-    const fn = nest ? nest.fn : { ids: collectFootnoteIds(lines3), counts: /* @__PURE__ */ new Map() };
+    const fn = nest ? nest.fn : { ids: collectFootnoteIds(lines4), counts: /* @__PURE__ */ new Map() };
     const linkKeep = nest ? nest.linkKeep : [];
-    const defs = nest ? nest.defs : collectLinkDefs(lines3);
+    const defs = nest ? nest.defs : collectLinkDefs(lines4);
     const flushList = () => {
     };
     const nested = (inner) => renderDoc(inner, false, { itemPath: opts.itemPath, relativeAudio: opts.relativeAudio }, { fn, linkKeep, footnotes, defs }).html;
     let i = 0;
-    while (i < lines3.length) {
-      const line = lines3[i];
+    while (i < lines4.length) {
+      const line = lines4[i];
       const fence = /^(`{3,})(.*)$/.exec(line);
       if (fence) {
         if (!inCode) {
@@ -3656,8 +3676,8 @@ ${barWidthCss(s)}`;
         flushList();
         const parts = [def[2].trim()];
         i++;
-        while (i < lines3.length && /^ {4,}\S/.test(lines3[i])) {
-          parts.push(lines3[i].trim());
+        while (i < lines4.length && /^ {4,}\S/.test(lines4[i])) {
+          parts.push(lines4[i].trim());
           i++;
         }
         footnotes.push({ id: def[1], html: parts.map((p) => inline(escapeHtml(p), fn, defs)).join("<br/>") });
@@ -3679,9 +3699,9 @@ ${barWidthCss(s)}`;
           continue;
         }
       }
-      const esc11 = escapeKeepingLinks(line, linkKeep);
+      const esc12 = escapeKeepingLinks(line, linkKeep);
       let m;
-      if (m = /^(#{1,6})\s+(.*)$/.exec(esc11)) {
+      if (m = /^(#{1,6})\s+(.*)$/.exec(esc12)) {
         flushList();
         emit(`<h${m[1].length}>${inline(m[2], fn, defs)}</h${m[1].length}>`, i, i);
         i++;
@@ -3694,7 +3714,7 @@ ${barWidthCss(s)}`;
         continue;
       }
       if (isListLine(line)) {
-        const run = takeListRun(lines3, i);
+        const run = takeListRun(lines4, i);
         const itemHtml = (t) => inline(escapeKeepingLinks(t, linkKeep).replace(/ {2,}\n/g, "\0BR\0 ").replace(/\s*\n\s*/g, " "), fn, defs).replace(/\u0000BR\u0000\s*/g, "<br />");
         const startAttr = run.items[0]?.ordered && run.start > 1 ? `start="${run.start}"` : "";
         emit(listHtml(run.items, itemHtml, { ordered: !!run.items[0]?.ordered, rootAttrs: startAttr }), i, run.next - 1);
@@ -3705,8 +3725,8 @@ ${barWidthCss(s)}`;
         flushList();
         const quoteStart = i;
         const inner = [];
-        while (i < lines3.length && QUOTE_LINE.test(lines3[i])) {
-          inner.push(lines3[i].replace(QUOTE_LINE, ""));
+        while (i < lines4.length && QUOTE_LINE.test(lines4[i])) {
+          inner.push(lines4[i].replace(QUOTE_LINE, ""));
           i++;
         }
         const body = renderDoc(inner.join("\n"), false, { itemPath: opts.itemPath, relativeAudio: opts.relativeAudio }, { fn, linkKeep, footnotes, defs }).html;
@@ -3719,7 +3739,7 @@ ${barWidthCss(s)}`;
         i++;
         continue;
       }
-      const aligns = i + 1 < lines3.length ? tableAlignments(lines3[i + 1]) : null;
+      const aligns = i + 1 < lines4.length ? tableAlignments(lines4[i + 1]) : null;
       if (aligns && line.includes("|")) {
         const tableStart = i;
         flushList();
@@ -3728,8 +3748,8 @@ ${barWidthCss(s)}`;
         const head = `<thead><tr>${cols(splitTableRow2(line), "th")}</tr></thead>`;
         i += 2;
         const rows = [];
-        while (i < lines3.length && lines3[i].includes("|") && !/^\s*$/.test(lines3[i])) {
-          rows.push(splitTableRow2(lines3[i]));
+        while (i < lines4.length && lines4[i].includes("|") && !/^\s*$/.test(lines4[i])) {
+          rows.push(splitTableRow2(lines4[i]));
           i++;
         }
         const body = rows.length ? `<tbody>${rows.map((r) => `<tr>${cols(r, "td")}</tr>`).join("")}</tbody>` : "";
@@ -3748,7 +3768,7 @@ ${barWidthCss(s)}`;
       }
       if (!ids && LINK_DEF_RE.test(line) && !/^ {0,3}\[\^/.test(line)) {
         flushList();
-        while (i < lines3.length && LINK_DEF_RE.test(lines3[i]) && !/^ {0,3}\[\^/.test(lines3[i])) i++;
+        while (i < lines4.length && LINK_DEF_RE.test(lines4[i]) && !/^ {0,3}\[\^/.test(lines4[i])) i++;
         continue;
       }
       const fig = parseImageLine(line);
@@ -3761,17 +3781,17 @@ ${barWidthCss(s)}`;
       }
       flushList();
       const paraStart = i;
-      const para = [hardBreak(esc11, line)];
+      const para = [hardBreak(esc12, line)];
       i++;
-      while (i < lines3.length && !/^\s*$/.test(lines3[i]) && !COMMENT_LINE.test(lines3[i]) && !new RegExp(`^(#{1,6})\\s|^\\s*[-*]\\s|^\\s*\\d+\\.\\s|^\`\`\`|^\\s*>|^\\[\\^${FN_ID}\\]:`).test(lines3[i]) && !(autoEmbed && (bareVideoLine(lines3[i]) || bareTweetLine(lines3[i])))) {
-        para.push(hardBreak(escapeKeepingLinks(lines3[i], linkKeep), lines3[i]));
+      while (i < lines4.length && !/^\s*$/.test(lines4[i]) && !COMMENT_LINE.test(lines4[i]) && !new RegExp(`^(#{1,6})\\s|^\\s*[-*]\\s|^\\s*\\d+\\.\\s|^\`\`\`|^\\s*>|^\\[\\^${FN_ID}\\]:`).test(lines4[i]) && !(autoEmbed && (bareVideoLine(lines4[i]) || bareTweetLine(lines4[i])))) {
+        para.push(hardBreak(escapeKeepingLinks(lines4[i], linkKeep), lines4[i]));
         i++;
       }
       const joined2 = para.join(" ").replace(/\u0000BR\u0000\s*$/, "").replace(/\s+$/, "");
       emit(`<p>${inline(joined2, fn, defs).replace(/\u0000BR\u0000\s*/g, "<br />")}</p>`, paraStart, i - 1);
     }
     flushList();
-    if (inCode) emit(renderFence(codeLang2, codeBuf, fn, { audioBase, relativeAudio, nested }), fenceStart, lines3.length - 1);
+    if (inCode) emit(renderFence(codeLang2, codeBuf, fn, { audioBase, relativeAudio, nested }), fenceStart, lines4.length - 1);
     if (nest) return { html: out.join("\n"), blocks: ranges };
     const referenced = footnotes.filter((f) => (fn.counts.get(f.id) ?? 0) > 0);
     if (referenced.length) {
@@ -5345,10 +5365,10 @@ ${String(body ?? "")}`;
   function setAudioLine(body, key, value) {
     const k = String(key).toLowerCase();
     const v2 = String(value ?? "").replace(/\s*\n\s*/g, " ").trim();
-    const lines3 = String(body ?? "") === "" ? [] : String(body).split("\n");
-    const first = lines3.findIndex((l) => keyOf(l) === k);
+    const lines4 = String(body ?? "") === "" ? [] : String(body).split("\n");
+    const first = lines4.findIndex((l) => keyOf(l) === k);
     const out = [];
-    lines3.forEach((l, i) => {
+    lines4.forEach((l, i) => {
       if (keyOf(l) !== k) out.push(l);
       else if (i === first && v2) out.push(valueOf(l) === v2 ? l : `${k}: ${v2}`);
     });
@@ -9280,7 +9300,7 @@ ${listStyleProseCss(".doc-blocks")}
   }
 
   // client-ui/src/prepared-editor.mjs
-  var esc7 = (v2) => String(v2 ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var esc8 = (v2) => String(v2 ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var PREP_KEYS = ["id", "recipientName", "message", "suggestedNote", "githubLogin", "campaign", "code", "link", "state", "inviteState"];
   function blankPrepared() {
     return { id: null, recipientName: "", message: "", suggestedNote: "", githubLogin: "", campaign: "", code: null, link: null, state: null, inviteState: null };
@@ -9415,27 +9435,27 @@ ${listStyleProseCss(".doc-blocks")}
     const revoked = s.state === "revoked";
     const locked = bindingLockedFor(s);
     const camps = Array.isArray(campaigns) ? campaigns : [];
-    const opt = (c, sel) => `<option value="${esc7(c.code)}"${sel ? " selected" : ""}>${esc7(c.code)}${c.freeDays ? ` (${esc7(String(c.freeDays))} free days)` : ""}</option>`;
+    const opt = (c, sel) => `<option value="${esc8(c.code)}"${sel ? " selected" : ""}>${esc8(c.code)}${c.freeDays ? ` (${esc8(String(c.freeDays))} free days)` : ""}</option>`;
     const chosen = s.campaign || camps[0]?.code || "";
     const campaignField = saved ? `<select id="prep-camp" data-prep="campaign" disabled>${opt({ code: s.campaign, freeDays: camps.find((c) => c.code === s.campaign)?.freeDays }, true)}</select>
        <p class="pnote">The campaign is fixed while this invitation is out. To change it, revoke the invitation and send it again with another campaign.</p>` : camps.length ? `<select id="prep-camp" data-prep="campaign">${camps.map((c) => opt(c, c.code === chosen)).join("")}</select>
          <p class="pnote">The free year the invitation carries. An account that is already a member is offered none.</p>` : `<select id="prep-camp" data-prep="campaign"><option value="">No active campaign</option></select>
          <p class="pnote warn">Activate a campaign in Admin, Coupons first. The invitation needs one for its free year.</p>`;
     const status = !saved ? '<p class="pnote">Nothing is sent. Save listing stores this project privately and gives you an invitation link to send yourself.</p>' : revoked ? '<p class="pnote warn">This invitation is revoked, so its link no longer works. Edits still save; Send again in the invite manager gives it a new link.</p>' : "";
-    const link = saved && !revoked && s.link ? `<div class="plink"><label for="prep-link">Invitation link</label><input id="prep-link" class="plinkval" readonly value="${esc7(s.link)}" />
+    const link = saved && !revoked && s.link ? `<div class="plink"><label for="prep-link">Invitation link</label><input id="prep-link" class="plinkval" readonly value="${esc8(s.link)}" />
         <div class="pbtns"><button type="button" class="prepbtn" data-prep-copy>Copy link</button><button type="button" class="prepbtn" data-prep-open>Open</button></div>
         <p class="pnote">Send it yourself; nothing is emailed. Opening it while signed in as you shows the page without a Publish button.</p></div>` : "";
     return `<section class="rcard prepcard" id="prepcard">
     <div class="rcard-h"><span class="rcard-t">Prepared for</span></div>
     <div class="rcard-b">
       ${status}
-      <div class="pfld"><label for="prep-name">Greeting name</label><input id="prep-name" data-prep="recipientName" type="text" maxlength="${MAX_RECIPIENT_NAME}" autocomplete="off" placeholder="Sam" value="${esc7(s.recipientName)}" /></div>
-      <div class="pfld"><label for="prep-login">GitHub account (optional)</label><input id="prep-login" data-prep="githubLogin" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="@their-login" value="${esc7(s.githubLogin)}"${locked ? " readonly" : ""} />
+      <div class="pfld"><label for="prep-name">Greeting name</label><input id="prep-name" data-prep="recipientName" type="text" maxlength="${MAX_RECIPIENT_NAME}" autocomplete="off" placeholder="Sam" value="${esc8(s.recipientName)}" /></div>
+      <div class="pfld"><label for="prep-login">GitHub account (optional)</label><input id="prep-login" data-prep="githubLogin" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="@their-login" value="${esc8(s.githubLogin)}"${locked ? " readonly" : ""} />
         <p class="pnote">${locked ? "The free year was already taken through this link, so the account it is tied to can no longer change." : "Ties the invitation to that one account. Leave it empty and whoever opens the link first can claim it."}</p></div>
-      <div class="pfld"><label for="prep-msg">Personal message</label><textarea id="prep-msg" data-prep="message" maxlength="${MAX_MESSAGE}" placeholder="Why you thought of them, in your own words.">${esc7(s.message)}</textarea>
+      <div class="pfld"><label for="prep-msg">Personal message</label><textarea id="prep-msg" data-prep="message" maxlength="${MAX_MESSAGE}" placeholder="Why you thought of them, in your own words.">${esc8(s.message)}</textarea>
         <p class="pnote">Shown to them as plain text above the listing, after a greeting the page adds on its own ("Hi Sam,"), so start after the greeting. Their author note is theirs to publish when they claim it.</p></div>
-      <div class="pfld"><label for="prep-note">Suggested note (optional)</label><textarea id="prep-note" data-prep="suggestedNote" maxlength="${MAX_SUGGESTED_NOTE}" placeholder="Pre-fills their author note when they claim it.">${esc7(s.suggestedNote)}</textarea>
-        <p class="pnote">${esc7(SUGGESTED_NOTE_HINT)}</p></div>
+      <div class="pfld"><label for="prep-note">Suggested note (optional)</label><textarea id="prep-note" data-prep="suggestedNote" maxlength="${MAX_SUGGESTED_NOTE}" placeholder="Pre-fills their author note when they claim it.">${esc8(s.suggestedNote)}</textarea>
+        <p class="pnote">${esc8(SUGGESTED_NOTE_HINT)}</p></div>
       <div class="pfld"><label for="prep-camp">Campaign</label>${campaignField}</div>
       ${link}
     </div>
@@ -9512,14 +9532,14 @@ ${listStyleProseCss(".doc-blocks")}
     }
     const problem = preparedTextProblem(p);
     if (problem) {
-      editor.out(esc7(problem), "danger");
+      editor.out(esc8(problem), "danger");
       return null;
     }
     let gathered;
     try {
       gathered = editor.gather();
     } catch (err) {
-      editor.out(esc7(failHint(err).text), "danger");
+      editor.out(esc8(failHint(err).text), "danger");
       return null;
     }
     const payload = buildPreparedPayload({ prepared: p, gathered });
@@ -9534,15 +9554,15 @@ ${listStyleProseCss(".doc-blocks")}
       const res = await client2.preparedSave(payload);
       Object.assign(p, preparedAfterSave(p, res));
       editor._setChip?.("Saved", "ok");
-      editor.out(`<span class="tag ok">saved</span> ${esc7(res?.created ? "Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself." : "Saved. The invitation link has not changed.")}`);
+      editor.out(`<span class="tag ok">saved</span> ${esc8(res?.created ? "Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself." : "Saved. The invitation link has not changed.")}`);
       refreshPreparedCard(editor);
       editor.emit?.("gbti-prepared-change", { prepared: { ...p }, frontmatter: payload.draft.frontmatter, body: payload.draft.body });
       return res;
     } catch (err) {
       editor._setChip?.("");
       const text2 = failHint(err).text;
-      editor._banner?.(esc7(text2), "danger");
-      editor.out(esc7(text2), "danger");
+      editor._banner?.(esc8(text2), "danger");
+      editor.out(esc8(text2), "danger");
       return null;
     } finally {
       restore();
@@ -11690,13 +11710,13 @@ ${listStyleProseCss(".doc-blocks")}
     return `Your saved draft is behind. The ${noun} changed on ${f(pub)}, after the draft was saved on ${f(saved)}.`;
   }
   var CLOCK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
-  function rowDraftParts({ draft, item, index, esc: esc11, discardedPath = null }) {
+  function rowDraftParts({ draft, item, index, esc: esc12, discardedPath = null }) {
     const behind = rowDraftBehind(draft, item);
     const done = !draft && discardedPath && item?.path === discardedPath ? '<span class="tag ok">draft discarded</span>' : "";
     if (!draft) return { tag: done, line: "" };
     if (!behind) return { tag: '<span class="tag">staged edits</span>', line: "" };
     const msg = behindRowMessage({ ...behind, type: item.type });
-    return { tag: "", line: `<span class="behind">${CLOCK}<span>${esc11(msg)} <button class="lnk" data-behind-discard="${Number(index)}" type="button">Discard draft</button></span></span>` };
+    return { tag: "", line: `<span class="behind">${CLOCK}<span>${esc12(msg)} <button class="lnk" data-behind-discard="${Number(index)}" type="button">Discard draft</button></span></span>` };
   }
   var BEHIND_ROW_CSS = `
   :host { --behind-fg:#8a5500; }
@@ -19364,7 +19384,7 @@ ${listStyleProseCss(".doc-blocks")}
   });
 
   // src/lib/skill-page.mjs
-  function esc8(s) {
+  function esc9(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
   var SKILL_SHELL = Object.freeze({
@@ -19390,7 +19410,7 @@ ${listStyleProseCss(".doc-blocks")}
     "ico-download": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
   };
   var icon3 = (id, size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICON_PATHS[id]}</svg>`;
-  var runsHtml = (runs) => (runs || []).map((r) => r.code ? `<code>${esc8(r.text)}</code>` : esc8(r.text)).join("");
+  var runsHtml = (runs) => (runs || []).map((r) => r.code ? `<code>${esc9(r.text)}</code>` : esc9(r.text)).join("");
   var andList = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
   function sharedFolderNote(tab, tabs, field2 = "folder") {
     const mine = tab?.[field2];
@@ -19410,16 +19430,16 @@ ${listStyleProseCss(".doc-blocks")}
     const many = tabs.length > 1;
     const tabId = (t) => `skill-tab-${t.key}`;
     const panelId = (t) => `skill-panel-${t.key}`;
-    const chooser = many ? `<div class="${s.toolsRow}"><span id="skill-tools-l" class="skill-tools-label">Your tool</span><div class="${s.tools}" role="tablist" aria-labelledby="skill-tools-l">` + tabs.map((t, i) => `<button type="button" role="tab" id="${tabId(t)}" aria-controls="${panelId(t)}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-skill-tool="${esc8(t.key)}">${esc8(t.label)}</button>`).join("") + `</div></div>` : `<p class="skill-tools-label">For ${esc8(tabs[0].label)}</p>`;
-    const download = fileHref ? `<a class="skill-btn" href="${esc8(fileHref)}" download="SKILL.md">${icon3("ico-download", 16)}<span>Download SKILL.md</span></a>` : "";
-    const makeFolder = (text2, cmd, shared, scope) => `<div class="skill-step"${scope ? ` data-scope-only="${scope}"` : ""}><p class="skill-step-t">${text2}</p><div class="${s.cmd}"><code>${esc8(cmd)}</code><button type="button" class="skill-btn skill-btn-sm" data-skill-copy-text="${esc8(cmd)}">${icon3("ico-copy", 14)}<span data-label>Copy</span></button></div>` + (shared ? `<p class="${s.note}">${esc8(shared)}</p>` : "") + `</div>`;
-    const scopeSwitch = (t) => `<div class="${s.toolsRow} ${s.scope}"><span id="skill-scope-l-${esc8(t.key)}" class="skill-tools-label">Install for</span><div class="${s.tools}" role="radiogroup" aria-labelledby="skill-scope-l-${esc8(t.key)}"><button type="button" role="radio" aria-checked="true" tabindex="0" data-skill-scope="all">All projects</button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-skill-scope="project">This project</button></div></div>`;
+    const chooser = many ? `<div class="${s.toolsRow}"><span id="skill-tools-l" class="skill-tools-label">Your tool</span><div class="${s.tools}" role="tablist" aria-labelledby="skill-tools-l">` + tabs.map((t, i) => `<button type="button" role="tab" id="${tabId(t)}" aria-controls="${panelId(t)}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-skill-tool="${esc9(t.key)}">${esc9(t.label)}</button>`).join("") + `</div></div>` : `<p class="skill-tools-label">For ${esc9(tabs[0].label)}</p>`;
+    const download = fileHref ? `<a class="skill-btn" href="${esc9(fileHref)}" download="SKILL.md">${icon3("ico-download", 16)}<span>Download SKILL.md</span></a>` : "";
+    const makeFolder = (text2, cmd, shared, scope) => `<div class="skill-step"${scope ? ` data-scope-only="${scope}"` : ""}><p class="skill-step-t">${text2}</p><div class="${s.cmd}"><code>${esc9(cmd)}</code><button type="button" class="skill-btn skill-btn-sm" data-skill-copy-text="${esc9(cmd)}">${icon3("ico-copy", 14)}<span data-label>Copy</span></button></div>` + (shared ? `<p class="${s.note}">${esc9(shared)}</p>` : "") + `</div>`;
+    const scopeSwitch = (t) => `<div class="${s.toolsRow} ${s.scope}"><span id="skill-scope-l-${esc9(t.key)}" class="skill-tools-label">Install for</span><div class="${s.tools}" role="radiogroup" aria-labelledby="skill-scope-l-${esc9(t.key)}"><button type="button" role="radio" aria-checked="true" tabindex="0" data-skill-scope="all">All projects</button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-skill-scope="project">This project</button></div></div>`;
     const panels = tabs.map((t, i) => {
       const project = typeof t.localFolder === "string" && t.localFolder && t.localMkdir;
-      return `<div class="${s.panel}" id="${panelId(t)}" data-skill-panel="${esc8(t.key)}"` + (many ? ` role="tabpanel" aria-labelledby="${tabId(t)}"` : "") + (i === 0 ? "" : " hidden") + `>` + (project ? scopeSwitch(t) : "") + `<ol class="${s.steps}"><li><span class="skill-step-n" aria-hidden="true">1</span>` + makeFolder("Make the skill's folder.", t.mkdir, sharedFolderNote(t, tabs), project ? "all" : "") + (project ? makeFolder("In your project's folder, make the skill's folder.", t.localMkdir, sharedFolderNote(t, tabs, "localFolder"), "project") : "") + `</li><li><span class="skill-step-n" aria-hidden="true">2</span><div class="skill-step"><p class="skill-step-t">Save the skill file into it as <code>SKILL.md</code>.</p><div class="skill-file-btns"><button type="button" class="skill-btn skill-btn-primary" data-skill-copy-file>${icon3("ico-copy", 16)}<span data-label>Copy SKILL.md</span></button>` + download + `</div></div></li><li><span class="skill-step-n" aria-hidden="true">3</span><div class="skill-step"><p class="skill-step-t">${runsHtml(t.run)}</p></div></li></ol></div>`;
+      return `<div class="${s.panel}" id="${panelId(t)}" data-skill-panel="${esc9(t.key)}"` + (many ? ` role="tabpanel" aria-labelledby="${tabId(t)}"` : "") + (i === 0 ? "" : " hidden") + `>` + (project ? scopeSwitch(t) : "") + `<ol class="${s.steps}"><li><span class="skill-step-n" aria-hidden="true">1</span>` + makeFolder("Make the skill's folder.", t.mkdir, sharedFolderNote(t, tabs), project ? "all" : "") + (project ? makeFolder("In your project's folder, make the skill's folder.", t.localMkdir, sharedFolderNote(t, tabs, "localFolder"), "project") : "") + `</li><li><span class="skill-step-n" aria-hidden="true">2</span><div class="skill-step"><p class="skill-step-t">Save the skill file into it as <code>SKILL.md</code>.</p><div class="skill-file-btns"><button type="button" class="skill-btn skill-btn-primary" data-skill-copy-file>${icon3("ico-copy", 16)}<span data-label>Copy SKILL.md</span></button>` + download + `</div></div></li><li><span class="skill-step-n" aria-hidden="true">3</span><div class="skill-step"><p class="skill-step-t">${runsHtml(t.run)}</p></div></li></ol></div>`;
     }).join("");
     const also = withoutNote(without);
-    return `<section class="${s.install}" data-skill-install data-scope="all" aria-labelledby="skill-install-h"><div class="${s.installHead}"><span class="skill-install-ico">${icon3("ico-kind-skill", 22)}</span><h2 id="skill-install-h">Install this skill</h2></div>` + chooser + panels + (also ? `<p class="${s.note} skill-without">${esc8(also)}</p>` : "") + `</section>`;
+    return `<section class="${s.install}" data-skill-install data-scope="all" aria-labelledby="skill-install-h"><div class="${s.installHead}"><span class="skill-install-ico">${icon3("ico-kind-skill", 22)}</span><h2 id="skill-install-h">Install this skill</h2></div>` + chooser + panels + (also ? `<p class="${s.note} skill-without">${esc9(also)}</p>` : "") + `</section>`;
   }
   function wireSkillPage(root = document, storage = globalThis.localStorage) {
     const box = root.querySelector("[data-skill-install]");
@@ -20213,7 +20233,7 @@ ${SKILL_BOX_CSS}`;
     const words = L2 === "below" || L2 === "first" || L2 === "compact" || L2 === "text";
     return { line: words, button: words, icon: words, link: L2 !== "html", image: L2 === "below" || L2 === "first" || L2 === "compact" || L2 === "image", html: L2 === "html" };
   }
-  var esc9 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  var esc10 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   var ARROW = '<svg class="pcta-ar" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function destinationHost(destination) {
     try {
@@ -20225,31 +20245,31 @@ ${SKILL_BOX_CSS}`;
   function renderCtaCard(cta, { image = null, preview = false, href: hrefOverride = null } = {}) {
     const L2 = ctaLayoutOf(cta);
     const uses = layoutUses(L2);
-    const href = esc9(hrefOverride || cta?.destination);
+    const href = esc10(hrefOverride || cta?.destination);
     const linkOpen = (cls, extra = "") => preview ? `<span class="${cls}" role="link"${extra}>` : `<a class="${cls}" href="${href}" target="_blank" rel="sponsored nofollow noopener"${extra}>`;
     const linkClose = preview ? "</span>" : "</a>";
     const dim = (k, v2) => Number.isInteger(v2) && v2 > 0 ? ` ${k}="${v2}"` : "";
-    const img = (alt) => image && image.url ? `<img src="${esc9(image.url)}" alt="${esc9(alt)}"${dim("width", image.width)}${dim("height", image.height)} loading="lazy" decoding="async">` : '<span class="pcta-ph">No image yet</span>';
+    const img = (alt) => image && image.url ? `<img src="${esc10(image.url)}" alt="${esc10(alt)}"${dim("width", image.width)}${dim("height", image.height)} loading="lazy" decoding="async">` : '<span class="pcta-ph">No image yet</span>';
     if (L2 === "image") {
-      return `${linkOpen("pcta-io", ` aria-label="${esc9(cta?.label)}"`)}<span class="pcta-io-img">${img(cta?.label)}</span><span class="pcta-io-foot"><span>${esc9(destinationHost(cta?.destination))}</span>${ARROW}</span>${linkClose}`;
+      return `${linkOpen("pcta-io", ` aria-label="${esc10(cta?.label)}"`)}<span class="pcta-io-img">${img(cta?.label)}</span><span class="pcta-io-foot"><span>${esc10(destinationHost(cta?.destination))}</span>${ARROW}</span>${linkClose}`;
     }
     const parts = [];
     if (L2 === "first") parts.push(`<div class="pcta-media pcta-top">${img("")}</div>`);
-    if (L2 === "compact") parts.push(`<div class="pcta-cmp"><div class="pcta-cmp-img">${img("")}</div><div><p class="pcta-eyebrow">${esc9(cta?.label)}</p><p class="pcta-line">${esc9(cta?.line)}</p></div></div>`);
+    if (L2 === "compact") parts.push(`<div class="pcta-cmp"><div class="pcta-cmp-img">${img("")}</div><div><p class="pcta-eyebrow">${esc10(cta?.label)}</p><p class="pcta-line">${esc10(cta?.line)}</p></div></div>`);
     const showTitle = L2 === "below" || L2 === "first" || L2 === "text" || L2 === "html" && cta?.showTitle !== false;
-    if (showTitle) parts.push(`<p class="pcta-eyebrow">${esc9(cta?.label)}</p>`);
-    if (L2 === "below" || L2 === "first" || L2 === "text") parts.push(`<p class="pcta-line">${esc9(cta?.line)}</p>`);
+    if (showTitle) parts.push(`<p class="pcta-eyebrow">${esc10(cta?.label)}</p>`);
+    if (L2 === "below" || L2 === "first" || L2 === "text") parts.push(`<p class="pcta-line">${esc10(cta?.line)}</p>`);
     if (L2 === "below") parts.push(`<div class="pcta-media">${img("")}</div>`);
     if (L2 === "html") {
       const cls = showTitle ? "pcta-html" : "pcta-html pcta-flush";
       if (preview) {
-        const hosts = (Array.isArray(cta?.hosts) ? cta.hosts : []).map((h) => `<span class="pcta-host">loads from ${esc9(h)}</span>`).join("");
+        const hosts = (Array.isArray(cta?.hosts) ? cta.hosts : []).map((h) => `<span class="pcta-host">loads from ${esc10(h)}</span>`).join("");
         parts.push(`<div class="${cls}"><div class="pcta-notice"><strong>Partner code runs on the live page</strong><span>Scripts do not run in this preview.</span>${hosts}</div></div>`);
       } else {
         parts.push(`<div class="${cls}">${String(cta?.html ?? "")}</div>`);
       }
     }
-    if (uses.button) parts.push(`${linkOpen("pcta-btn")}${cta?.icon ? iconSvg(cta.icon, "pcta-ic") : ""}<span>${esc9(cta?.button)}</span>${ARROW}${linkClose}`);
+    if (uses.button) parts.push(`${linkOpen("pcta-btn")}${cta?.icon ? iconSvg(cta.icon, "pcta-ic") : ""}<span>${esc10(cta?.button)}</span>${ARROW}${linkClose}`);
     return parts.join("");
   }
   var CTA_CARD_CSS = `
@@ -20686,7 +20706,7 @@ ${SKILL_BOX_CSS}`;
   }
 
   // client-ui/src/cta-manager-view.mjs
-  var esc10 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  var esc11 = (v2) => String(v2 ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   var SVG = {
     back: '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
     upload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
@@ -20709,23 +20729,23 @@ ${SKILL_BOX_CSS}`;
     return `<div class="${cls}" style="${dark ? CTA_TOKENS.dark : CTA_TOKENS.light}">${renderCtaCard(card, { image, preview: true })}</div>`;
   }
   var loadingView = () => '<div class="mgr"><p class="hint">Loading call-to-actions&hellip;</p></div>';
-  var failedView = (problem) => `<div class="mgr"><p class="msg bad">Could not load the call-to-actions (${esc10(problem)}).</p>
+  var failedView = (problem) => `<div class="mgr"><p class="msg bad">Could not load the call-to-actions (${esc11(problem)}).</p>
   <button class="lk" type="button" data-act="retry">Try again</button></div>`;
   function listView({ rows, msg = "", msgBad = false, dark = false }) {
     const items = rows.map(({ cta: c, image, busy, clicks = null }) => {
       const on = c.enabled === true;
       const n = Array.isArray(c.items) ? c.items.length : 0;
-      return `<li class="${on ? "c" : "c off"}" data-cta="${esc10(c.id)}">
+      return `<li class="${on ? "c" : "c off"}" data-cta="${esc11(c.id)}">
       <div class="thumb"><div class="thumb-in">${cardPreview(c, { image, dark })}</div></div>
       <div class="meta">
-        <div class="top"><span class="label">${esc10(c.label || c.id)}</span><span class="${on ? "badge on" : "badge"}">${on ? "Enabled" : "Disabled"}</span><span class="badge">${esc10(CTA_LAYOUT_NAMES[c.layout] || CTA_LAYOUT_NAMES.text)}</span></div>
-        <p class="line">${esc10(rowSummary(c))}</p>
-        <p class="sub mono">${esc10(c.partner || "no partner")} · on ${plural2(n)}</p>
-        ${clicks ? `<p class="sub mono tracked">${esc10(clicks)}</p>` : ""}
+        <div class="top"><span class="label">${esc11(c.label || c.id)}</span><span class="${on ? "badge on" : "badge"}">${on ? "Enabled" : "Disabled"}</span><span class="badge">${esc11(CTA_LAYOUT_NAMES[c.layout] || CTA_LAYOUT_NAMES.text)}</span></div>
+        <p class="line">${esc11(rowSummary(c))}</p>
+        <p class="sub mono">${esc11(c.partner || "no partner")} · on ${plural2(n)}</p>
+        ${clicks ? `<p class="sub mono tracked">${esc11(clicks)}</p>` : ""}
       </div>
       <div class="acts-r">
-        <button class="lk" type="button" data-act="edit" data-id="${esc10(c.id)}"${busy ? " disabled" : ""}>Edit</button>
-        <button class="lk" type="button" data-act="toggle" data-id="${esc10(c.id)}"${busy ? " disabled" : ""}>${busy ? "Saving…" : on ? "Disable" : "Enable"}</button>
+        <button class="lk" type="button" data-act="edit" data-id="${esc11(c.id)}"${busy ? " disabled" : ""}>Edit</button>
+        <button class="lk" type="button" data-act="toggle" data-id="${esc11(c.id)}"${busy ? " disabled" : ""}>${busy ? "Saving…" : on ? "Disable" : "Enable"}</button>
       </div>
     </li>`;
     }).join("");
@@ -20734,7 +20754,7 @@ ${SKILL_BOX_CSS}`;
       <p class="hint">Partner cards in the sidebar of articles, prompts, projects and shares. Each change opens a pull request that merges on its own. Disable a card to retire it.</p>
       <button class="btn" type="button" data-act="new">New call-to-action</button>
     </div>
-    ${msg ? `<p class="${msgBad ? "msg bad" : "msg"}">${esc10(msg)}</p>` : ""}
+    ${msg ? `<p class="${msgBad ? "msg bad" : "msg"}">${esc11(msg)}</p>` : ""}
     <ul class="list">${items || '<li class="empty">No call-to-actions yet.</li>'}</ul>
   </div>`;
   }
@@ -20743,13 +20763,13 @@ ${SKILL_BOX_CSS}`;
   function field(st2, k, label, { wide = false, area = false, placeholder = "" } = {}) {
     const err = shownError(st2, k);
     const cls = `fld${wide ? " wide" : ""}${err ? " err" : ""}`;
-    const control = area ? `<textarea data-f="${k}" placeholder="${esc10(placeholder)}">${esc10(st2.d[k])}</textarea>` : `<input type="text" data-f="${k}" value="${esc10(st2.d[k])}" placeholder="${esc10(placeholder)}">`;
-    return `<label class="${cls}" data-fld="${k}">${label}${control}<span class="et" data-err="${k}"${err ? "" : " hidden"}>${esc10(err)}</span></label>`;
+    const control = area ? `<textarea data-f="${k}" placeholder="${esc11(placeholder)}">${esc11(st2.d[k])}</textarea>` : `<input type="text" data-f="${k}" value="${esc11(st2.d[k])}" placeholder="${esc11(placeholder)}">`;
+    return `<label class="${cls}" data-fld="${k}">${label}${control}<span class="et" data-err="${k}"${err ? "" : " hidden"}>${esc11(err)}</span></label>`;
   }
   function layoutSection(st2) {
     const tiles = CTA_LAYOUTS.map((k) => `<button class="${st2.d.layout === k ? "tile on" : "tile"}" type="button" data-act="layout" data-layout="${k}" aria-pressed="${st2.d.layout === k}">
-    ${SKETCH[k]}<div><p class="tile-n">${esc10(CTA_LAYOUT_NAMES[k])}</p><p class="tile-d">${esc10(LAYOUT_TILE_TEXT[k])}</p></div></button>`).join("");
-    return `<div class="sec"><div class="sec-h"><h4>Layout</h4><span class="hint">${esc10(LAYOUT_HINT[st2.d.layout])}</span></div><div class="tiles">${tiles}</div></div>`;
+    ${SKETCH[k]}<div><p class="tile-n">${esc11(CTA_LAYOUT_NAMES[k])}</p><p class="tile-d">${esc11(LAYOUT_TILE_TEXT[k])}</p></div></button>`).join("");
+    return `<div class="sec"><div class="sec-h"><h4>Layout</h4><span class="hint">${esc11(LAYOUT_HINT[st2.d.layout])}</span></div><div class="tiles">${tiles}</div></div>`;
   }
   function wordsSection(st2) {
     const u = layoutUses(st2.d.layout);
@@ -20760,7 +20780,7 @@ ${SKILL_BOX_CSS}`;
     ${u.line ? field(st2, "line", "Sentence", { wide: true, area: true, placeholder: "The one sentence the card shows" }) : ""}
     ${u.button ? field(st2, "button", "Button text", { placeholder: "Get the book on Amazon" }) : ""}
     ${u.link ? field(st2, "destination", "Link", { placeholder: "https://www.amazon.com/dp/...?tag=..." }) : ""}
-    <label class="fld wide">Note<textarea data-f="note" placeholder="Where the link came from, whose referral tag it carries">${esc10(st2.d.note)}</textarea></label>
+    <label class="fld wide">Note<textarea data-f="note" placeholder="Where the link came from, whose referral tag it carries">${esc11(st2.d.note)}</textarea></label>
     <label class="check fld wide"><input type="checkbox" data-f="enabled"${st2.d.enabled ? " checked" : ""}> Enabled: show this card on its pages</label>
   </div></div>`;
   }
@@ -20780,8 +20800,8 @@ ${SKILL_BOX_CSS}`;
       const dims = img.width && img.height ? ` · ${img.width} × ${img.height}` : "";
       const size = img.bytes ? ` · ${Math.max(1, Math.round(img.bytes / 1024))} KB` : "";
       body = `<div class="imgrow">
-      ${img.url ? `<img src="${esc10(img.url)}" alt="" data-stored-img>` : ""}
-      <div class="imgmeta"><p class="imgname">${esc10(name)}</p>
+      ${img.url ? `<img src="${esc11(img.url)}" alt="" data-stored-img>` : ""}
+      <div class="imgmeta"><p class="imgname">${esc11(name)}</p>
         <p class="imginfo"><span data-region="imginfo">WebP${dims}${size}</span></p>
         <p class="imginfo"><span class="shield">${SVG.shield}Camera and location data removed</span></p></div>
       <div class="acts-r"><label class="lk pick-file">Replace<input type="file" accept="${ACCEPT}" data-file></label>
@@ -20789,24 +20809,24 @@ ${SKILL_BOX_CSS}`;
     </div>`;
     }
     return `${body}${st2.imageWork ? '<p class="imgwork">Preparing the image…</p>' : ""}
-    <p class="et" style="margin-top: 6px" data-err="image"${err ? "" : " hidden"}>${esc10(err)}</p>
-    ${st2.imageMsg ? `<p class="et" style="margin-top: 6px">${esc10(st2.imageMsg)}</p>` : ""}`;
+    <p class="et" style="margin-top: 6px" data-err="image"${err ? "" : " hidden"}>${esc11(err)}</p>
+    ${st2.imageMsg ? `<p class="et" style="margin-top: 6px">${esc11(st2.imageMsg)}</p>` : ""}`;
   }
   function iconResults(st2) {
     const ic3 = st2.icons;
-    if (ic3.status === "failed") return `<p class="ip-count">Could not load the icon library (${esc10(ic3.problem)}).</p><button class="lk" type="button" data-act="icons-retry">Try again</button>`;
+    if (ic3.status === "failed") return `<p class="ip-count">Could not load the icon library (${esc11(ic3.problem)}).</p><button class="lk" type="button" data-act="icons-retry">Try again</button>`;
     if (ic3.status !== "ready") return '<p class="ip-count">Loading icons…</p>';
     const q2 = st2.iconQuery.trim();
     const count2 = !q2 ? `${ic3.total.toLocaleString("en-US")} icons` : ic3.total === 0 ? "No icons match." : ic3.total === 1 ? "1 icon matches" : `${ic3.total.toLocaleString("en-US")} icons match`;
     const sel = st2.d.icon;
-    const cells = ic3.results.map((i, n) => `<button class="${sel && sel.name === i.name && sel.set === i.set ? "ic-cell on" : "ic-cell"}" type="button" data-act="icon" data-i="${n}" title="${esc10(`${i.name}, ${i.set}`)}">${iconSvg(i)}<span>${esc10(i.name)}</span></button>`).join("");
+    const cells = ic3.results.map((i, n) => `<button class="${sel && sel.name === i.name && sel.set === i.set ? "ic-cell on" : "ic-cell"}" type="button" data-act="icon" data-i="${n}" title="${esc11(`${i.name}, ${i.set}`)}">${iconSvg(i)}<span>${esc11(i.name)}</span></button>`).join("");
     return `<p class="ip-count">${count2}</p><div class="ip-grid">${cells}</div>`;
   }
   function iconSection(st2) {
     const sel = st2.d.icon;
-    const chips = st2.icons.status === "ready" ? [{ id: "", name: "All" }, ...st2.icons.sets].map((s) => `<button class="${st2.iconSet === s.id ? "chip on" : "chip"}" type="button" data-act="icon-set" data-set="${esc10(s.id)}">${esc10(s.name)}</button>`).join("") : "";
+    const chips = st2.icons.status === "ready" ? [{ id: "", name: "All" }, ...st2.icons.sets].map((s) => `<button class="${st2.iconSet === s.id ? "chip on" : "chip"}" type="button" data-act="icon-set" data-set="${esc11(s.id)}">${esc11(s.name)}</button>`).join("") : "";
     const pop = st2.pickerOpen ? `<div class="ip-pop">
-      <label class="srch">${SVG.search}<input type="text" data-q="icons" value="${esc10(st2.iconQuery)}" placeholder="Search about 50,000 icons, for example amazon" aria-label="Search icons"></label>
+      <label class="srch">${SVG.search}<input type="text" data-q="icons" value="${esc11(st2.iconQuery)}" placeholder="Search about 50,000 icons, for example amazon" aria-label="Search icons"></label>
       <div class="chips">${chips}</div>
       <div data-region="icons">${iconResults(st2)}</div>
     </div>` : "";
@@ -20814,46 +20834,46 @@ ${SKILL_BOX_CSS}`;
     <div class="ip-row">
       <button class="${st2.pickerOpen ? "ip-trig open" : "ip-trig"}" type="button" data-act="picker" aria-expanded="${st2.pickerOpen}">
         <span class="ip-sw">${sel ? iconSvg(sel) : ""}</span>
-        <span class="ip-name"><b>${esc10(sel ? sel.name : "Choose an icon")}</b><span>${esc10(sel ? sel.set : "No icon on the button")}</span></span>${SVG.chev}
+        <span class="ip-name"><b>${esc11(sel ? sel.name : "Choose an icon")}</b><span>${esc11(sel ? sel.set : "No icon on the button")}</span></span>${SVG.chev}
       </button>
       ${sel ? '<button class="lk" type="button" data-act="clear-icon">No icon</button>' : ""}
     </div>${pop}</div>`;
   }
   function foundLine(found) {
     if (!found.length) return "";
-    return `<div class="found">Found in the code: ${found.map((h) => `<span class="mono">${esc10(h)}</span><button class="lk" type="button" data-act="host-allow" data-host="${esc10(h)}">Allow</button>`).join("")}</div>`;
+    return `<div class="found">Found in the code: ${found.map((h) => `<span class="mono">${esc11(h)}</span><button class="lk" type="button" data-act="host-allow" data-host="${esc11(h)}">Allow</button>`).join("")}</div>`;
   }
   function htmlSection(st2, found) {
     const d = st2.d;
-    const hosts = d.hosts.length ? `<ul class="hosts">${d.hosts.map((h) => `<li class="host"><span class="mono">${esc10(h)}</span><button class="lk danger" type="button" data-act="host-remove" data-host="${esc10(h)}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">None. Code that loads from another site will be blocked.</p>';
+    const hosts = d.hosts.length ? `<ul class="hosts">${d.hosts.map((h) => `<li class="host"><span class="mono">${esc11(h)}</span><button class="lk danger" type="button" data-act="host-remove" data-host="${esc11(h)}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">None. Code that loads from another site will be blocked.</p>';
     const err = shownError(st2, "html");
     return `<div class="sec"><div class="sec-h"><h4>HTML block</h4></div>
     <div class="warnbox">${SVG.warn}<span><b>This code runs on every page this card is on (<span data-count>${plural2(d.items.length)}</span>).</b> Scripts run for every visitor to those pages, so a mistake here affects all of them.</span></div>
     <div class="form" style="margin-top: 14px">
       <label class="check fld wide"><input type="checkbox" data-f="showTitle"${d.showTitle ? " checked" : ""}> Show the title above the code</label>
       <label class="${err ? "fld wide err" : "fld wide"}" data-fld="html">Partner code
-        <textarea class="code" data-f="html" spellcheck="false" placeholder="Paste the partner's HTML, including any script tags">${esc10(d.html)}</textarea>
-        <span class="et" data-err="html"${err ? "" : " hidden"}>${esc10(err)}</span></label>
+        <textarea class="code" data-f="html" spellcheck="false" placeholder="Paste the partner's HTML, including any script tags">${esc11(d.html)}</textarea>
+        <span class="et" data-err="html"${err ? "" : " hidden"}>${esc11(err)}</span></label>
     </div>
     <div style="margin-top: 16px">
       <div class="sec-h" style="margin-bottom: 8px"><h4>Outside addresses</h4><span class="hint">Only these load, and only on this card's pages.</span></div>
       ${hosts}
       <div data-region="found">${foundLine(found)}</div>
-      <div class="hostadd"><input type="text" data-q="host" value="${esc10(st2.hostDraft)}" placeholder="https://widgets.partner.com" aria-label="Outside address"><button class="lk" type="button" data-act="host-add">Add</button></div>
-      <p class="et" style="margin-top: 6px" data-region="hosterr"${st2.hostErr ? "" : " hidden"}>${esc10(st2.hostErr)}</p>
+      <div class="hostadd"><input type="text" data-q="host" value="${esc11(st2.hostDraft)}" placeholder="https://widgets.partner.com" aria-label="Outside address"><button class="lk" type="button" data-act="host-add">Add</button></div>
+      <p class="et" style="margin-top: 6px" data-region="hosterr"${st2.hostErr ? "" : " hidden"}>${esc11(st2.hostErr)}</p>
     </div></div>`;
   }
   function candidateList(st2) {
     if (!st2.pageQuery.trim()) return "";
     if (!st2.cands.length) return '<p class="empty">No pages match.</p>';
-    return `<ul class="results">${st2.cands.map((c, n) => `<li><button class="res" type="button" data-act="page-add" data-i="${n}"><span class="ty">${esc10(TYPE_LABEL4[c.type] || c.type)}</span><span>${esc10(c.title)}</span><span class="add">Add</span></button></li>`).join("")}</ul>`;
+    return `<ul class="results">${st2.cands.map((c, n) => `<li><button class="res" type="button" data-act="page-add" data-i="${n}"><span class="ty">${esc11(TYPE_LABEL4[c.type] || c.type)}</span><span>${esc11(c.title)}</span><span class="add">Add</span></button></li>`).join("")}</ul>`;
   }
   function pagesSection(st2) {
     const d = st2.d;
-    const assigned = d.items.length ? `<ul class="items">${d.items.map((it2, n) => `<li class="it"><span class="ty">${esc10(TYPE_LABEL4[it2.type] || it2.type)}</span><span class="t">${esc10(st2.titleOf(it2))}</span><button class="lk danger" type="button" data-act="page-remove" data-i="${n}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">Not on any page yet.</p>';
+    const assigned = d.items.length ? `<ul class="items">${d.items.map((it2, n) => `<li class="it"><span class="ty">${esc11(TYPE_LABEL4[it2.type] || it2.type)}</span><span class="t">${esc11(st2.titleOf(it2))}</span><button class="lk danger" type="button" data-act="page-remove" data-i="${n}">Remove</button></li>`).join("")}</ul>` : '<p class="empty">Not on any page yet.</p>';
     return `<div class="sec"><div class="sec-h"><h4>Pages showing this card</h4><span class="hint" data-count>${plural2(d.items.length)}</span></div>
     ${assigned}
-    <label class="srch">${SVG.search}<input type="text" data-q="pages" value="${esc10(st2.pageQuery)}" placeholder="Add a page: search articles, prompts, projects and shares" aria-label="Search pages"></label>
+    <label class="srch">${SVG.search}<input type="text" data-q="pages" value="${esc11(st2.pageQuery)}" placeholder="Add a page: search articles, prompts, projects and shares" aria-label="Search pages"></label>
     <div data-region="cands">${candidateList(st2)}</div></div>`;
   }
   function previewCard(st2) {
@@ -20883,7 +20903,7 @@ ${SKILL_BOX_CSS}`;
       <div class="segs">${seg2(!st2.pvPhone, "pv-side", "Sidebar")}${seg2(st2.pvPhone, "pv-phone", "Phone")}</div>
     </div>
     <div class="${st2.pvDark ? "pv-stage dk" : "pv-stage"}" data-region="stage">${previewCard(st2)}</div>
-    <p class="pv-note" data-region="pvnote">${esc10(previewNote(st2.d))}</p>
+    <p class="pv-note" data-region="pvnote">${esc11(previewNote(st2.d))}</p>
   </aside>`;
   }
   function editorView(st2, found = []) {
@@ -20891,11 +20911,11 @@ ${SKILL_BOX_CSS}`;
     return `<div class="mgr">
     <div class="ed-head">
       <button class="lk" type="button" data-act="back">${SVG.back}All call-to-actions</button>
-      <h3 class="ed-title" data-region="title">${esc10(editTitle(st2))}</h3>
+      <h3 class="ed-title" data-region="title">${esc11(editTitle(st2))}</h3>
       <div class="acts-r"><button class="lk" type="button" data-act="back">Cancel</button>
         <button class="btn" type="button" data-act="save"${st2.saving ? " disabled" : ""}>${st2.saving ? "Saving…" : st2.isNew ? "Add call-to-action" : "Save"}</button></div>
     </div>
-    <p class="${st2.msgKind === "err" || st2.msgKind === "server" ? "msg bad" : "msg"}" data-region="banner"${st2.msg ? "" : " hidden"}>${esc10(st2.msg)}</p>
+    <p class="${st2.msgKind === "err" || st2.msgKind === "server" ? "msg bad" : "msg"}" data-region="banner"${st2.msg ? "" : " hidden"}>${esc11(st2.msg)}</p>
     <div class="ed-grid">
       <div class="ed-form">
         ${layoutSection(st2)}
@@ -23008,9 +23028,9 @@ ${SKILL_BOX_CSS}`;
   }
   var CLIP_LINES = 8;
   function codeBlockPlan(lineCount) {
-    const lines3 = Number.isFinite(lineCount) ? lineCount : 0;
-    const clip = lines3 > CLIP_LINES + 1;
-    return { clip, copy: true, moreLabel: clip ? `Show more (${lines3} lines)` : null, lessLabel: clip ? "Show less" : null };
+    const lines4 = Number.isFinite(lineCount) ? lineCount : 0;
+    const clip = lines4 > CLIP_LINES + 1;
+    return { clip, copy: true, moreLabel: clip ? `Show more (${lines4} lines)` : null, lessLabel: clip ? "Show less" : null };
   }
   var PROSE = `
   ${EMBED_POSTER_CSS}
@@ -23125,8 +23145,8 @@ ${SKILL_BOX_CSS}`;
       const doc = this.root?.ownerDocument || (typeof document !== "undefined" ? document : null);
       if (!doc) return;
       for (const pre of this.$$(".unlocked pre")) {
-        const lines3 = (pre.textContent || "").replace(/\n$/, "").split("\n").length;
-        const plan = codeBlockPlan(lines3);
+        const lines4 = (pre.textContent || "").replace(/\n$/, "").split("\n").length;
+        const plan = codeBlockPlan(lines4);
         const clip = doc.createElement("div");
         clip.className = plan.clip ? "codeclip collapsed" : "codeclip";
         const inner = doc.createElement("div");

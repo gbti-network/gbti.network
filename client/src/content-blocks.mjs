@@ -11,8 +11,9 @@ import { AUDIO_PROVIDERS, PROVIDER_NAMES, DEFAULT_LINK_LABELS, audioEmbed, embed
 import { renderCards, cardsToMarkdown, cardsWarnings, cardsCss } from './content-cards.mjs'; // sow-497: ```cards
 import { renderRow, rowToMarkdown, rowWarnings, rowCss } from './content-row.mjs'; // sow-506: ```row
 import { renderBars, barsToMarkdown, barsWarnings, barsCss } from './content-bars.mjs'; // sow-504: ```bars
+import { renderFootnotes, footnotesToMarkdown, footnotesWarnings } from './content-footnotes.mjs'; // sow-513: ```footnotes
 
-export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars', 'row']; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504; row: sow-506
+export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars', 'row', 'footnotes']; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504; row: sow-506; footnotes: sow-513
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lines = (body) => String(body ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -387,6 +388,7 @@ export function renderDataBlock(name, body, meta = '', opts = {}) {
   if (name === 'cards') return renderCards(body, meta);
   if (name === 'row') return renderRow(body);
   if (name === 'bars') return renderBars(body);
+  if (name === 'footnotes') return renderFootnotes(body);
   if (name === 'tags') {
     const { tags } = parseTags(body);
     if (!tags.length) return null;
@@ -442,6 +444,7 @@ export function dataBlockToMarkdown(name, body, meta = '', opts = {}) {
   if (name === 'cards') return cardsToMarkdown(body, meta); // each card's picture, its linked name in bold, its meta
   if (name === 'row') return rowToMarkdown(body); // each picture on its own, then the caption in italics
   if (name === 'bars') return barsToMarkdown(body); // the caption, every row with its number, the note
+  if (name === 'footnotes') return footnotesToMarkdown(body); // the heading in bold, then each note
   if (name === 'tags') return parseTags(body).tags.map((t) => `_${t}_`).join(' · ');
   if (name === 'bar') {
     const b = parseBar(body);
@@ -570,6 +573,7 @@ export function checkComponentBlocks(md) {
     if (name === 'cards') for (const m of cardsWarnings(text, meta)) warn(m);
     if (name === 'row') for (const m of rowWarnings(text)) warn(m);
     if (name === 'bars') for (const m of barsWarnings(text, meta)) warn(m);
+    if (name === 'footnotes') for (const m of footnotesWarnings(text, meta, { rest: src.slice(j + 1).join('\n'), whole: md })) warn(m);
     i = j;
   }
   return out;

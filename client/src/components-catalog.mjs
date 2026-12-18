@@ -157,6 +157,14 @@ export const COMPONENTS = Object.freeze([
     renders: 'Site: a small raised number linking to the note in a list at the end, with a back link. Preview and reader: the same, showing the label as written. Cross-posts: the markdown as written.',
   },
   {
+    name: 'footnotes',
+    kind: 'fence',
+    purpose: 'Notes at the bottom with no numbers or markers in the text, for a piece the owner wants that way (a story, where a raised number would break the reading). Anything that cites sources claim by claim uses footnote instead. One note per line, with bold, italic, code and https links. Put it last in the body, and do not mix it with numbered [^1] notes, which would draw a second list.',
+    syntax: `${F}footnotes\n<one note per line>\n${F}`,
+    example: `${F}footnotes\nThis story is a retelling of a Chinese parable, inspired by [an English adaptation](https://example.com).\nIts dialogue is a creative addition.\n${F}`,
+    renders: 'Site, preview and reader: a small "Footnotes" heading over the notes in small type, exactly like numbered footnotes but with no numbers or back links. Cross-posts: "Footnotes" in bold, then each note as a paragraph.',
+  },
+  {
     name: 'captioned image',
     kind: 'markdown',
     purpose: 'An image with a caption under it: an image on its own line with the caption in quotes after the address. The caption is plain text, with no links, formatting, footnote markers or double quotes; cite a source in the paragraph above. The image layout words (see image layout) go after it in braces and apply to the image and caption together. Use the alt text to describe the picture and the caption to say why it is there.',

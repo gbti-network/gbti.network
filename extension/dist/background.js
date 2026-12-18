@@ -3812,14 +3812,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error51) {
-  const lines3 = [];
+  const lines4 = [];
   const issues = [...error51.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue2 of issues) {
-    lines3.push(`✖ ${issue2.message}`);
+    lines4.push(`✖ ${issue2.message}`);
     if (issue2.path?.length)
-      lines3.push(`  → at ${toDotPath(issue2.path)}`);
+      lines4.push(`  → at ${toDotPath(issue2.path)}`);
   }
-  return lines3.join("\n");
+  return lines4.join("\n");
 }
 
 // node_modules/zod/v4/core/parse.js
@@ -4637,9 +4637,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines3 = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines3.map((x) => x.length - x.trimStart().length));
-    const dedented = lines3.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines4 = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines4.map((x) => x.length - x.trimStart().length));
+    const dedented = lines4.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -4648,8 +4648,8 @@ var Doc = class {
     const F = Function;
     const args = this?.args;
     const content = this?.content ?? [``];
-    const lines3 = [...content.map((x) => `  ${x}`)];
-    return new F(...args, lines3.join("\n"));
+    const lines4 = [...content.map((x) => `  ${x}`)];
+    return new F(...args, lines4.join("\n"));
   }
 };
 
@@ -17331,17 +17331,17 @@ function cleanUrlsInProse(text) {
 function stripTrackingParamsInText(input) {
   const src = String(input ?? "");
   if (!src || !/https?:\/\//i.test(src)) return src;
-  const lines3 = src.split("\n");
+  const lines4 = src.split("\n");
   let fence = 0;
-  for (let i = 0; i < lines3.length; i++) {
-    const f = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines3[i]);
+  for (let i = 0; i < lines4.length; i++) {
+    const f = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines4[i]);
     if (f) {
       if (!fence) fence = f[1].length;
       else if (f[1].length >= fence && !f[2].trim()) fence = 0;
       continue;
     }
     if (fence) continue;
-    const line = lines3[i];
+    const line = lines4[i];
     if (!/https?:\/\//i.test(line)) continue;
     let out = "";
     let last = 0;
@@ -17352,9 +17352,9 @@ function stripTrackingParamsInText(input) {
       last = m.index + m[0].length;
     }
     out += cleanUrlsInProse(line.slice(last));
-    lines3[i] = out;
+    lines4[i] = out;
   }
-  return lines3.join("\n");
+  return lines4.join("\n");
 }
 
 // membership/share-category.mjs
@@ -18568,10 +18568,22 @@ function renderBars(body) {
   }).join("") + (b.note ? `<div class="gbti-bars-note">${esc4(b.note)}</div>` : "") + "</div>";
 }
 
-// client/src/content-blocks.mjs
-var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row"];
+// client/src/content-footnotes.mjs
 var esc5 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var lines2 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+var inlineMd = (escaped) => escaped.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+var FOOTNOTES_HEADING = "Footnotes";
+var parseFootnotes = (body) => lines2(body);
+function renderFootnotes(body) {
+  const notes = parseFootnotes(body);
+  if (!notes.length) return null;
+  return `<div class="md-footnotes"><h2>${FOOTNOTES_HEADING}</h2>${notes.map((n) => `<p>${inlineMd(esc5(n))}</p>`).join("")}</div>`;
+}
+
+// client/src/content-blocks.mjs
+var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row", "footnotes"];
+var esc6 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var lines3 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 function parsePercent(v) {
   const m = String(v ?? "").trim().match(/^(\d{1,3})\s*%$/);
   if (!m) return null;
@@ -18585,11 +18597,11 @@ function keyValue(line) {
   return { k: line.slice(0, i).trim(), v: line.slice(i + 1).trim() };
 }
 function parseTags(body) {
-  return { tags: lines2(body) };
+  return { tags: lines3(body) };
 }
 function parseBar(body) {
   const out = { label: "", value: null, raw: "", note: "", unknown: [] };
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "label") out.label = v;
@@ -18604,7 +18616,7 @@ function parseBar(body) {
 function parseFacts(body) {
   const rows = [];
   const bad = [];
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     if (!k) {
       bad.push(l);
@@ -18620,7 +18632,7 @@ function parseStats(body) {
   let caption = "";
   const stats = [];
   const bad = [];
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     if (k && k.toLowerCase() === "caption") {
       caption = v;
@@ -18635,7 +18647,7 @@ function parseStats(body) {
   return { caption, stats, bad };
 }
 function parseButton(body) {
-  const ls = lines2(body);
+  const ls = lines3(body);
   let label = ls[0] ?? "";
   let url2 = ls[1] ?? "";
   if (ls.length === 1 && label.includes("|")) [label, url2] = label.split("|").map((s) => s.trim());
@@ -18671,15 +18683,15 @@ function parseReveal(body, meta3 = "") {
   }
   return out;
 }
-var inlineMd = (escaped) => escaped.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+var inlineMd2 = (escaped) => escaped.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
 function revealBodyHtml(md) {
   const out = [];
   let para = [];
   let list = [];
   let blank = false;
   const flush = () => {
-    if (para.length) out.push(`<p>${para.map((l) => inlineMd(esc5(l))).join(" ")}</p>`);
-    if (list.length) out.push(`<ul>${list.map((it) => `<li>${inlineMd(esc5(it.text))}${it.sub.some((s) => s.trim()) ? revealBodyHtml(it.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
+    if (para.length) out.push(`<p>${para.map((l) => inlineMd2(esc6(l))).join(" ")}</p>`);
+    if (list.length) out.push(`<ul>${list.map((it) => `<li>${inlineMd2(esc6(it.text))}${it.sub.some((s) => s.trim()) ? revealBodyHtml(it.sub.join("\n")) : ""}</li>`).join("")}</ul>`);
     para = [];
     list = [];
   };
@@ -18731,7 +18743,7 @@ function parseFaq(body) {
 var FAQ_OPEN = '<div class="gbti-faq">';
 var FAQ_ITEM_CLOSE = "</div></details>";
 var FAQ_CLOSE = "</div>";
-var faqItemOpen = (q) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd(esc5(q))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
+var faqItemOpen = (q) => `<details class="gbti-faq-item"><summary class="gbti-faq-q"><span class="gbti-faq-q-text">${inlineMd2(esc6(q))}</span><span class="gbti-faq-icon"></span></summary><div class="gbti-faq-a">`;
 function renderFaq(body, answerHtml) {
   const items = parseFaq(body).items.filter((it) => it.q);
   if (!items.length) return null;
@@ -18768,7 +18780,7 @@ function parseAudio(body, meta3 = "") {
     linkBad: "",
     linkLabel: ""
   };
-  for (const l of lines2(body)) {
+  for (const l of lines3(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "length") out.length = v;
@@ -18813,12 +18825,12 @@ var EMBED_ALLOW = {
 var APPLE_SANDBOX = "allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation";
 function renderAudio(body, meta3, { origin = "", audioBase = null, relativeAudio = false } = {}) {
   const a = parseAudio(body, meta3);
-  const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc5(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc5(a.length)}</span>` : "") + "</div>";
-  const link = a.link ? `<a class="gbti-audio-link" href="${esc5(a.link)}" target="_blank" rel="noopener nofollow">${esc5(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
+  const head = `<div class="gbti-audio-head"><span class="gbti-audio-label">${esc6(a.label)}</span>` + (a.length ? ` <span class="gbti-audio-length">${esc6(a.length)}</span>` : "") + "</div>";
+  const link = a.link ? `<a class="gbti-audio-link" href="${esc6(a.link)}" target="_blank" rel="noopener nofollow">${esc6(audioLinkLabel(a.link, a.linkLabel))}</a>` : "";
   if (a.embed) {
     const e = a.embed;
     const size = e.height > 200 ? `gbti-audio-embed-${e.provider}-tall` : `gbti-audio-embed-${e.provider}`;
-    return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc5(e.src)}" title="${esc5(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
+    return `<div class="gbti-audio">${head}<div class="gbti-audio-embed ${size}"><iframe src="${esc6(e.src)}" title="${esc6(`${PROVIDER_NAMES[e.provider]} player: ${a.label}`)}" loading="lazy" allow="${EMBED_ALLOW[e.provider]}"` + (e.provider === "apple" ? ` sandbox="${APPLE_SANDBOX}"` : "") + `></iframe></div>${link}</div>`;
   }
   if (!a.sources.length) return null;
   const served = a.sources.map((x) => {
@@ -18826,7 +18838,7 @@ function renderAudio(body, meta3, { origin = "", audioBase = null, relativeAudio
     return { ...x, url: path ? origin + path : relativeAudio ? x.src : null };
   }).filter((x) => x.url);
   if (!served.length) return `<div class="gbti-audio">${head}${link}</div>`;
-  return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc5(a.label)}">` + served.map((x) => `<source src="${esc5(x.url)}" type="${esc5(x.type)}">`).join("") + `</audio>${link}</div>`;
+  return `<div class="gbti-audio${a.style === "card" ? " gbti-audio-card" : ""}">${head}<audio class="gbti-audio-player" controls preload="none" aria-label="${esc6(a.label)}">` + served.map((x) => `<source src="${esc6(x.url)}" type="${esc6(x.type)}">`).join("") + `</audio>${link}</div>`;
 }
 function weightWidths(weights) {
   const total = weights.reduce((a, w) => a + w.n, 0) || 1;
@@ -18841,11 +18853,11 @@ function renderReveal(body, meta3) {
   let top = "";
   if (r.weights && r.weights.length <= REVEAL_MAX_PARTS) {
     const ws = weightWidths(r.weights);
-    top += '<div class="gbti-reveal-weights">' + r.weights.map((w, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc5(w.name)}</span> <span class="gbti-reveal-pct">${w.n}%</span></span>`).join(" ") + "</div>";
-  } else if (r.weightsRaw) top += `<p>${esc5(r.weightsRaw)}</p>`;
-  if (r.note) top += `<div class="gbti-reveal-note">${inlineMd(esc5(r.note))}</div>`;
+    top += '<div class="gbti-reveal-weights">' + r.weights.map((w, i) => `<span class="gbti-reveal-seg gbti-reveal-seg-${i + 1} gbti-bar-w-${ws[i]}"></span>`).join("") + '</div><div class="gbti-reveal-legend">' + r.weights.map((w, i) => `<span class="gbti-reveal-key"><span class="gbti-reveal-swatch gbti-reveal-seg-${i + 1}"></span><span class="gbti-reveal-name">${esc6(w.name)}</span> <span class="gbti-reveal-pct">${w.n}%</span></span>`).join(" ") + "</div>";
+  } else if (r.weightsRaw) top += `<p>${esc6(r.weightsRaw)}</p>`;
+  if (r.note) top += `<div class="gbti-reveal-note">${inlineMd2(esc6(r.note))}</div>`;
   if (!r.body) return `<div class="gbti-reveal">${top}</div>`;
-  return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc5(r.label)}</span><span class="gbti-reveal-hide">${esc5(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
+  return `<div class="gbti-reveal">${top}<details class="gbti-reveal-more"><summary class="gbti-reveal-toggle"><span class="gbti-reveal-chev"></span><span class="gbti-reveal-show">${esc6(r.label)}</span><span class="gbti-reveal-hide">${esc6(hide)}</span></summary><div class="gbti-reveal-body">${revealBodyHtml(r.body)}</div></details></div>`;
 }
 function renderDataBlock(name, body, meta3 = "", opts = {}) {
   if (name === "reveal") return renderReveal(body, meta3);
@@ -18854,31 +18866,32 @@ function renderDataBlock(name, body, meta3 = "", opts = {}) {
   if (name === "cards") return renderCards(body, meta3);
   if (name === "row") return renderRow(body);
   if (name === "bars") return renderBars(body);
+  if (name === "footnotes") return renderFootnotes(body);
   if (name === "tags") {
     const { tags } = parseTags(body);
     if (!tags.length) return null;
-    return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc5(t)}</span>`).join("")}</div>`;
+    return `<div class="gbti-tags">${tags.map((t, i) => `<span class="gbti-tag${i === 0 ? " gbti-tag-primary" : ""}">${esc6(t)}</span>`).join("")}</div>`;
   }
   if (name === "bar") {
     const b = parseBar(body);
-    if (b.value == null) return b.label || b.note ? `<p>${esc5([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
-    return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc5(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc5(b.note)}</div>` : "") + "</div>";
+    if (b.value == null) return b.label || b.note ? `<p>${esc6([b.label, b.raw, b.note].filter(Boolean).join(" · "))}</p>` : null;
+    return `<div class="gbti-bar"><div class="gbti-bar-head"><span class="gbti-bar-label">${esc6(b.label)}</span><span class="gbti-bar-value">${b.value}%</span></div><span class="gbti-bar-track"><span class="gbti-bar-fill gbti-bar-w-${b.value}"></span></span>` + (b.note ? `<div class="gbti-bar-note">${esc6(b.note)}</div>` : "") + "</div>";
   }
   if (name === "facts") {
     const { rows } = parseFacts(body);
     if (!rows.length) return null;
-    return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc5(r.k)}</dt><dd><span>${esc5(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
+    return `<dl class="gbti-facts">${rows.map((r) => `<div class="gbti-fact"><dt>${esc6(r.k)}</dt><dd><span>${esc6(r.v)}</span>` + (r.bar != null ? `<span class="gbti-bar-track gbti-bar-mini"><span class="gbti-bar-fill gbti-bar-w-${r.bar}"></span></span>` : "") + "</dd></div>").join("")}</dl>`;
   }
   if (name === "button") {
     const b = parseButton(body);
     if (!b.label) return null;
     const cls = String(meta3).trim() === "primary" ? "gbti-button gbti-button-primary" : "gbti-button";
-    return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc5(b.url)}">${esc5(b.label)}</a></div>` : `<p>${esc5(b.label)}</p>`;
+    return b.url ? `<div class="gbti-button-row"><a class="${cls}" href="${esc6(b.url)}">${esc6(b.label)}</a></div>` : `<p>${esc6(b.label)}</p>`;
   }
   if (name === "stats") {
     const s = parseStats(body);
     if (!s.stats.length) return null;
-    return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc5(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc5(x.value)}</span> <span class="gbti-stat-label">${esc5(x.label)}</span></div>`).join(" ")}</div></div>`;
+    return '<div class="gbti-stats">' + (s.caption ? `<div class="gbti-stats-caption">${esc6(s.caption)}</div>` : "") + `<div class="gbti-stats-row">${s.stats.map((x) => `<div class="gbti-stat"><span class="gbti-stat-value">${esc6(x.value)}</span> <span class="gbti-stat-label">${esc6(x.label)}</span></div>`).join(" ")}</div></div>`;
   }
   return null;
 }
@@ -21116,15 +21129,15 @@ function continuesItem(line, markerIndent) {
   const lead = /^[ \t]*/.exec(s)[0].replace(/\t/g, "    ").length;
   return lead > markerIndent && !BLOCK_OPENER_RE.test(s.trimStart());
 }
-function takeListRun(lines3, from = 0) {
+function takeListRun(lines4, from = 0) {
   const items = [];
   let start = 1;
   const stack = [0];
   let topOrdered = null;
   let i = from;
-  while (i < lines3.length) {
-    const m = LIST_ITEM_RE.exec(String(lines3[i] ?? ""));
-    if (!m || THEMATIC_BREAK_RE.test(String(lines3[i] ?? ""))) break;
+  while (i < lines4.length) {
+    const m = LIST_ITEM_RE.exec(String(lines4[i] ?? ""));
+    if (!m || THEMATIC_BREAK_RE.test(String(lines4[i] ?? ""))) break;
     const indent = m[1].replace(/\t/g, "    ").length;
     const ordered = /^\d/.test(m[2]);
     while (stack.length > 1 && indent < stack[stack.length - 1]) stack.pop();
@@ -21138,9 +21151,9 @@ function takeListRun(lines3, from = 0) {
     if (!items.length && ordered && depth === 0) start = Number.parseInt(m[2], 10) || 1;
     items.push(item);
     i++;
-    while (i < lines3.length && continuesItem(lines3[i], indent)) {
+    while (i < lines4.length && continuesItem(lines4[i], indent)) {
       item.text += `
-${String(lines3[i]).trimStart()}`;
+${String(lines4[i]).trimStart()}`;
       i++;
     }
   }
@@ -21372,10 +21385,10 @@ function escapeKeepingLinks(s, keep) {
   return escapeHtml(stripped);
 }
 var FN_ID = "[A-Za-z0-9_-]+";
-function collectFootnoteIds(lines3) {
+function collectFootnoteIds(lines4) {
   const ids = /* @__PURE__ */ new Set();
   let fence = 0;
-  for (const line of lines3) {
+  for (const line of lines4) {
     const f = /^(`{3,})(.*)$/.exec(line);
     if (f) {
       if (!fence) fence = f[1].length;
@@ -21390,10 +21403,10 @@ function collectFootnoteIds(lines3) {
 }
 var LINK_DEF_RE = /^ {0,3}\[([^\]\n]+)\]:\s*(\S+)(?:\s+(?:"([^"\n]*)"|'([^'\n]*)'|\(([^)\n]*)\)))?\s*$/;
 var defKey = (label) => String(label ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-function collectLinkDefs(lines3) {
+function collectLinkDefs(lines4) {
   const defs = /* @__PURE__ */ new Map();
   let fence = 0;
-  for (const line of lines3) {
+  for (const line of lines4) {
     const f = /^(`{3,})(.*)$/.exec(line);
     if (f) {
       if (!fence) fence = f[1].length;
@@ -21522,7 +21535,7 @@ function renderDoc(md, ids, opts = {}, nest = null) {
   const autoEmbed = !!opts.autoEmbed;
   const audioBase = audioBaseFor(opts.itemPath);
   const relativeAudio = !!opts.relativeAudio;
-  const lines3 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
+  const lines4 = String(md ?? "").replace(/\r\n/g, "\n").split("\n");
   const out = [];
   const ranges = [];
   const stamp = (html2, n) => ids ? String(html2).replace(/^(\s*<[a-zA-Z][a-zA-Z0-9-]*)/, `$1 data-blk="${n}"`) : html2;
@@ -21536,15 +21549,15 @@ function renderDoc(md, ids, opts = {}, nest = null) {
   let codeBuf = [];
   let codeLang = "";
   const footnotes = nest ? nest.footnotes : [];
-  const fn = nest ? nest.fn : { ids: collectFootnoteIds(lines3), counts: /* @__PURE__ */ new Map() };
+  const fn = nest ? nest.fn : { ids: collectFootnoteIds(lines4), counts: /* @__PURE__ */ new Map() };
   const linkKeep = nest ? nest.linkKeep : [];
-  const defs = nest ? nest.defs : collectLinkDefs(lines3);
+  const defs = nest ? nest.defs : collectLinkDefs(lines4);
   const flushList = () => {
   };
   const nested = (inner) => renderDoc(inner, false, { itemPath: opts.itemPath, relativeAudio: opts.relativeAudio }, { fn, linkKeep, footnotes, defs }).html;
   let i = 0;
-  while (i < lines3.length) {
-    const line = lines3[i];
+  while (i < lines4.length) {
+    const line = lines4[i];
     const fence = /^(`{3,})(.*)$/.exec(line);
     if (fence) {
       if (!inCode) {
@@ -21578,8 +21591,8 @@ function renderDoc(md, ids, opts = {}, nest = null) {
       flushList();
       const parts = [def[2].trim()];
       i++;
-      while (i < lines3.length && /^ {4,}\S/.test(lines3[i])) {
-        parts.push(lines3[i].trim());
+      while (i < lines4.length && /^ {4,}\S/.test(lines4[i])) {
+        parts.push(lines4[i].trim());
         i++;
       }
       footnotes.push({ id: def[1], html: parts.map((p) => inline(escapeHtml(p), fn, defs)).join("<br/>") });
@@ -21601,9 +21614,9 @@ function renderDoc(md, ids, opts = {}, nest = null) {
         continue;
       }
     }
-    const esc6 = escapeKeepingLinks(line, linkKeep);
+    const esc7 = escapeKeepingLinks(line, linkKeep);
     let m;
-    if (m = /^(#{1,6})\s+(.*)$/.exec(esc6)) {
+    if (m = /^(#{1,6})\s+(.*)$/.exec(esc7)) {
       flushList();
       emit(`<h${m[1].length}>${inline(m[2], fn, defs)}</h${m[1].length}>`, i, i);
       i++;
@@ -21616,7 +21629,7 @@ function renderDoc(md, ids, opts = {}, nest = null) {
       continue;
     }
     if (isListLine(line)) {
-      const run = takeListRun(lines3, i);
+      const run = takeListRun(lines4, i);
       const itemHtml = (t) => inline(escapeKeepingLinks(t, linkKeep).replace(/ {2,}\n/g, "\0BR\0 ").replace(/\s*\n\s*/g, " "), fn, defs).replace(/\u0000BR\u0000\s*/g, "<br />");
       const startAttr = run.items[0]?.ordered && run.start > 1 ? `start="${run.start}"` : "";
       emit(listHtml(run.items, itemHtml, { ordered: !!run.items[0]?.ordered, rootAttrs: startAttr }), i, run.next - 1);
@@ -21627,8 +21640,8 @@ function renderDoc(md, ids, opts = {}, nest = null) {
       flushList();
       const quoteStart = i;
       const inner = [];
-      while (i < lines3.length && QUOTE_LINE.test(lines3[i])) {
-        inner.push(lines3[i].replace(QUOTE_LINE, ""));
+      while (i < lines4.length && QUOTE_LINE.test(lines4[i])) {
+        inner.push(lines4[i].replace(QUOTE_LINE, ""));
         i++;
       }
       const body = renderDoc(inner.join("\n"), false, { itemPath: opts.itemPath, relativeAudio: opts.relativeAudio }, { fn, linkKeep, footnotes, defs }).html;
@@ -21641,7 +21654,7 @@ function renderDoc(md, ids, opts = {}, nest = null) {
       i++;
       continue;
     }
-    const aligns = i + 1 < lines3.length ? tableAlignments(lines3[i + 1]) : null;
+    const aligns = i + 1 < lines4.length ? tableAlignments(lines4[i + 1]) : null;
     if (aligns && line.includes("|")) {
       const tableStart = i;
       flushList();
@@ -21650,8 +21663,8 @@ function renderDoc(md, ids, opts = {}, nest = null) {
       const head = `<thead><tr>${cols(splitTableRow(line), "th")}</tr></thead>`;
       i += 2;
       const rows = [];
-      while (i < lines3.length && lines3[i].includes("|") && !/^\s*$/.test(lines3[i])) {
-        rows.push(splitTableRow(lines3[i]));
+      while (i < lines4.length && lines4[i].includes("|") && !/^\s*$/.test(lines4[i])) {
+        rows.push(splitTableRow(lines4[i]));
         i++;
       }
       const body = rows.length ? `<tbody>${rows.map((r) => `<tr>${cols(r, "td")}</tr>`).join("")}</tbody>` : "";
@@ -21670,7 +21683,7 @@ function renderDoc(md, ids, opts = {}, nest = null) {
     }
     if (!ids && LINK_DEF_RE.test(line) && !/^ {0,3}\[\^/.test(line)) {
       flushList();
-      while (i < lines3.length && LINK_DEF_RE.test(lines3[i]) && !/^ {0,3}\[\^/.test(lines3[i])) i++;
+      while (i < lines4.length && LINK_DEF_RE.test(lines4[i]) && !/^ {0,3}\[\^/.test(lines4[i])) i++;
       continue;
     }
     const fig = parseImageLine(line);
@@ -21683,17 +21696,17 @@ function renderDoc(md, ids, opts = {}, nest = null) {
     }
     flushList();
     const paraStart = i;
-    const para = [hardBreak(esc6, line)];
+    const para = [hardBreak(esc7, line)];
     i++;
-    while (i < lines3.length && !/^\s*$/.test(lines3[i]) && !COMMENT_LINE.test(lines3[i]) && !new RegExp(`^(#{1,6})\\s|^\\s*[-*]\\s|^\\s*\\d+\\.\\s|^\`\`\`|^\\s*>|^\\[\\^${FN_ID}\\]:`).test(lines3[i]) && !(autoEmbed && (bareVideoLine(lines3[i]) || bareTweetLine(lines3[i])))) {
-      para.push(hardBreak(escapeKeepingLinks(lines3[i], linkKeep), lines3[i]));
+    while (i < lines4.length && !/^\s*$/.test(lines4[i]) && !COMMENT_LINE.test(lines4[i]) && !new RegExp(`^(#{1,6})\\s|^\\s*[-*]\\s|^\\s*\\d+\\.\\s|^\`\`\`|^\\s*>|^\\[\\^${FN_ID}\\]:`).test(lines4[i]) && !(autoEmbed && (bareVideoLine(lines4[i]) || bareTweetLine(lines4[i])))) {
+      para.push(hardBreak(escapeKeepingLinks(lines4[i], linkKeep), lines4[i]));
       i++;
     }
     const joined2 = para.join(" ").replace(/\u0000BR\u0000\s*$/, "").replace(/\s+$/, "");
     emit(`<p>${inline(joined2, fn, defs).replace(/\u0000BR\u0000\s*/g, "<br />")}</p>`, paraStart, i - 1);
   }
   flushList();
-  if (inCode) emit(renderFence(codeLang, codeBuf, fn, { audioBase, relativeAudio, nested }), fenceStart, lines3.length - 1);
+  if (inCode) emit(renderFence(codeLang, codeBuf, fn, { audioBase, relativeAudio, nested }), fenceStart, lines4.length - 1);
   if (nest) return { html: out.join("\n"), blocks: ranges };
   const referenced = footnotes.filter((f) => (fn.counts.get(f.id) ?? 0) > 0);
   if (referenced.length) {
