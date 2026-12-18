@@ -83,7 +83,7 @@ export function readZipEntries(buf) {
 
 /** The loadable file set for the Chrome zip, DISCOVERED from disk (not hand-listed) so a page or bundle added
  *  by a later SOW is never forgotten: the manifest, every top-level *.html page, and every built dist/*.js
- *  bundle. The mcp/ folder is intentionally excluded (a node bundle, not a browser file). Paths are preserved
+ *  bundle, plus the icons and the fonts/ a stylesheet declares. The mcp/ folder is intentionally excluded (a node bundle, not a browser file). Paths are preserved
  *  so the unzipped folder loads directly. */
 export function loadableFiles(extDir) {
   const html = fs.readdirSync(extDir).filter((f) => f.endsWith('.html')).sort();
@@ -98,7 +98,12 @@ export function loadableFiles(extDir) {
   const icons = fs.existsSync(iconsDir)
     ? fs.readdirSync(iconsDir).filter((f) => /\.(png|svg|webp)$/i.test(f)).sort().map((f) => `icons/${f}`)
     : [];
-  return ['manifest.json', ...html, ...css, ...dist, ...icons];
+  // The fonts shell.css declares (the top-bar wordmark face, round 3), with the licence that has to travel with them.
+  const fontsDir = path.join(extDir, 'fonts');
+  const fonts = fs.existsSync(fontsDir)
+    ? fs.readdirSync(fontsDir).filter((f) => /\.(woff2|txt)$/i.test(f)).sort().map((f) => `fonts/${f}`)
+    : [];
+  return ['manifest.json', ...html, ...css, ...dist, ...icons, ...fonts];
 }
 
 /** The files the extension REQUIRES to be present, derived from the manifest (service worker, content scripts,

@@ -34776,13 +34776,12 @@ ${BLOCKED_PILL_CSS}
     };
     return { art: { ...merge(cupBox, rayBox), scale }, cup: cupBox, rays: rayBox, scale };
   }
-  function cupAlignedMark({ treatment = "rays", title = "", ...opts } = {}) {
-    const boxes = markBoxes({ treatment, ...opts });
-    const { art, cup: body } = boxes;
+  function artBoxedMark({ treatment = "rays", title = "", ...opts } = {}) {
+    const { art } = markBoxes({ treatment, ...opts });
     const n = (v2) => Number(v2.toFixed(3));
     const label = title ? ` role="img" aria-label="${title}"` : ' aria-hidden="true" focusable="false"';
-    const svg6 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(art.x)} ${n(body.y)} ${n(art.w)} ${n(body.h)}" overflow="visible"${label}>${markGroup2({ treatment, ...opts })}</svg>`;
-    return { svg: svg6, aspect: n(art.w / body.h) };
+    const svg6 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(art.x)} ${n(art.y)} ${n(art.w)} ${n(art.h)}"${label}>${markGroup2({ treatment, ...opts })}</svg>`;
+    return { svg: svg6, aspect: n(art.w / art.h) };
   }
   var BRAND = {
     ink: "#25232b",
@@ -34996,7 +34995,7 @@ ${BLOCKED_PILL_CSS}
     <button class="nt-submit" type="button" data-submit-content aria-haspopup="dialog" aria-label="Submit content"><span class="nt-submit-dot" aria-hidden="true"></span><span class="nt-submit-pen" data-ico="pencil" aria-hidden="true"></span><span class="nt-submit-tx">Submit content</span></button>
   </div>`;
   }
-  var BRAND_MARK = cupAlignedMark({ treatment: "rays", fill: "var(--mark-cup)", line: "var(--mark-cup)", ray: "var(--mark-ray)" });
+  var BRAND_MARK = artBoxedMark({ treatment: "rays", fill: "var(--mark-cup)", line: "var(--mark-cup)", ray: "var(--mark-ray)" });
   function brandHtml() {
     return `<a class="nt-brand" href="https://gbti.network/" target="_blank" rel="noopener" aria-label="GBTI Network website, opens in a new tab">
     <span class="nt-brand-mk" aria-hidden="true">${BRAND_MARK.svg}</span>

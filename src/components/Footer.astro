@@ -3,17 +3,17 @@
 // the brand, real social links, and link columns. Classes from gbti-v3.css.
 import { SOCIAL_LINKS } from '../lib/social';
 import { FOOTER_FEED_LINKS } from '../lib/site-nav'; // sow-187: the one consolidated feed-nav source (omits Network)
-import { markSvg } from '../../scripts/lib/brand-mark.mjs';
+import { artBoxedMark } from '../../scripts/lib/brand-mark.mjs';
 
 // Brand 2.0: the chalice inline, same as the header. The footer is dark in BOTH themes by design, so
-// it takes the dark-ground pair unconditionally and needs no theme rule of its own.
-const brandMark = markSvg({
-  size: 30,
+// it takes the dark-ground pair unconditionally and needs no theme rule of its own. Same lockup as the header (owner,
+// 2026-12-17, brand canvas round 3, pick 7): the whole mark 28px tall beside the name in Space Grotesk.
+const brandMark = artBoxedMark({
   treatment: 'rays',
   fill: 'var(--mark-cup)',
   line: 'var(--mark-cup)',
   ray: 'var(--mark-ray)',
-});
+}).svg;
 
 const year = new Date().getFullYear();
 // Owner QA 2026-07-22: three columns. Feeds (leftmost) carries the feed views; Pages keeps the

@@ -5,6 +5,18 @@
    its own content in <main class="nt-main">. Light + dark, CSP-safe.
    ========================================================================== */
 
+/* The top-bar wordmark face (round 3, pick 7), packed with the extension rather than fetched, so the top bar never
+   waits on the network and every page reads it from the extension itself. A copy of the latin file from the site's
+   @fontsource-variable/space-grotesk package (test/brand-lockup.test.mjs holds the two to the same bytes); its
+   licence travels beside it in fonts/space-grotesk-OFL.txt. */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url(fonts/space-grotesk-latin-wght-normal.woff2) format('woff2');
+}
+
 /* ---- base V3 tokens (light) ---- */
 :root {
   --paper: #ffffff; --paper-2: #faf9f8; --paper-3: #f3f1ee; --ink: #25232b;
@@ -14,6 +26,8 @@
   --r-xs: 6px; --r: 10px; --r-lg: 16px; --r-pill: 999px;
   --sh-sm: 0 1px 2px rgba(0,0,0,.05); --sh: 0 4px 14px -6px rgba(0,0,0,.14); --sh-md: 0 10px 28px -10px rgba(0,0,0,.22);
   --f-display: 'Baloo Da 2', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* The top-bar wordmark only (round 3, pick 7). */
+  --f-brand: 'Space Grotesk', system-ui, sans-serif;
   --f-sans: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --f-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
@@ -179,18 +193,17 @@ html[data-unauth] .compose-modal { display: none !important; }
 
 /* ============================ brand ============================ */
 /* SOW-052: the GBTI Network brand; since sow-296 it leads the top row (sow-406 removed the left menu it once topped). */
-/* Owner, 2026-12-17 (brand canvas, option D): a small cup with all seven rays, exactly as tall as the letters. The mark
-   is boxed on the cup (cupAlignedMark in scripts/lib/brand-mark.mjs, the rays overhang), so a box one cap height tall
-   with its foot on the word's baseline puts the cup's top on the top of GBTI and its foot on their baseline. The box
-   takes the word's font so `cap` measures the same letters; .7em stands in where `cap` is not supported. A block
-   with no text has no baseline of its own, so baseline alignment sits its bottom edge on the word's baseline. */
-.nt-brand { display: flex; align-items: baseline; gap: 8px; padding: 2px 6px 16px; text-decoration: none; color: var(--fg); }
-.nt-brand-mk { flex: none; display: block; font-family: var(--f-display); font-weight: 800; font-size: 17px;
-  height: .7em; width: calc(.7em * 1.096); height: 1cap; width: calc(1cap * 1.096);
+/* The top-bar lockup, the same as the site header's (owner, 2026-12-17, brand canvas round 3, pick 7; it replaced
+   option D of the same day, a cup one cap tall): GBTI in Space Grotesk at 700 and 20px, beside the whole mark 28px
+   tall, rays included, centred. The SVG is boxed on the whole art (artBoxedMark in scripts/lib/brand-mark.mjs), so
+   the box is the mark; 0.929 is its width over its height (test/brand-lockup.test.mjs holds it to the helper).
+   Space Grotesk is packed with the extension (fonts/, declared at the top of this file). */
+.nt-brand { display: flex; align-items: center; gap: 9px; padding: 2px 6px 16px; text-decoration: none; color: var(--fg); }
+.nt-brand-mk { flex: none; display: block; width: calc(28px * 0.929); height: 28px;
   --mark-cup: var(--green); --mark-ray: var(--fg); }
 [data-theme="dark"] .nt-brand-mk { --mark-cup: var(--fg); --mark-ray: var(--green); }
-.nt-brand-mk svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.nt-brand-tx { font-family: var(--f-display); font-weight: 800; font-size: 17px; letter-spacing: -.01em; line-height: 1; }
+.nt-brand-mk svg { display: block; width: 100%; height: 100%; }
+.nt-brand-tx { font-family: var(--f-brand); font-weight: 700; font-size: 20px; letter-spacing: 0; line-height: 1; }
 /* sow-411: the way back to the feed on the pages besides it (Settings, Favorites and collections, Admin tools,
    Shares), in the site's breadcrumb style (sow-174 .cat-crumbs / .cc-crumb / .cc-sep, typed like the project hero's
    eyebrow). 11px rather than the eyebrow's 10px, because here it stands alone above a page title. */
