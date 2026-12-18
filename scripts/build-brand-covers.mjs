@@ -35,9 +35,15 @@ const STORE = path.join(ROOT, '.product/brand/2.0/chrome-store');
  * numbers in circulation (1512 x 256, 1128 x 191) share that ratio, so this one file downscales to
  * whichever LinkedIn is really serving. The old 1584 x 396 that shipped with the 1.0 package was a
  * PERSONAL profile cover and never applied to a company page at all.
+ *
+ * X is 5:2, not the 3:1 1500 x 500 still in circulation (owner, 2026-12-17: "miss on x"). X's web profile and its
+ * Edit media frame both crop the header to 5:2, so a 3:1 file lost its sides and the tagline with them. The file is
+ * 1500 x 600 to fill that frame, and the lockup stays inside the central 1500 x 500 band (`safe`), so a client that
+ * still crops to 3:1 cuts nothing. `corner` keeps the tagline in the bottom right of that band rather than under the
+ * cup: the band runs the full width, so its corner is the corner a reader sees.
  */
 export const PLATFORMS = [
-  { key: 'x', w: 1500, h: 500 },
+  { key: 'x', w: 1500, h: 600, safe: [1500, 500], corner: true },
   { key: 'bluesky', w: 3000, h: 1000 },
   { key: 'reddit', w: 1920, h: 384 },
   { key: 'linkedin', w: 4200, h: 700 },
@@ -66,7 +72,7 @@ const TAGLINE = 'God bless the internet';
  * box, so the rays do not shrink the vessel), the tagline is 0.038, and both sit 0.072 in from the
  * stage edge.
  */
-export function lockupSvg({ w, h, safe = null }) {
+export function lockupSvg({ w, h, safe = null, corner = false }) {
   const [sw, sh] = safe || [w, h];
   const sx = (w - sw) / 2;
   const sy = (h - sh) / 2;
@@ -87,7 +93,7 @@ export function lockupSvg({ w, h, safe = null }) {
   // corner of an invisible rectangle reads as arbitrary placement in every crop that is wider than
   // the safe box, which on YouTube is every crop a person actually sees. There the tagline goes
   // directly under the cup instead, so the two read as one lockup wherever the frame lands.
-  const underCup = Boolean(safe);
+  const underCup = Boolean(safe) && !corner;
   const tx = underCup ? w / 2 : sx + sw - inset;
   const ty = underCup ? my + mh + fs * 1.9 : sy + sh - inset;
   const anchor = underCup ? 'middle' : 'end';
@@ -118,7 +124,7 @@ export function lockupSvg({ w, h, safe = null }) {
  */
 const TEX_REF_W = 1500;
 
-async function buildOne(sharp, { key, w, h, safe }, dir) {
+async function buildOne(sharp, { key, w, h, safe, corner }, dir) {
   const tw = Math.min(w, TEX_REF_W);
   const tex = await texture('concrete', tw, Math.max(1, Math.round((tw * h) / w)));
   const veil = Buffer.from(
@@ -130,7 +136,7 @@ async function buildOne(sharp, { key, w, h, safe }, dir) {
   await sharp(tex)
     .resize(w, h, { fit: 'cover' })
     .toColourspace('srgb')
-    .composite([{ input: veil }, { input: lockupSvg({ w, h, safe }) }])
+    .composite([{ input: veil }, { input: lockupSvg({ w, h, safe, corner }) }])
     // Quantised, but WITHOUT the `quality` setting the news images use. That setting, not the
     // palette, is what wrecked the brand green: at quality 90 the quantiser traded colour accuracy
     // and cover-youtube's nearest green came out rgb(98,151,125), a distance of 74 from #1f9e5f,
