@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { saveDraft, listDrafts, readDraft, discardDraft, publishDraft, OperationError } from '../client/src/operations.mjs';
+import { REVIEW_PATH, readyReview } from './lib/review-ready.mjs'; // sow-511
 
 /**
  * A ctx whose fetch plays the network. `drafts` seeds the private store (records keyed type:slug);
@@ -45,6 +46,7 @@ function draftCtx({ membership = 'paid', drafts = [], repoDrafts } = {}) {
       if (path === '/membership/repo-drafts') {
         return repoDrafts === undefined ? json(503, { error: 'unavailable' }) : json(200, { ok: true, items: repoDrafts, sha: 'c0ffee' });
       }
+      if (path === REVIEW_PATH) return readyReview(String(url));
       if (path === '/membership/author') return json(200, { ok: true, branch: `hosted/1/${body.itemId}`, number: 99, html_url: 'pr-url' });
       return json(404, { error: 'not_found' });
     },

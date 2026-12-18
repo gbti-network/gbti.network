@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publish, saveDraft, renameOriginOf, OperationError } from '../client/src/operations.mjs';
 import { parseContentFile } from '../client/src/content-ops.mjs';
+import { REVIEW_PATH, readyReview } from './lib/review-ready.mjs'; // sow-511
 
 const OLD = 'members/alice/prompts/old-name/index.md';
 const OLD_FM = '---\ntype: prompt\ntitle: X\nslug: old-name\nauthor: alice\nstatus: published\nvisibility: public\npublishedAt: 2026-07-02T00:00:00.000Z\nshortDescription: about it\ntargets:\n  - Claude Code\ncategories:\n  - skill\nredirectFrom:\n  - "/devops/legacy-wp-path/"\n---\n\nOld body.\n';
@@ -36,6 +37,7 @@ function network({ drafts = [] } = {}) {
   const fetch = async (url, init = {}) => {
     const path = new URL(String(url)).pathname;
     const body = init.body ? JSON.parse(init.body) : null;
+    if (path === REVIEW_PATH) return readyReview(String(url));
     if (path === '/membership/author') {
       authored.push(body);
       return ok({ ok: true, number: 7, html_url: 'u', branch: `hosted/1/${body.itemId}` });

@@ -20190,23 +20190,24 @@ function branchName(type, slug, scope = "member") {
 function hostedItemId(type, slug) {
   return type === "profile" ? "profile" : `${type}-${slug}`;
 }
-function hostedPublishFiles(ctx2, { branch, files, title }) {
+function hostedPublishFiles(ctx2, { branch, files, title, acceptance }) {
   const itemId = String(branch || "").replace(/^gbti\//, "");
   return hostedAuthor({
     token: ctx2.store?.get?.("githubToken"),
     itemId,
     files,
     title,
+    acceptance,
     signupBase: SIGNUP_BASE,
     fetchImpl: ctx2.fetch ?? globalThis.fetch
   });
 }
-async function hostedAuthor({ token, itemId, files, title, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
+async function hostedAuthor({ token, itemId, files, title, acceptance, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
   if (!token) throw new Error("sign in to publish");
   const res = await fetchImpl(`${String(signupBase).replace(/\/$/, "")}/membership/author`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ itemId, files, title })
+    body: JSON.stringify({ itemId, files, title, ...acceptance ? { acceptance } : {} })
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.ok) throw new Error(body.message || `hosted publish failed (${res.status})`);
@@ -20240,6 +20241,20 @@ async function workerPutDraft({ draft, ...opts }) {
 }
 async function workerDeleteDraft({ type, slug, path: path5, ...opts }) {
   return call2("POST", { op: "delete", type, slug, ...path5 ? { path: path5 } : {} }, opts);
+}
+async function workerDraftAcceptance({ type, slug, store, path: path5, token, signupBase, fetch = globalThis.fetch }) {
+  if (!token || !signupBase) throw new DraftsClientError("not signed in");
+  const q2 = new URLSearchParams({ type: String(type ?? ""), slug: String(slug ?? "") });
+  if (store === "repo") q2.set("store", "repo");
+  if (path5) q2.set("path", path5);
+  const res = await fetch(`${trimBase3(signupBase)}/membership/draft-acceptance?${q2}`, { headers: { Authorization: "Bearer " + token } });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+  }
+  if (!res.ok) throw new DraftsClientError(data?.message || data?.error || `draft review request failed (${res.status})`);
+  return data;
 }
 
 // client/src/repo-drafts-client.mjs
@@ -20323,7 +20338,7 @@ async function introMoveFiles(ctx2, { username, type, oldSlug, newSlug }) {
   ];
 }
 var OWN_STATUS_PATH_RE = /^members\/([a-z0-9][a-z0-9-]*)\/(posts|projects|products|prompts)\/([a-z0-9][a-z0-9-]*)\/index\.md$/;
-async function setOwnContentStatus(ctx2, { path: rel, status } = {}) {
+async function setOwnContentStatus(ctx2, { path: rel, status, acceptance } = {}) {
   const id = requireIdentity(ctx2);
   if (status !== "published" && status !== "draft") {
     throw new OperationError("bad-request", 'status must be "published" or "draft"');
@@ -20356,10 +20371,10 @@ async function setOwnContentStatus(ctx2, { path: rel, status } = {}) {
   const flip = flipContentStatus(text, status);
   if (!flip.changed) return { ok: true, noop: true, status };
   const verb = status === "draft" ? "Unpublish" : "Republish";
-  const pr = await hostedPublishFiles(ctx2, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}` });
+  const pr = await hostedPublishFiles(ctx2, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}`, ...acceptance ? { acceptance } : {} });
   return { ...pr, ok: true, status };
 }
-async function publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile } = {}) {
+async function publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile, acceptance } = {}) {
   const id = requireIdentity(ctx2);
   const repo = requireRepo(ctx2);
   const houseTarget = scope === "house" || isNetworkContentPath(path5);
@@ -20494,6 +20509,7 @@ async function publish(ctx2, { type, input, body, title, authorNote, path: path5
     itemId: hostedItemId(built.type, renaming ? origin.oldSlug : built.slug),
     files,
     title: ttl,
+    acceptance,
     signupBase: SIGNUP_BASE,
     fetchImpl: ctx2.fetch ?? globalThis.fetch
   });
@@ -20611,8 +20627,24 @@ async function planMemberFiles({ built, body, encrypt }) {
   };
 }
 
+// client/src/publish-conditions.mjs
+var REVIEWED_TYPES = Object.freeze(["post", "project", "product", "prompt"]);
+var isReviewedType = (type) => REVIEWED_TYPES.includes(String(type ?? ""));
+var reviewType = (type) => type === "product" ? "project" : String(type ?? "");
+var LISTING_BASICS = Object.freeze({
+  post: { summary: "excerpt", summaryLabel: "an excerpt", image: "coverImage", imageLabel: "a cover image" },
+  project: { summary: "shortDescription", summaryLabel: "a short description", image: "featuredImage", imageLabel: "a featured image" },
+  prompt: { summary: "shortDescription", summaryLabel: "a short description", image: "image", imageLabel: "an image" }
+});
+var te = new TextEncoder();
+var DERIVED_KEYS = Object.freeze(["status", "publishedAt", "updatedAt", "redirectFrom", "encryptedBody", "encryptedSkill"]);
+var INHERITED_KEYS = Object.freeze(["visibility", "publicStub", "kind"]);
+
 // client/src/operations-drafts.mjs
-var draftPreviewUrl = (type, slug) => `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
+var draftPreviewUrl = (type, slug, { store, path: path5 } = {}) => {
+  const base2 = `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
+  return store === "repo" && path5 ? `${base2}&store=repo&path=${encodeURIComponent(path5)}` : base2;
+};
 function agentDraftView(row2) {
   if (!row2 || typeof row2 !== "object") return row2;
   const { status, ...rest } = row2;
@@ -20622,7 +20654,8 @@ function agentDraftView(row2) {
     state: committed ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)",
     live: false,
     publishesAs: "published",
-    ...row2.slug && row2.type ? { previewUrl: draftPreviewUrl(row2.type, row2.slug) } : {}
+    ...row2.slug && row2.type ? { previewUrl: draftPreviewUrl(row2.type, row2.slug, row2) } : {},
+    ...row2.slug && isReviewedType(row2.type) ? { review: "call check_draft for its conditions and whether its author has accepted it" } : {}
   };
 }
 async function authorContent(ctx2, { type, input, body, status, title, authorNote, path: path5, scope, skillFile, images } = {}) {
@@ -20641,22 +20674,89 @@ async function authorContent(ctx2, { type, input, body, status, title, authorNot
     const staged = await stageItemImages(ctx2, { type, slug, images: read });
     imageReply = { images: staged, ...warnings.length ? { imageWarnings: warnings } : {} };
   }
-  const r = status === "draft" ? await saveDraft(ctx2, { type, input, body, path: path5, skillFile, authorNote }) : await publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile });
-  return { ...r, ...imageReply };
+  if (status === "draft") return { ...await saveDraft(ctx2, { type, input, body, path: path5, scope, skillFile, authorNote }), ...imageReply };
+  if (isReviewedType(type)) {
+    requireRepo(ctx2);
+    const saved = await saveDraft(ctx2, { type, input, body, path: path5, scope, skillFile, authorNote });
+    const target = { type: saved.type, slug: saved.renamed ? saved.renamed.from : saved.slug, path: saved.path };
+    const review = await reviewOf(ctx2, target);
+    if (review?.ready) return { ...await publishDraft(ctx2, { ...target, title, review }), ...imageReply };
+    return { ...saved, ...submittedReply(saved, review), ...imageReply };
+  }
+  return { ...await publish(ctx2, { type, input, body, title, authorNote, path: path5, scope, skillFile }), ...imageReply };
 }
-async function saveDraft(ctx2, { type, input, body, path: path5, skillFile, authorNote } = {}) {
+async function reviewOf(ctx2, { type, slug, store, path: path5 } = {}) {
+  try {
+    return await workerDraftAcceptance({
+      type: reviewType(type),
+      slug,
+      ...store === "repo" ? { store } : {},
+      ...path5 ? { path: path5 } : {},
+      token: ctx2.store?.get?.("githubToken"),
+      signupBase: SIGNUP_BASE,
+      fetch: ctx2.fetch ?? globalThis.fetch
+    });
+  } catch (err) {
+    return { unavailable: true, message: err?.message || "the review state could not be read" };
+  }
+}
+function nextStep(review, previewUrl) {
+  if (!review || review.unavailable) return `The review state could not be read right now (${review?.message || "no answer"}). Try check_draft again in a minute; nothing was published.`;
+  const unmet = (review.conditions || []).filter((c) => !c.ok);
+  if (unmet.length) return `Before it can be accepted: ${unmet.map((c) => c.detail).join(" ")} Fix these and save the draft again, then give the author the preview link.`;
+  if (review.state === "published") return "It is already published.";
+  if (review.ready) return "It is ready: call publish_draft to publish it.";
+  if (review.state === "changed") return `The draft changed after the author accepted it, so they need to review it again. Ask them to open ${previewUrl || review.previewUrl}, check it, and press Accept while signed in on gbti.network. Then call publish_draft.`;
+  return `Ask the author to open ${previewUrl || review.previewUrl}, review it, and press Accept while signed in on gbti.network. Then call publish_draft.`;
+}
+function submittedReply(saved, review) {
+  const previewUrl = review?.previewUrl || saved.previewUrl;
+  return {
+    submitted: true,
+    published: false,
+    live: false,
+    previewUrl,
+    acceptance: review?.unavailable ? "unknown" : review?.state === "accepted" ? "accepted" : review?.state === "changed" ? "changed since accepted" : "awaiting the author",
+    ...Array.isArray(review?.conditions) ? { conditions: review.conditions.map(({ id, label, ok, detail }) => ({ id, label, ok, detail })) } : {},
+    next: nextStep(review, previewUrl)
+  };
+}
+async function checkDraft(ctx2, { type, slug, store, path: path5 } = {}) {
+  requireIdentity(ctx2);
+  if (!type || !slug) throw new OperationError("bad-request", "type and slug are required");
+  if (!isReviewedType(type)) return { type, slug, ready: true, review: "not reviewed: this type publishes at once" };
+  const review = await reviewOf(ctx2, { type, slug, store, path: path5 });
+  const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path: path5 });
+  if (review?.unavailable) return { type, slug, ready: false, previewUrl, acceptance: "unknown", next: nextStep(review, previewUrl) };
+  return {
+    type: review.type,
+    slug: review.slug,
+    ...review.path ? { path: review.path } : {},
+    store: review.store,
+    ready: review.ready === true,
+    acceptanceRequired: review.required === true,
+    acceptance: review.state === "accepted" ? "accepted" : review.state === "changed" ? "changed since accepted" : review.state === "published" ? "published" : "awaiting the author",
+    ...review.acceptedAt ? { acceptedAt: review.acceptedAt } : {},
+    conditions: (review.conditions || []).map(({ id, label, ok, detail }) => ({ id, label, ok, detail })),
+    previewUrl,
+    next: nextStep(review, previewUrl)
+  };
+}
+async function saveDraft(ctx2, { type, input, body, path: path5, scope, skillFile, authorNote } = {}) {
   const id = requireIdentity(ctx2);
+  const house = scope === "house" || isNetworkContentPath(path5);
+  if (house) await requireSuperadminForHouse(ctx2);
   const membership = await membershipOf(ctx2);
   if (membership !== "unknown" && !canStageDrafts(membership)) {
     throw new OperationError("forbidden", "Saving drafts requires an active trial or paid membership.", { membership });
   }
   let built;
   try {
-    built = buildContentFile({ type, username: id.username, input: { ...input ?? {}, status: input && input.status || "published" }, body });
+    built = buildContentFile({ type, username: id.username, input: { ...input ?? {}, status: input && input.status || "published" }, body, scope: house ? "house" : "member" });
   } catch (err) {
     throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
   }
-  const origin = renameOriginOf({ path: path5, username: id.username, type: built.type });
+  const origin = house ? null : renameOriginOf({ path: path5, username: id.username, type: built.type });
   const staging = origin && built.slug !== origin.oldSlug ? origin : null;
   const branch = branchName(built.type, staging ? staging.oldSlug : built.slug);
   let fm = {};
@@ -20828,8 +20928,17 @@ async function discardDraft(ctx2, { type, slug, store, path: path5 } = {}) {
   await workerDeleteDraft({ type, slug, ...path5 ? { path: path5 } : {}, token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
   return { ok: true, branch: branchName(type, slug), hosted: true };
 }
-async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}) {
+async function publishDraft(ctx2, { type, slug, title, store, path: path5, review: known } = {}) {
   const id = requireIdentity(ctx2);
+  let acceptance;
+  if (isReviewedType(type)) {
+    const review = known ?? await reviewOf(ctx2, { type, slug, store, path: path5 });
+    if (!review?.ready) {
+      const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path: path5 });
+      throw new OperationError("not-ready", `Nothing was published. ${nextStep(review, previewUrl)}`, { previewUrl, ...Array.isArray(review?.conditions) ? { conditions: review.conditions } : {} });
+    }
+    acceptance = { type: review.type, slug: review.slug, store: review.store, ...review.path ? { path: review.path } : {} };
+  }
   if (store === "repo") {
     let rel = path5;
     if (!rel) {
@@ -20840,7 +20949,7 @@ async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}
       }
     }
     if (!rel) throw new OperationError("bad-request", "a repo draft needs its path to publish");
-    return setOwnContentStatus(ctx2, { path: rel, status: "published" });
+    return setOwnContentStatus(ctx2, { path: rel, status: "published", ...acceptance ? { acceptance } : {} });
   }
   const membership = await membershipOf(ctx2);
   if (isBlockedFromPublishing(membership)) {
@@ -20862,7 +20971,8 @@ async function publishDraft(ctx2, { type, slug, title, store, path: path5 } = {}
     // A pending rename applies at the publish event (SOW-112). A network draft (sow-489, shared by the superadmins)
     // always carries its path: publish() reads members/gbtilabs/ from it as network content, and without it the
     // item was built into the CALLER's own folder under their name.
-    ...rec.path && (rec.pendingSlug || isNetworkContentPath(rec.path)) ? { path: rec.path } : {}
+    ...rec.path && (rec.pendingSlug || isNetworkContentPath(rec.path)) ? { path: rec.path } : {},
+    ...acceptance ? { acceptance: { ...acceptance, ...rec.path ? { path: rec.path } : {} } } : {}
   });
   try {
     await workerDeleteDraft({ type, slug, ...rec.path ? { path: rec.path } : {}, ...opts });
@@ -22150,7 +22260,7 @@ var FIELDS = Object.freeze({
 var PROTOCOL_VERSION = "2024-11-05";
 var obj = (properties, required2 = []) => ({ type: "object", properties, required: required2, additionalProperties: true });
 var TYPE_ENUM = { type: "string", enum: ["post", "project", "product", "prompt", "profile"] };
-var STATUS_ENUM = { type: "string", enum: ["draft", "published"], description: 'REQUIRED: "published" merges and goes live on the network; "draft" saves it privately for review.' };
+var STATUS_ENUM = { type: "string", enum: ["draft", "published"], description: 'REQUIRED: "published" submits it for publishing (saved as a draft with a preview link; it goes live after its author accepts it on that page and you call publish_draft); "draft" saves it privately.' };
 var agentDrafts = (r) => ({ ...r, drafts: (r?.drafts || []).map(agentDraftView) });
 var fieldNames = (type) => (FIELDS[type] || []).map((f2) => f2.key + (f2.required ? "*" : "")).join(", ");
 var IMAGES_PARAM = {
@@ -22242,7 +22352,7 @@ var TOOLS = [
   },
   {
     name: "publish_content",
-    description: 'Author a content object. REQUIRED `status`: "published" merges it (public, goes live on the network) and returns the PR number + url; "draft" saves it privately for review (no PR, nothing public). Forces author/owner fields; goes through the gate. Optional `authorNote` (markdown): your from-the-author intro comment, in the same pull request. Optional `images`, as on the add tools. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
+    description: 'Author a content object. REQUIRED `status`: for an article, project or prompt, "published" submits it for acceptance by its author (saved as a draft, returned with its previewUrl and conditions; publish_draft publishes it once accepted), and a profile publishes at once; "draft" saves it privately (no PR, nothing public). Forces author/owner fields; goes through the gate. Optional `authorNote` (markdown): your from-the-author intro comment, in the same pull request. Optional `images`, as on the add tools. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
     inputSchema: obj(
       { type: TYPE_ENUM, input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM },
       ["type", "input", "status"]
@@ -22256,19 +22366,19 @@ var TOOLS = [
   // signed-in member; publishing is paid-only). Call validate_content first if unsure which fields are required.
   {
     name: "add_prompt",
-    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("prompt"),
+    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" submits it: it is saved as a draft and returned with its previewUrl, and it goes live once its author has reviewed and accepted it on that page and you call publish_draft (it publishes at once only when it is already accepted, or acceptance is not yet required, and every condition is met). "draft" saves it privately without submitting it. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("prompt"),
     inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "prompt" })
   },
   {
     name: "add_product",
-    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("project"),
+    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" submits it: it is saved as a draft and returned with its previewUrl, and it goes live once its author has reviewed and accepted it on that page and you call publish_draft (it publishes at once only when it is already accepted, or acceptance is not yet required, and every condition is met). "draft" saves it privately without submitting it. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("project"),
     inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "project" })
   },
   {
     name: "add_post",
-    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("post"),
+    description: 'Author a BLOG POST. REQUIRED `status`: "published" submits it: it is saved as a draft and returned with its previewUrl, and it goes live once its author has reviewed and accepted it on that page and you call publish_draft (it publishes at once only when it is already accepted, or acceptance is not yet required, and every condition is met). "draft" saves it privately without submitting it. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages("post"),
     inputSchema: obj({ input: { type: "object" }, status: STATUS_ENUM, body: { type: "string" }, authorNote: { type: "string" }, title: { type: "string" }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ["input", "status"]),
     handler: (ctx2, args) => authorContent(ctx2, { ...args ?? {}, type: "post" })
   },
@@ -22317,14 +22427,20 @@ var TOOLS = [
     handler: async (ctx2, args) => {
       const target = await draftTarget(ctx2, args);
       const r = await readDraft(ctx2, target);
-      return { ...r, state: target?.store === "repo" ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)", live: false, previewUrl: draftPreviewUrl(target.type, target.slug) };
+      return { ...r, state: target?.store === "repo" ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)", live: false, previewUrl: draftPreviewUrl(target.type, target.slug, target) };
     }
   },
   {
     name: "publish_draft",
-    description: "Publish a saved draft to the network, through the same publish as publish_content. Paid-only, like every publish. A draft of the network's content (a path under members/gbtilabs/, superadmins only) publishes as network content.",
+    description: "Publish a saved draft to the network. An article, project or prompt publishes only when check_draft says ready: every condition met, and accepted by its author on its preview page (signed in on gbti.network) when acceptance is required; otherwise nothing is published and the reply says what is missing. Paid-only, like every publish. A draft of the network's content (a path under members/gbtilabs/, superadmins only) publishes as network content.",
     inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" }, title: { type: "string" }, path: DRAFT_PATH_PARAM }, ["type", "slug"]),
     handler: async (ctx2, args) => publishDraft(ctx2, { ...await draftTarget(ctx2, args), title: args?.title })
+  },
+  {
+    name: "check_draft",
+    description: "Check a saved article, project or prompt before it publishes: its previewUrl (give this to the author to review), each publishing condition (fields and blocks valid; images attached and sized; a summary, a category and a picture; the house writing rules for the network's own content) with what to fix, and whether its author has accepted the current version. ready: true means publish_draft will publish it. Any change to the draft after acceptance needs a new acceptance. You cannot accept a draft yourself: the author presses Accept on the preview page.",
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: "string" }, path: DRAFT_PATH_PARAM }, ["type", "slug"]),
+    handler: async (ctx2, args) => checkDraft(ctx2, await draftTarget(ctx2, args))
   },
   {
     name: "discard_draft",
@@ -22571,8 +22687,8 @@ function toolText(value) {
 var SERVER_INSTRUCTIONS = [
   "GBTI Network: draft, check and publish your articles, projects and prompts on gbti.network.",
   "Before you write or edit a body, call list_components (every block and markdown feature the site renders, with its exact syntax, an example, and the writing rules) and list_fields (the fields of each content type). Use those blocks by name; a fence with any other name shows as plain code.",
-  "Send images in the images argument of add_post, add_product or add_prompt. Run validate_content, save a draft and give the member its preview_link before publishing.",
-  "Publishing needs an active paid membership: check whoami first. After publish_content, check pr_status before saying an item is live."
+  `Send images in the images argument of add_post, add_product or add_prompt. Articles, projects and prompts publish in four steps: run validate_content and save a draft (status "draft" or "published"), give the author the previewUrl it returns, wait for them to review it and press Accept on that page while signed in on gbti.network, then call publish_draft. check_draft lists the conditions still to meet and whether the author has accepted; any change after acceptance needs a new acceptance. You cannot accept on the author's behalf.`,
+  "Publishing needs an active paid membership: check whoami first. After publish_draft, check pr_status before saying an item is live."
 ].join("\n");
 async function dispatch(message, ctx2) {
   const { id, method, params } = message ?? {};

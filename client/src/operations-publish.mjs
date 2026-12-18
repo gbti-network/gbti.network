@@ -137,7 +137,7 @@ export async function renameContent(ctx, { path: rel, newSlug } = {}) {
 export const OWN_STATUS_PATH_RE = /^members\/([a-z0-9][a-z0-9-]*)\/(posts|projects|products|prompts)\/([a-z0-9][a-z0-9-]*)\/index\.md$/;
 
 
-export async function setOwnContentStatus(ctx, { path: rel, status } = {}) {
+export async function setOwnContentStatus(ctx, { path: rel, status, acceptance } = {}) {
   const id = requireIdentity(ctx);
   if (status !== 'published' && status !== 'draft') {
     throw new OperationError('bad-request', 'status must be "published" or "draft"');
@@ -176,12 +176,13 @@ export async function setOwnContentStatus(ctx, { path: rel, status } = {}) {
   const flip = flipContentStatus(text, status);
   if (!flip.changed) return { ok: true, noop: true, status };
   const verb = status === 'draft' ? 'Unpublish' : 'Republish';
-  const pr = await hostedPublishFiles(ctx, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}` });
+  const pr = await hostedPublishFiles(ctx, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}`, ...(acceptance ? { acceptance } : {}) });
   return { ...pr, ok: true, status };
 }
 
 
-export async function publish(ctx, { type, input, body, title, authorNote, path, scope, skillFile } = {}) {
+// sow-511: `acceptance` names the accepted draft this publish is; the Worker checks the files against it.
+export async function publish(ctx, { type, input, body, title, authorNote, path, scope, skillFile, acceptance } = {}) {
   const id = requireIdentity(ctx);
   const repo = requireRepo(ctx);
   // SOW-145: a house publish targets the non-member house/ folder (author stays 'gbti'). The scope is declared
@@ -360,7 +361,7 @@ export async function publish(ctx, { type, input, body, title, authorNote, path,
   const files = (plan ? plan.files : [{ path: built.path, content: built.markdown }]).concat(introFile ? [introFile] : []).concat(skillPlan.files).concat(renameFiles).concat(staleEnc).concat(imagePlan.files);
   const r = await hostedAuthor({
     token: ctx.store?.get?.('githubToken'), itemId: hostedItemId(built.type, renaming ? origin.oldSlug : built.slug),
-    files, title: ttl, signupBase: SIGNUP_BASE, fetchImpl: ctx.fetch ?? globalThis.fetch,
+    files, title: ttl, acceptance, signupBase: SIGNUP_BASE, fetchImpl: ctx.fetch ?? globalThis.fetch,
   });
   // sow-326: drop the staged draft record, mirroring the website host (src/lib/workbench-client-publish.ts). Without
   // this the extension and the npm CMS resurrect the very record the website just cleared, and the immortal

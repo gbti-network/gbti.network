@@ -32,20 +32,21 @@ export function hostedItemId(type, slug) {
  * branch minus the `gbti/` prefix — a hosted re-publish of the same id reuses one hosted branch + PR
  * exactly as the fork flow reuses one fork branch + PR. Returns the same publishFiles result shape.
  */
-export function hostedPublishFiles(ctx, { branch, files, title }) {
+export function hostedPublishFiles(ctx, { branch, files, title, acceptance }) {
   const itemId = String(branch || '').replace(/^gbti\//, '');
   return hostedAuthor({
-    token: ctx.store?.get?.('githubToken'), itemId, files, title,
+    token: ctx.store?.get?.('githubToken'), itemId, files, title, acceptance,
     signupBase: SIGNUP_BASE, fetchImpl: ctx.fetch ?? globalThis.fetch,
   });
 }
 
-export async function hostedAuthor({ token, itemId, files, title, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
+// sow-511: `acceptance` names the accepted draft a publish is ({ type, slug, store?, path? }); the Worker checks it.
+export async function hostedAuthor({ token, itemId, files, title, acceptance, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
   if (!token) throw new Error('sign in to publish');
   const res = await fetchImpl(`${String(signupBase).replace(/\/$/, '')}/membership/author`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ itemId, files, title }),
+    body: JSON.stringify({ itemId, files, title, ...(acceptance ? { acceptance } : {}) }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.ok) throw new Error(body.message || `hosted publish failed (${res.status})`);

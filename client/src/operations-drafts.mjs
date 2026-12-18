@@ -13,17 +13,24 @@ import { branchName } from './hosted-publish.mjs';
 import { canStageDrafts, isBlockedFromPublishing } from './membership.mjs';
 import { decryptViaWorker, MemberContentLockedError } from './member-content.mjs';
 import { SIGNUP_BASE } from './signup-base.mjs';
-import { workerListDrafts, workerPutDraft, workerDeleteDraft } from './drafts-client.mjs';
+import { workerListDrafts, workerPutDraft, workerDeleteDraft, workerDraftAcceptance } from './drafts-client.mjs';
 import { workerListRepoDrafts } from './repo-drafts-client.mjs';
 import { mergeRepoDrafts } from './repo-drafts-core.mjs';
-import { OperationError, membershipOf, requireIdentity, isNetworkContentPath } from './operations-core.mjs';
+import { OperationError, membershipOf, requireIdentity, requireRepo, isNetworkContentPath, requireSuperadminForHouse } from './operations-core.mjs';
 import { publish, renameOriginOf, setOwnContentStatus } from './operations-publish.mjs';
 import { skillFileBesideItem } from './operations-read.mjs';
 import { readImagesArg, checkImagesForItem, stageItemImages } from './agent-images.mjs'; // sow-509
 import { SITE_BASE } from './account-ops.mjs';
+import { isReviewedType, reviewType } from './publish-conditions.mjs'; // sow-511
 
-/** sow-509: where a member reviews a staged draft (the WorkBench preview reads it with their website session). */
-export const draftPreviewUrl = (type, slug) => `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === 'product' ? 'project' : type)}&slug=${encodeURIComponent(slug)}`;
+/**
+ * sow-509: where a member reviews a staged draft (the WorkBench preview reads it with their website session).
+ * sow-511: a draft committed to the network as a draft opens its committed copy, as the WorkBench links it.
+ */
+export const draftPreviewUrl = (type, slug, { store, path } = {}) => {
+  const base = `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === 'product' ? 'project' : type)}&slug=${encodeURIComponent(slug)}`;
+  return store === 'repo' && path ? `${base}&store=repo&path=${encodeURIComponent(path)}` : base;
+};
 
 /**
  * sow-509 (Stefano, point 6): a staged draft's frontmatter says `status: published` on purpose (SOW-106: it is ready to
@@ -39,7 +46,8 @@ export function agentDraftView(row) {
     state: committed ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)',
     live: false,
     publishesAs: 'published',
-    ...(row.slug && row.type ? { previewUrl: draftPreviewUrl(row.type, row.slug) } : {}),
+    ...(row.slug && row.type ? { previewUrl: draftPreviewUrl(row.type, row.slug, row) } : {}),
+    ...(row.slug && isReviewedType(row.type) ? { review: 'call check_draft for its conditions and whether its author has accepted it' } : {}),
   };
 }
 
@@ -77,18 +85,86 @@ export async function authorContent(ctx, { type, input, body, status, title, aut
     const staged = await stageItemImages(ctx, { type, slug, images: read });
     imageReply = { images: staged, ...(warnings.length ? { imageWarnings: warnings } : {}) };
   }
-  const r = status === 'draft'
-    ? await saveDraft(ctx, { type, input, body, path, skillFile, authorNote })
-    : await publish(ctx, { type, input, body, title, authorNote, path, scope, skillFile });
-  return { ...r, ...imageReply };
+  if (status === 'draft') return { ...(await saveDraft(ctx, { type, input, body, path, scope, skillFile, authorNote })), ...imageReply };
+  // sow-511 (owner, 2026-12-17): an article, project or prompt goes draft, preview, the author's review and Accept, then
+  // publish. "published" SUBMITS it: it is saved as a draft and published here only when it is already ready (every
+  // condition met, and accepted by its author when the network requires acceptance). Otherwise the reply carries the
+  // preview link to give the author, and publish_draft publishes it once they accept.
+  if (isReviewedType(type)) {
+    requireRepo(ctx); // a submission is a publish request: a caller who could never publish learns that first
+    const saved = await saveDraft(ctx, { type, input, body, path, scope, skillFile, authorNote });
+    const target = { type: saved.type, slug: saved.renamed ? saved.renamed.from : saved.slug, path: saved.path };
+    const review = await reviewOf(ctx, target);
+    if (review?.ready) return { ...(await publishDraft(ctx, { ...target, title, review })), ...imageReply };
+    return { ...saved, ...submittedReply(saved, review), ...imageReply };
+  }
+  return { ...(await publish(ctx, { type, input, body, title, authorNote, path, scope, skillFile })), ...imageReply };
+}
+
+/** The draft's review state from the Worker, or `{ unavailable }` when it cannot be read (never a guess). */
+async function reviewOf(ctx, { type, slug, store, path } = {}) {
+  try {
+    return await workerDraftAcceptance({
+      type: reviewType(type), slug, ...(store === 'repo' ? { store } : {}), ...(path ? { path } : {}),
+      token: ctx.store?.get?.('githubToken'), signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch,
+    });
+  } catch (err) {
+    return { unavailable: true, message: err?.message || 'the review state could not be read' };
+  }
+}
+
+/** What to do next, in one sentence an agent can repeat to the author. */
+export function nextStep(review, previewUrl) {
+  if (!review || review.unavailable) return `The review state could not be read right now (${review?.message || 'no answer'}). Try check_draft again in a minute; nothing was published.`;
+  const unmet = (review.conditions || []).filter((c) => !c.ok);
+  if (unmet.length) return `Before it can be accepted: ${unmet.map((c) => c.detail).join(' ')} Fix these and save the draft again, then give the author the preview link.`;
+  if (review.state === 'published') return 'It is already published.';
+  if (review.ready) return 'It is ready: call publish_draft to publish it.';
+  if (review.state === 'changed') return `The draft changed after the author accepted it, so they need to review it again. Ask them to open ${previewUrl || review.previewUrl}, check it, and press Accept while signed in on gbti.network. Then call publish_draft.`;
+  return `Ask the author to open ${previewUrl || review.previewUrl}, review it, and press Accept while signed in on gbti.network. Then call publish_draft.`;
+}
+
+function submittedReply(saved, review) {
+  const previewUrl = review?.previewUrl || saved.previewUrl;
+  return {
+    submitted: true, published: false, live: false, previewUrl,
+    acceptance: review?.unavailable ? 'unknown' : review?.state === 'accepted' ? 'accepted' : review?.state === 'changed' ? 'changed since accepted' : 'awaiting the author',
+    ...(Array.isArray(review?.conditions) ? { conditions: review.conditions.map(({ id, label, ok, detail }) => ({ id, label, ok, detail })) } : {}),
+    next: nextStep(review, previewUrl),
+  };
+}
+
+/**
+ * sow-511: a draft's review: its preview link, each publishing condition, and whether its author has accepted the
+ * current version. `ready: true` means publish_draft will publish it.
+ */
+export async function checkDraft(ctx, { type, slug, store, path } = {}) {
+  requireIdentity(ctx);
+  if (!type || !slug) throw new OperationError('bad-request', 'type and slug are required');
+  if (!isReviewedType(type)) return { type, slug, ready: true, review: 'not reviewed: this type publishes at once' };
+  const review = await reviewOf(ctx, { type, slug, store, path });
+  const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path });
+  if (review?.unavailable) return { type, slug, ready: false, previewUrl, acceptance: 'unknown', next: nextStep(review, previewUrl) };
+  return {
+    type: review.type, slug: review.slug, ...(review.path ? { path: review.path } : {}), store: review.store,
+    ready: review.ready === true, acceptanceRequired: review.required === true,
+    acceptance: review.state === 'accepted' ? 'accepted' : review.state === 'changed' ? 'changed since accepted' : review.state === 'published' ? 'published' : 'awaiting the author',
+    ...(review.acceptedAt ? { acceptedAt: review.acceptedAt } : {}),
+    conditions: (review.conditions || []).map(({ id, label, ok, detail }) => ({ id, label, ok, detail })),
+    previewUrl, next: nextStep(review, previewUrl),
+  };
 }
 
 
 /** Save (stage) a content draft in the member's private store on the network, WITHOUT opening a PR. Trial + paid
  *  may stage (canStageDrafts); 'unknown' fails open (the store is the member's own and private). The body is
  *  stored plain: encryption of a members-only body happens at PUBLISH time through the normal plan. */
-export async function saveDraft(ctx, { type, input, body, path, skillFile, authorNote } = {}) {
+export async function saveDraft(ctx, { type, input, body, path, scope, skillFile, authorNote } = {}) {
   const id = requireIdentity(ctx);
+  // sow-511: the network's own content is drafted too (it publishes only after acceptance), into the shared network
+  // store the superadmins share (sow-489). Superadmin-only, re-checked like a network publish.
+  const house = scope === 'house' || isNetworkContentPath(path);
+  if (house) await requireSuperadminForHouse(ctx);
   const membership = await membershipOf(ctx);
   if (membership !== 'unknown' && !canStageDrafts(membership)) {
     throw new OperationError('forbidden', 'Saving drafts requires an active trial or paid membership.', { membership });
@@ -97,13 +173,13 @@ export async function saveDraft(ctx, { type, input, body, path, skillFile, autho
   try {
     // SOW-106: a staged draft carries status: published (it is ready to publish; "draft" is where it is kept,
     // not a field). status: draft is reserved for the unpublish/disable state in the canonical repo.
-    built = buildContentFile({ type, username: id.username, input: { ...(input ?? {}), status: (input && input.status) || 'published' }, body });
+    built = buildContentFile({ type, username: id.username, input: { ...(input ?? {}), status: (input && input.status) || 'published' }, body, scope: house ? 'house' : 'member' });
   } catch (err) {
     throw new OperationError('invalid-content', err.message, err instanceof ContentValidationError ? err.issues : undefined);
   }
   // SOW-112 v2: a permalink change stages under the item's OLD identity (the frontmatter slug is the pending new
   // value; the path names what the item still is). The publish event performs the actual move.
-  const origin = renameOriginOf({ path, username: id.username, type: built.type });
+  const origin = house ? null : renameOriginOf({ path, username: id.username, type: built.type });
   const staging = origin && built.slug !== origin.oldSlug ? origin : null;
   const branch = branchName(built.type, staging ? staging.oldSlug : built.slug);
   let fm = {};
@@ -262,15 +338,26 @@ export async function discardDraft(ctx, { type, slug, store, path } = {}) {
 
 /** Publish a staged draft to the network through the normal publish op (validation, member-content encryption,
  *  the network commit), then drop the staged record. Paid-only; the gate stays the backstop. */
-export async function publishDraft(ctx, { type, slug, title, store, path } = {}) {
+export async function publishDraft(ctx, { type, slug, title, store, path, review: known } = {}) {
   const id = requireIdentity(ctx);
+  // sow-511: an article, project or prompt publishes only when it is ready: every condition met, and accepted by its
+  // author when the network requires acceptance. The Worker enforces the same rule; this says so before anything moves.
+  let acceptance;
+  if (isReviewedType(type)) {
+    const review = known ?? await reviewOf(ctx, { type, slug, store, path });
+    if (!review?.ready) {
+      const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path });
+      throw new OperationError('not-ready', `Nothing was published. ${nextStep(review, previewUrl)}`, { previewUrl, ...(Array.isArray(review?.conditions) ? { conditions: review.conditions } : {}) });
+    }
+    acceptance = { type: review.type, slug: review.slug, store: review.store, ...(review.path ? { path: review.path } : {}) };
+  }
   // sow-194: publishing a repo draft is the draft->published status flip on the canonical item. setOwnContentStatus
   // handles member-vs-house scope and the paid gate, so route to it first.
   if (store === 'repo') {
     let rel = path;
     if (!rel) { try { rel = contentPath(type, id.username, slug); } catch { rel = null; } }
     if (!rel) throw new OperationError('bad-request', 'a repo draft needs its path to publish');
-    return setOwnContentStatus(ctx, { path: rel, status: 'published' });
+    return setOwnContentStatus(ctx, { path: rel, status: 'published', ...(acceptance ? { acceptance } : {}) });
   }
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
@@ -292,6 +379,7 @@ export async function publishDraft(ctx, { type, slug, title, store, path } = {})
     // always carries its path: publish() reads members/gbtilabs/ from it as network content, and without it the
     // item was built into the CALLER's own folder under their name.
     ...(rec.path && (rec.pendingSlug || isNetworkContentPath(rec.path)) ? { path: rec.path } : {}),
+    ...(acceptance ? { acceptance: { ...acceptance, ...(rec.path ? { path: rec.path } : {}) } } : {}),
   });
   try { await workerDeleteDraft({ type, slug, ...(rec.path ? { path: rec.path } : {}), ...opts }); } catch { /* best-effort; a stale staged copy is harmless */ }
   return { ...r, ok: true, hosted: true };

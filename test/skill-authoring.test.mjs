@@ -15,6 +15,7 @@ import { madeForRows, toggleTarget, mainHeading, mainHeadingHtml, kindSectionHtm
 import { FIELDS } from '../client/src/form-fields.mjs';
 import { workspaceSource } from './lib/workspace-source.mjs'; // the element and the two modules it was split into
 import { contentEditorSource } from './lib/content-editor-source.mjs'; // the element plus the modules it was split into
+import { REVIEW_PATH, readyReview } from './lib/review-ready.mjs'; // sow-511
 
 const src = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const FILE = '---\nname: farley\ndescription: remembers people\n---\n# Farley\n';
@@ -82,8 +83,14 @@ function network(drafts = []) {
   const fetch = async (url, init = {}) => {
     const p = new URL(String(url)).pathname;
     const body = init.body ? JSON.parse(init.body) : null;
+    if (p === REVIEW_PATH) return readyReview(String(url));
     if (p === '/membership/author') { authored.push(body); return ok({ ok: true, number: 1, html_url: 'u', branch: 'b' }); }
-    if (p === '/membership/drafts') { if (body) draftWrites.push(body); return ok({ ok: true, drafts }); }
+    if (p === '/membership/drafts') {
+      if (body) draftWrites.push(body);
+      // sow-511: the store keeps what is saved, so a submission ("published") can publish the draft it just saved.
+      if (body?.op === 'put') { const i = drafts.findIndex((d) => d.type === body.draft.type && d.slug === body.draft.slug); if (i >= 0) drafts[i] = body.draft; else drafts.push(body.draft); }
+      return ok({ ok: true, drafts });
+    }
     return { ok: false, status: 404, json: async () => ({}) };
   };
   return { fetch, authored, draftWrites, files: () => authored.flatMap((a) => a.files) };

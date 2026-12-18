@@ -523,3 +523,34 @@ test('licence at publish: an unreadable list does not block publishing (CI is th
   const r = await membershipAuthor(req(projectBody('GPL-9.0')), env, { ...deps(rec), fetchImpl: withLicenses(rec, { status: 500 }) });
   assert.equal(r.status, 200);
 });
+
+// sow-511: an agent (bearer) write passes the acceptance gate before anything is committed, and the acceptance it used
+// is spent only after the commit lands. The gate's own rules are in test/draft-acceptance.test.mjs.
+test('sow-511: the acceptance gate runs before the commit; its refusal commits nothing', async () => {
+  const rec = [];
+  const seen = [];
+  const refuse = async (args) => { seen.push(args); return { ok: false, status: 409, body: { error: 'acceptance_required', message: 'Nothing was published.' } }; };
+  const r = await membershipAuthor(req(goodBody), env, { ...deps(rec), checkAcceptance: refuse });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.error, 'acceptance_required');
+  assert.equal(seen.length, 1, 'the gate saw the request');
+  assert.equal(seen[0].folder, 'atwellpub', 'with the folder from the live members index, never the payload');
+  assert.equal(rec.filter((c) => c.method === 'PUT' || /\/pulls$/.test(c.url)).length, 0, 'nothing was written');
+});
+
+test('sow-511: a passing gate spends its acceptance only after the commit lands', async () => {
+  const rec = [];
+  const order = [];
+  const pass = async () => ({ ok: true, consume: async () => { order.push(`consume after ${rec.filter((c) => /\/pulls$/.test(c.url)).length} PR`); } });
+  const r = await membershipAuthor(req(goodBody), env, { ...deps(rec), checkAcceptance: pass });
+  assert.equal(r.status, 200);
+  assert.deepEqual(order, ['consume after 1 PR']);
+});
+
+test('sow-511: a website session never reaches the acceptance gate (it cannot write agent content at all)', async () => {
+  const rec = [];
+  let called = 0;
+  const share = { itemId: 'share-s1', title: 's', files: [{ path: 'members/atwellpub/shares/s1.md', content: '---\nid: s1\n---\nhi' }] };
+  await membershipAuthor(req(share), env, { ...deps(rec), authorize: async () => ({ ok: true, githubId: '2002207', via: 'cookie', tier: 'creator' }), checkAcceptance: async () => { called += 1; return { ok: true }; } });
+  assert.equal(called, 0);
+});

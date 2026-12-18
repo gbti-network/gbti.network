@@ -19660,23 +19660,24 @@ function branchName(type, slug, scope = "member") {
   const prefix = scope === "house" ? "gbti/house-" : "gbti/";
   return `${prefix}${type}-${slug}`;
 }
-function hostedPublishFiles(ctx, { branch, files, title }) {
+function hostedPublishFiles(ctx, { branch, files, title, acceptance }) {
   const itemId = String(branch || "").replace(/^gbti\//, "");
   return hostedAuthor({
     token: ctx.store?.get?.("githubToken"),
     itemId,
     files,
     title,
+    acceptance,
     signupBase: SIGNUP_BASE,
     fetchImpl: ctx.fetch ?? globalThis.fetch
   });
 }
-async function hostedAuthor({ token, itemId, files, title, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
+async function hostedAuthor({ token, itemId, files, title, acceptance, signupBase = SIGNUP_BASE, fetchImpl = globalThis.fetch }) {
   if (!token) throw new Error("sign in to publish");
   const res = await fetchImpl(`${String(signupBase).replace(/\/$/, "")}/membership/author`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ itemId, files, title })
+    body: JSON.stringify({ itemId, files, title, ...acceptance ? { acceptance } : {} })
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.ok) throw new Error(body.message || `hosted publish failed (${res.status})`);
@@ -19760,21 +19761,37 @@ async function planMemberFiles({ built, body, encrypt }) {
   };
 }
 
+// client/src/publish-conditions.mjs
+var REVIEWED_TYPES = Object.freeze(["post", "project", "product", "prompt"]);
+var LISTING_BASICS = Object.freeze({
+  post: { summary: "excerpt", summaryLabel: "an excerpt", image: "coverImage", imageLabel: "a cover image" },
+  project: { summary: "shortDescription", summaryLabel: "a short description", image: "featuredImage", imageLabel: "a featured image" },
+  prompt: { summary: "shortDescription", summaryLabel: "a short description", image: "image", imageLabel: "an image" }
+});
+var te = new TextEncoder();
+var DERIVED_KEYS = Object.freeze(["status", "publishedAt", "updatedAt", "redirectFrom", "encryptedBody", "encryptedSkill"]);
+var INHERITED_KEYS = Object.freeze(["visibility", "publicStub", "kind"]);
+
 // client/src/operations-drafts.mjs
-var draftPreviewUrl = (type, slug) => `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
-async function saveDraft(ctx, { type, input, body, path, skillFile, authorNote } = {}) {
+var draftPreviewUrl = (type, slug, { store, path } = {}) => {
+  const base3 = `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
+  return store === "repo" && path ? `${base3}&store=repo&path=${encodeURIComponent(path)}` : base3;
+};
+async function saveDraft(ctx, { type, input, body, path, scope, skillFile, authorNote } = {}) {
   const id = requireIdentity(ctx);
+  const house = scope === "house" || isNetworkContentPath(path);
+  if (house) await requireSuperadminForHouse(ctx);
   const membership = await membershipOf(ctx);
   if (membership !== "unknown" && !canStageDrafts(membership)) {
     throw new OperationError("forbidden", "Saving drafts requires an active trial or paid membership.", { membership });
   }
   let built;
   try {
-    built = buildContentFile({ type, username: id.username, input: { ...input ?? {}, status: input && input.status || "published" }, body });
+    built = buildContentFile({ type, username: id.username, input: { ...input ?? {}, status: input && input.status || "published" }, body, scope: house ? "house" : "member" });
   } catch (err) {
     throw new OperationError("invalid-content", err.message, err instanceof ContentValidationError ? err.issues : void 0);
   }
-  const origin = renameOriginOf({ path, username: id.username, type: built.type });
+  const origin = house ? null : renameOriginOf({ path, username: id.username, type: built.type });
   const staging = origin && built.slug !== origin.oldSlug ? origin : null;
   const branch = branchName(built.type, staging ? staging.oldSlug : built.slug);
   let fm = {};

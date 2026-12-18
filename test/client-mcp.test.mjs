@@ -9,6 +9,7 @@ import path from 'node:path';
 
 import { dispatch, TOOLS } from '../client/src/mcp-tools.mjs';
 import { createReader } from '../client/src/repo-fs.mjs';
+import { REVIEW_PATH, readyReview } from './lib/review-ready.mjs'; // sow-511
 
 function tmpRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gbti-mcp-'));
@@ -29,9 +30,11 @@ function fakeNetwork({ drafts = [], repoItems = [] } = {}) {
     const u = new URL(String(url)).pathname;
     const body = init.body ? JSON.parse(init.body) : null;
     const json = (status, data) => ({ ok: status < 400, status, json: async () => data });
+    if (u === REVIEW_PATH) return readyReview(String(url));
     if (u === '/membership/author') { net.authored.push(body); return json(200, { ok: true, number: 11, html_url: 'u', branch: `hosted/1/${body.itemId}` }); }
     if (u === '/membership/repo-drafts') return json(200, { items: repoItems });
     if (u === '/membership/drafts' && (init.method || 'GET') === 'GET') return json(200, { drafts: [...store.values()] });
+    if (u === '/membership/drafts' && body?.op === 'put') { store.set(`${body.draft.type}:${body.draft.slug}`, body.draft); return json(200, { ok: true }); } // sow-511: a submission saves first
     if (u === '/membership/drafts' && body?.op === 'delete') { net.deletes.push(`${body.type}:${body.slug}`); store.delete(`${body.type}:${body.slug}`); return json(200, { ok: true }); }
     return json(404, {});
   };

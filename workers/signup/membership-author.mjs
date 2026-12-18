@@ -28,6 +28,7 @@ import { loadHouseYaml, loadRawFile } from './membership-admin-files.mjs'; // a 
 import { touchesAgentContent, isGenuineStatusFlip, AGENT_ONLY_MESSAGE } from '../../membership/agent-only.mjs'; // sow-508
 import { flipContentStatus } from '../../client/src/content-ops.mjs';
 import { checkAudioEntries, resolveAudioEntry } from './hosted-audio.mjs'; // sow-483: recordings travel by reference
+import { checkPublishAcceptance } from './membership-draft-acceptance.mjs'; // sow-511: an agent publishes what its author accepted
 
 /**
  * sow-301: is this file set ENTIRELY comments in the caller's own folder?
@@ -142,6 +143,15 @@ export async function membershipAuthor(request, env, deps = {}) {
   const licenses = licenseLoad?.ok ? licenseLoad.parsed : null;
   const check = validateHostedRequest({ files: payload?.files, itemId, folder, allowAnyFolder, topicKeys, licenses });
   if (!check.ok) return { status: check.status ?? 400, body: { error: 'bad_request', message: check.error } };
+  // sow-511 (owner, 2026-12-17): an agent (bearer) write that publishes an article, project or prompt must be a draft its
+  // author accepted on the preview page, unchanged since. A website session cannot write these at all (sow-508 above),
+  // except a genuine status flip, which is the person themselves. A no-op until ACCEPTANCE_REQUIRED is "true".
+  let accepted = null;
+  if (paid.via !== 'cookie') {
+    const gate = await (deps.checkAcceptance ?? checkPublishAcceptance)({ payload, env, kv, githubId, folder, allowAnyFolder, fetchImpl, instToken, upstream });
+    if (!gate.ok) return { status: gate.status, body: gate.body };
+    accepted = gate;
+  }
   // sow-458 (owner, 2026-10-16): "It is published when the person publishes it." Editorial review is retired: no
   // audience rule refuses a public item and no review record is written. Who may publish at all is unchanged (paid,
   // own folder, checked above and again by the gate). What remains is telling the owner when a member CREATES an
@@ -172,6 +182,7 @@ export async function membershipAuthor(request, env, deps = {}) {
   if (!audio.ok) return { status: audio.status, body: { error: 'audio_unavailable', message: audio.message } };
   const committed = await commitHostedFiles({ fetchImpl, instToken, upstream, branch, files: payload.files, title, body, resolveFile: (f) => resolveAudioEntry(f, audioDeps) });
   if (!committed.ok) return { status: committed.status, body: { error: committed.error, message: committed.message } };
+  if (accepted?.consume) { try { await accepted.consume(); } catch { /* the acceptance stops matching once the draft is gone */ } }
   const created = await createdCheck;
   if (committed.already) {
     // An identical publish of an open item: the first one was mailed, so this one is not.

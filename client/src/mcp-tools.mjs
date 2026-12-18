@@ -15,6 +15,7 @@ import {
   whoami, // sow-509
   agentDraftView, // sow-509
   draftPreviewUrl, // sow-509
+  checkDraft, // sow-511
   listContent,
   getContentItem,
   validateContent,
@@ -56,7 +57,8 @@ const obj = (properties, required = []) => ({ type: 'object', properties, requir
 // against; removing the value breaks those agents with a validation error, not a helpful message.
 const TYPE_ENUM = { type: 'string', enum: ['post', 'project', 'product', 'prompt', 'profile'] };
 // SOW-106: the REQUIRED author intent. "published" merges to the network (public); "draft" saves it privately.
-const STATUS_ENUM = { type: 'string', enum: ['draft', 'published'], description: 'REQUIRED: "published" merges and goes live on the network; "draft" saves it privately for review.' };
+// sow-511: "published" submits an article, project or prompt for its author's acceptance; it never skips the review.
+const STATUS_ENUM = { type: 'string', enum: ['draft', 'published'], description: 'REQUIRED: "published" submits it for publishing (saved as a draft with a preview link; it goes live after its author accepts it on that page and you call publish_draft); "draft" saves it privately.' };
 // sow-509 (Stefano, points 4 and 7): every field each type takes, generated so it cannot go stale (* = required), and the
 // images argument with that type's image requirements, from client/src/image-requirements.mjs.
 const agentDrafts = (r) => ({ ...r, drafts: (r?.drafts || []).map(agentDraftView) });
@@ -180,7 +182,7 @@ export const TOOLS = [
   },
   {
     name: 'publish_content',
-    description: 'Author a content object. REQUIRED `status`: "published" merges it (public, goes live on the network) and returns the PR number + url; "draft" saves it privately for review (no PR, nothing public). Forces author/owner fields; goes through the gate. Optional `authorNote` (markdown): your from-the-author intro comment, in the same pull request. Optional `images`, as on the add tools. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
+    description: 'Author a content object. REQUIRED `status`: for an article, project or prompt, "published" submits it for acceptance by its author (saved as a draft, returned with its previewUrl and conditions; publish_draft publishes it once accepted), and a profile publishes at once; "draft" saves it privately (no PR, nothing public). Forces author/owner fields; goes through the gate. Optional `authorNote` (markdown): your from-the-author intro comment, in the same pull request. Optional `images`, as on the add tools. A prompt item is a prompt or a skill (input.kind); a skill passes its whole SKILL.md as `skillFile` (see add_prompt).',
     inputSchema: obj(
       { type: TYPE_ENUM, input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM },
       ['type', 'input', 'status'],
@@ -194,19 +196,19 @@ export const TOOLS = [
   // signed-in member; publishing is paid-only). Call validate_content first if unsure which fields are required.
   {
     name: 'add_prompt',
-    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('prompt'),
+    description: 'Author a PROMPT or a SKILL. REQUIRED `status`: "published" submits it: it is saved as a draft and returned with its previewUrl, and it goes live once its author has reviewed and accepted it on that page and you call publish_draft (it publishes at once only when it is already accepted, or acceptance is not yet required, and every condition is met). "draft" saves it privately without submitting it. input requires: title, slug (kebab-case), shortDescription; optional: kind ("prompt", the default, or "skill"), targets[], categories[] (taxonomy path), tags[], variables[], sourceUrl. For a prompt the markdown `body` is the prompt text. For a skill: pass the whole SKILL.md as `skillFile` (its frontmatter needs a name: line, lowercase letters, digits and dashes), targets[] names the tools it is made for (required), and `body` is the page text shown under the install box (the commands it adds and what each does). A re-publish that sends no kind keeps the item\'s own, and one that sends no skillFile keeps the file it has. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('prompt'),
     inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, skillFile: SKILL_FILE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'prompt' }),
   },
   {
     name: 'add_product',
-    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('project'),
+    description: 'Author a PROJECT (this tool was named add_product before the type was renamed; the name is kept so existing agents keep working). REQUIRED `status`: "published" submits it: it is saved as a draft and returned with its previewUrl, and it goes live once its author has reviewed and accepted it on that page and you call publish_draft (it publishes at once only when it is already accepted, or acceptance is not yet required, and every condition is met). "draft" saves it privately without submitting it. input requires: title, slug, shortDescription, icon and featuredImage (both ./images/<name>, sent in `images`); optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, links[] (each { type, url, label?, visibility? }, where type is one of ' + CONTENT_LINK_TYPES_SENTENCE + ' and nothing else validates), license (an exact id from house/licenses.yml, call list_vocabulary for the full list; e.g. MIT, GPL-3.0, Proprietary, Custom) and licenseUrl (required for Custom). The markdown `body` is the project description. author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('project'),
     inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'project' }),
   },
   {
     name: 'add_post',
-    description: 'Author a BLOG POST. REQUIRED `status`: "published" publishes it live (a PR that merges), "draft" saves it privately for review. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('post'),
+    description: 'Author a BLOG POST. REQUIRED `status`: "published" submits it: it is saved as a draft and returned with its previewUrl, and it goes live once its author has reviewed and accepted it on that page and you call publish_draft (it publishes at once only when it is already accepted, or acceptance is not yet required, and every condition is met). "draft" saves it privately without submitting it. input requires: title, slug (kebab-case); optional: excerpt, categories[], tags[], coverImage, publishedAt. The markdown `body` is the article; call list_components for the blocks it can use (tags, bar, facts, button, callout, embed and more). author is forced to you. Optional input.visibility: "public" (the default for a new item) or "members"; an edit that leaves it out keeps the item\'s own audience.' + MEMBERS_SECTION_SENTENCE + AUTHOR_NOTE_SENTENCE + fieldsAndImages('post'),
     inputSchema: obj({ input: { type: 'object' }, status: STATUS_ENUM, body: { type: 'string' }, authorNote: { type: 'string' }, title: { type: 'string' }, path: PATH_PARAM, scope: SCOPE_PARAM, images: IMAGES_PARAM }, ['input', 'status']),
     handler: (ctx, args) => authorContent(ctx, { ...(args ?? {}), type: 'post' }),
   },
@@ -255,14 +257,20 @@ export const TOOLS = [
     handler: async (ctx, args) => {
       const target = await draftTarget(ctx, args);
       const r = await readDraft(ctx, target);
-      return { ...r, state: target?.store === 'repo' ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)', live: false, previewUrl: draftPreviewUrl(target.type, target.slug) }; // sow-509
+      return { ...r, state: target?.store === 'repo' ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)', live: false, previewUrl: draftPreviewUrl(target.type, target.slug, target) }; // sow-509, sow-511
     },
   },
   {
     name: 'publish_draft',
-    description: "Publish a saved draft to the network, through the same publish as publish_content. Paid-only, like every publish. A draft of the network's content (a path under members/gbtilabs/, superadmins only) publishes as network content.",
+    description: "Publish a saved draft to the network. An article, project or prompt publishes only when check_draft says ready: every condition met, and accepted by its author on its preview page (signed in on gbti.network) when acceptance is required; otherwise nothing is published and the reply says what is missing. Paid-only, like every publish. A draft of the network's content (a path under members/gbtilabs/, superadmins only) publishes as network content.",
     inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' }, title: { type: 'string' }, path: DRAFT_PATH_PARAM }, ['type', 'slug']),
     handler: async (ctx, args) => publishDraft(ctx, { ...(await draftTarget(ctx, args)), title: args?.title }),
+  },
+  {
+    name: 'check_draft',
+    description: "Check a saved article, project or prompt before it publishes: its previewUrl (give this to the author to review), each publishing condition (fields and blocks valid; images attached and sized; a summary, a category and a picture; the house writing rules for the network's own content) with what to fix, and whether its author has accepted the current version. ready: true means publish_draft will publish it. Any change to the draft after acceptance needs a new acceptance. You cannot accept a draft yourself: the author presses Accept on the preview page.",
+    inputSchema: obj({ type: TYPE_ENUM, slug: { type: 'string' }, path: DRAFT_PATH_PARAM }, ['type', 'slug']),
+    handler: async (ctx, args) => checkDraft(ctx, await draftTarget(ctx, args)),
   },
   {
     name: 'discard_draft',
@@ -521,8 +529,8 @@ function toolText(value) {
 export const SERVER_INSTRUCTIONS = [
   'GBTI Network: draft, check and publish your articles, projects and prompts on gbti.network.',
   'Before you write or edit a body, call list_components (every block and markdown feature the site renders, with its exact syntax, an example, and the writing rules) and list_fields (the fields of each content type). Use those blocks by name; a fence with any other name shows as plain code.',
-  'Send images in the images argument of add_post, add_product or add_prompt. Run validate_content, save a draft and give the member its preview_link before publishing.',
-  'Publishing needs an active paid membership: check whoami first. After publish_content, check pr_status before saying an item is live.',
+  'Send images in the images argument of add_post, add_product or add_prompt. Articles, projects and prompts publish in four steps: run validate_content and save a draft (status "draft" or "published"), give the author the previewUrl it returns, wait for them to review it and press Accept on that page while signed in on gbti.network, then call publish_draft. check_draft lists the conditions still to meet and whether the author has accepted; any change after acceptance needs a new acceptance. You cannot accept on the author\'s behalf.',
+  'Publishing needs an active paid membership: check whoami first. After publish_draft, check pr_status before saying an item is live.',
 ].join('\n');
 
 /**

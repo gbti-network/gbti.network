@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { publishDraft, readDraft, discardDraft } from '../client/src/operations.mjs';
 import { dispatch } from '../client/src/mcp-tools.mjs';
+import { REVIEW_PATH, readyReview } from './lib/review-ready.mjs'; // sow-511
 
 const ROLES = 'superadmins:\n  - github_id: "1"\n';
 const SHARED = { type: 'post', slug: 'launch-notes', path: 'members/gbtilabs/posts/launch-notes/index.md', shared: true,
@@ -41,6 +42,7 @@ function ctxWith(drafts) {
       }
       if (path === '/membership/repo-drafts') return json(200, { ok: true, items: [], sha: 'c0ffee' });
       if (path === '/membership/status') return json(200, { ok: true, status: 'paid', effectiveStatus: 'paid', role: 'superadmin' });
+      if (path === REVIEW_PATH) return readyReview(String(url));
       if (path === '/membership/author') return json(200, { ok: true, branch: `hosted/1/${body.itemId}`, number: 7, html_url: 'pr' });
       return json(404, { error: 'not_found' });
     },

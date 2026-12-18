@@ -10,6 +10,7 @@ import { IMAGE_RULES, IMAGE_FILE_RULES, checkImage, imageRulesText } from '../cl
 import { readImagesArg } from '../client/src/agent-images.mjs';
 import { IMAGE_FIELD_KEYS, IMAGE_LIST_FIELD } from '../src/lib/workbench-client-core.mjs';
 import { TOOLS } from '../client/src/mcp-tools.mjs';
+import { REVIEW_PATH, readyReview } from './lib/review-ready.mjs'; // sow-511
 
 // ---- image bytes with real headers --------------------------------------------------------------------------------
 const u32be = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -110,6 +111,7 @@ function world({ membership = 'paid', onMain = new Set(), drafts = [] } = {}) {
         if (body?.op === 'delete') { draftStore.delete(`${body.type}:${body.slug}`); return json(200, { ok: true }); }
       }
       if (u.pathname === '/membership/repo-drafts') return json(200, { ok: true, items: [], sha: 'c0ffee' });
+      if (u.pathname === REVIEW_PATH) return readyReview(String(url));
       if (u.pathname === '/membership/author') return json(200, { ok: true, branch: `hosted/1/${body.itemId}`, number: 7, html_url: 'pr-url' });
       return json(404, { error: 'not_found' });
     },

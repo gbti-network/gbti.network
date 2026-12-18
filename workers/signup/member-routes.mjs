@@ -22,6 +22,7 @@ import { handleSyndicateNowInfo, handleSyndicateNow } from './membership-syndica
 import { handleFollows } from './membership-follows.mjs';
 import { handleNotifications } from './membership-notifications.mjs'; // SOW-150/186: the per-member notification store (bell source)
 import { handleDrafts } from './membership-drafts.mjs'; // SOW-157: the hosted draft store
+import { handleDraftAcceptance } from './membership-draft-acceptance.mjs'; // sow-511: author acceptance before an agent publishes
 import { handleDraftImage } from './membership-draft-images.mjs'; // the staged image bytes beside those drafts
 import { handleDraftAudio } from './membership-draft-audio.mjs'; // sow-483: a paid member's staged recordings, raw bytes
 import { handleEarnings } from './membership-earnings.mjs'; // SOW-083 P2: the member's own earnings ledger
@@ -219,6 +220,15 @@ export async function handleMemberRoutes(request, env, ctx, { pathname, method }
   // SOW-157: the hosted draft store (a hosted member has no fork to stage on). Signed-in, non-banned
   // (trial may stage; SOW-011 keeps trial drafts OFF the canonical repo, and this store never touches
   // git). Per-member, private, ERASABLE (SOW-024). Per-token body: never cached, varied on the bearer.
+  // sow-511: a draft's review state (agent or website) and its acceptance (website session only, CSRF-gated).
+  if (pathname === '/membership/draft-acceptance') {
+    const cors = corsHeaders(request, env, { credentials: true });
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (method === 'GET' || method === 'POST') {
+      const r = await handleDraftAcceptance(request, env);
+      return json(r.body, r.status, { ...cors, 'Cache-Control': 'no-store' });
+    }
+  }
   if (pathname === '/membership/drafts') {
     const cors = corsHeaders(request, env, { credentials: true }); // sow-158 Phase 1b: credentialed cookie route (POST -> CSRF gate in resolveIdentity)
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });

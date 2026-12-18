@@ -34,3 +34,19 @@ export async function workerPutDraft({ draft, ...opts }) {
 export async function workerDeleteDraft({ type, slug, path, ...opts }) {
   return call('POST', { op: 'delete', type, slug, ...(path ? { path } : {}) }, opts);
 }
+
+/**
+ * sow-511: a draft's review state from GET /membership/draft-acceptance: its conditions, its version, whether its author
+ * has accepted that version, and whether the Worker requires acceptance yet. Read only; an agent cannot accept.
+ */
+export async function workerDraftAcceptance({ type, slug, store, path, token, signupBase, fetch = globalThis.fetch }) {
+  if (!token || !signupBase) throw new DraftsClientError('not signed in');
+  const q = new URLSearchParams({ type: String(type ?? ''), slug: String(slug ?? '') });
+  if (store === 'repo') q.set('store', 'repo');
+  if (path) q.set('path', path);
+  const res = await fetch(`${trimBase(signupBase)}/membership/draft-acceptance?${q}`, { headers: { Authorization: 'Bearer ' + token } });
+  let data = null;
+  try { data = await res.json(); } catch { /* ignore */ }
+  if (!res.ok) throw new DraftsClientError(data?.message || data?.error || `draft review request failed (${res.status})`);
+  return data;
+}

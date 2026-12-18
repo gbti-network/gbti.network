@@ -105,7 +105,10 @@ test('the server tells the agent, in its first reply, to read the components and
   const res = await dispatch({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, {});
   const text = res.result.instructions;
   assert.equal(typeof text, 'string');
-  for (const tool of ['list_components', 'list_fields', 'validate_content', 'preview_link', 'whoami']) assert.ok(text.includes(tool), `instructions do not name ${tool}`);
+  // sow-511: the draft's review link is the previewUrl a save returns. preview_link fetches a web page's title and image
+  // for a share, so naming it here sent agents to the wrong tool; the publishing steps are check_draft and publish_draft.
+  for (const tool of ['list_components', 'list_fields', 'validate_content', 'check_draft', 'publish_draft', 'previewUrl', 'whoami']) assert.ok(text.includes(tool), `instructions do not name ${tool}`);
+  assert.doesNotMatch(text, /preview_link/, 'the share link preview tool is not the draft preview');
   assert.doesNotMatch(text, /[—–]/);
 });
 

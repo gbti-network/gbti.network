@@ -41,6 +41,7 @@ export {
   decryptMemberAsset,
   agentDraftView, // sow-509: a draft as an agent should read it (never live)
   draftPreviewUrl,
+  checkDraft, // sow-511: a draft's conditions, preview link and acceptance
 } from './operations-drafts.mjs';
 
 export {

@@ -13,6 +13,7 @@ import { publish, saveDraft, authorContent, buildIntroCommentFile, describeConte
 import { buildContentFile } from '../client/src/content-ops.mjs';
 import { AUTHOR_NOTE_TYPES as WEB_AUTHOR_NOTE_TYPES } from '../src/lib/workbench-client-core.mjs';
 import { contentEditorSource } from './lib/content-editor-source.mjs'; // the element plus the modules it was split into
+import { REVIEW_PATH, readyReview } from './lib/review-ready.mjs'; // sow-511
 
 const repoFile = (rel) => fs.readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8');
 
@@ -52,6 +53,7 @@ function fakeNetwork() {
   const fetch = async (url, init = {}) => {
     const path = new URL(String(url)).pathname;
     const body = init.body ? JSON.parse(init.body) : null;
+    if (path === REVIEW_PATH) return readyReview(String(url));
     if (path === '/membership/author') {
       authored.push(body);
       return { ok: true, status: 200, json: async () => ({ ok: true, number: 7, html_url: 'u', branch: `hosted/1/${body.itemId}` }) };
@@ -60,6 +62,8 @@ function fakeNetwork() {
       staged.push(body.draft);
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
     }
+    // sow-511: the store lists what was saved, so a submission can publish the draft it just saved.
+    if (path === '/membership/drafts' && !body) return { ok: true, status: 200, json: async () => ({ ok: true, drafts: staged }) };
     return { ok: true, status: 200, json: async () => ({}) };
   };
   return { authored, staged, fetch };
@@ -209,12 +213,14 @@ test('saveDraft: a staged draft carries status: published and publishes NOTHING'
 });
 
 // SOW-106 Phase 5: the MCP author entry forces an explicit publish-vs-draft intent.
-test('authorContent: status published routes to publish (opens a PR)', async () => {
+// sow-511: "published" submits: it saves the draft, and publishes it in the same call only when it is ready (here the
+// fake review says ready, as it does while acceptance is not yet required and every condition is met).
+test('authorContent: status published saves the draft, then publishes it when it is ready (opens a PR)', async () => {
   const net = fakeNetwork();
   const out = await authorContent(ctxFor({ net }), { type: 'prompt', input: { title: 'T', slug: 'a1', shortDescription: 'x' }, body: 'B', status: 'published' });
   assert.equal(out.prNumber, 7);
   assert.equal(net.authored.length, 1, 'published -> sent to the network');
-  assert.equal(net.staged.length, 0);
+  assert.deepEqual(net.staged.map((d) => d.slug), ['a1'], 'the submission is saved as a draft first');
 });
 
 test('authorContent: status draft routes to saveDraft (private stage, no PR)', async () => {
