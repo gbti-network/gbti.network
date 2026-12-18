@@ -36,14 +36,16 @@ const STORE = path.join(ROOT, '.product/brand/2.0/chrome-store');
  * whichever LinkedIn is really serving. The old 1584 x 396 that shipped with the 1.0 package was a
  * PERSONAL profile cover and never applied to a company page at all.
  *
- * X is 5:2, not the 3:1 1500 x 500 still in circulation (owner, 2026-12-17: "miss on x"). X's web profile and its
- * Edit media frame both crop the header to 5:2, so a 3:1 file lost its sides and the tagline with them. The file is
- * 1500 x 600 to fill that frame, and the lockup stays inside the central 1500 x 500 band (`safe`), so a client that
- * still crops to 3:1 cuts nothing. `corner` keeps the tagline in the bottom right of that band rather than under the
- * cup: the band runs the full width, so its corner is the corner a reader sees.
+ * X stores the header at 3:1 (1500 x 500), but its web profile shows only the MIDDLE 5:2 of it, about the centre
+ * 1250 x 500, so anything in the outer 125 pixels a side is cut (owner, 2026-12-18, from X's Edit media dialog: the
+ * tagline in the bottom right lost "TERNET"). A 1500 x 600 file was tried first on the guess that X wanted 5:2 and
+ * failed the same way: X fits the image's WIDTH to its 3:1 frame, so extra height only becomes room to drag, and the
+ * sides are still cut. So the file stays 3:1 and the lockup is laid out inside the 1250 x 500 middle (`safe`).
+ * `corner` keeps the tagline in the bottom right of that middle rather than under the cup, because on the web that
+ * middle IS the frame a reader sees.
  */
 export const PLATFORMS = [
-  { key: 'x', w: 1500, h: 600, safe: [1500, 500], corner: true },
+  { key: 'x', w: 1500, h: 500, safe: [1250, 500], corner: true },
   { key: 'bluesky', w: 3000, h: 1000 },
   { key: 'reddit', w: 1920, h: 384 },
   { key: 'linkedin', w: 4200, h: 700 },

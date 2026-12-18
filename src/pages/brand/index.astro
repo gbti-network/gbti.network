@@ -21,10 +21,10 @@ const STORE = (tile: string) => `/brand/chrome-store/cover-${tile}.png`;
 // LinkedIn is 4200 x 700, which is LinkedIn's own published Page cover figure and exactly 6:1. The
 // 1584 x 396 this page carried until 2026-12-16 was a PERSONAL profile cover and never applied to a
 // company page. YouTube's lockup is sized to the 1546 x 423 TV-safe area so a TV crop keeps it whole.
-// X is 1500 x 600 (5:2), the frame X's web profile and its Edit media dialog crop to (owner, 2026-12-17); the lockup
-// stays inside the central 1500 x 500 band, so a client that crops to 3:1 keeps it whole.
+// X is 1500 x 500, but X's web profile shows only its middle 5:2 (about 1250 x 500), so the tagline sits inside that
+// middle rather than in the corner of the whole image (owner, 2026-12-18).
 const platforms = [
-  { key: 'x', name: 'X', dim: '1500 x 600' },
+  { key: 'x', name: 'X', dim: '1500 x 500' },
   { key: 'bluesky', name: 'Bluesky', dim: '3000 x 1000' },
   { key: 'reddit', name: 'Reddit', dim: '1920 x 384' },
   { key: 'linkedin', name: 'LinkedIn', dim: '4200 x 700' },
