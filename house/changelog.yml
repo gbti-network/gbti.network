@@ -16,6 +16,15 @@
 # The deployment SOP (.data/ops/deployment-ops/README.md) tells the agent to APPEND one entry here on every
 # version bump or notable build, and to keep extension/manifest.json version and src/lib/extension.ts in sync.
 entries:
+  - version: 0.8.1
+    build: 43
+    date: 2026-12-17
+    type: release
+    title: Version 0.8.1, the new GBTI logo
+    notes:
+      - The extension's icon, in the Chrome toolbar and on the extensions page, is the new GBTI chalice.
+      - The top bar shows the chalice beside GBTI in the network's new lettering, Space Grotesk, the same as the website header. The chalice takes the light or dark theme's colors, and the lettering is packed with the extension, so it shows without a download.
+      - The agent server's list_components now covers tables, footnotes, captioned images and code blocks, and the writing rules for headings, pictures, links and the members-only section. An agent connecting to it is told to read list_components and list_fields before it writes, and the add tools name the members-only marker.
   - version: 0.8.0
     build: 42
     date: 2026-12-15
