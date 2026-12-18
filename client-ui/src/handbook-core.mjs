@@ -24,6 +24,9 @@ export function previewHrefFor(d) {
   if (!slug) return '';
   const q = new URLSearchParams({ type, slug });
   if (d.store === 'repo' && d.path) { q.set('store', 'repo'); q.set('path', d.path); }
+  // sow-512: the title rides in the link, so the preview can show it while the draft loads.
+  const title = String(d.title || d.frontmatter?.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  if (title) q.set('title', title);
   return `/workbench/preview/?${q}`;
 }
 

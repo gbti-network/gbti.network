@@ -403,8 +403,11 @@ export const withEditorActions = (Base) => class extends Base {
     // field). Unlike doDraft/doPublish this call sat outside any try, so a gather error made Preview a dead
     // button with no message. Catch it and report it the same way the other two actions do.
     let slug;
+    let title = '';
     try {
-      slug = String(this.gather()?.input?.slug || '').trim();
+      const input = this.gather()?.input;
+      slug = String(input?.slug || '').trim();
+      title = String(input?.title || '').replace(/\s+/g, ' ').trim().slice(0, 140); // sow-512: shown while it loads
     } catch (err) {
       const h = failHint(err);
       this.out(esc(h.text), 'danger');
@@ -420,7 +423,7 @@ export const withEditorActions = (Base) => class extends Base {
       try { tab.opener = null; } catch { /* cross-origin, already severed */ }
       try { tab.document.write('<!doctype html><title>Preparing preview</title><body style="margin:0;font:15px/1.5 system-ui,sans-serif;color:#6c6976;background:#faf9fb;display:flex;align-items:center;justify-content:center;height:100vh">Preparing your preview&hellip;</body>'); } catch { /* about:blank not writable */ }
     }
-    const previewUrl = (extra = '') => `https://gbti.network/workbench/preview/?type=${encodeURIComponent(this.type)}&slug=${encodeURIComponent(slug)}${extra}`;
+    const previewUrl = (extra = '') => `https://gbti.network/workbench/preview/?type=${encodeURIComponent(this.type)}&slug=${encodeURIComponent(slug)}${extra}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
     if (isRepo) {
       // No save: point the tab straight at the canonical preview. The path lets preview.astro read the committed
       // file via /membership/file rather than the KV draft store.

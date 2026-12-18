@@ -138,7 +138,7 @@ test('a draft with images: each is staged for the item and read back, the note i
   assert.ok(firstSave > calls.lastIndexOf(reads.at(-1)), 'the draft is saved only after the images read back');
   assert.equal(draftStore.get('project:sprite-sheet-packer').authorNote, 'I built this for game jams.', 'Stefano point 3: the note is kept');
   assert.equal(r.live, false);
-  assert.equal(r.previewUrl, 'https://gbti.network/workbench/preview/?type=project&slug=sprite-sheet-packer');
+  assert.equal(r.previewUrl, 'https://gbti.network/workbench/preview/?type=project&slug=sprite-sheet-packer&title=Sprite%20Sheet%20Packer', 'sow-512: the title rides in the link');
   assert.deepEqual(r.images.map((i) => [i.ref, i.width, i.height]), [['./images/icon.png', 256, 256], ['./images/cover.png', 1280, 800], ['./images/shot.webp', 1600, 1000]]);
   assert.equal(to(calls, '/membership/author').length, 0, 'a draft opens no pull request');
 });
@@ -201,7 +201,7 @@ test('a draft reads as a draft: never live, and the frontmatter status is only w
   assert.equal('status' in v, false);
   assert.equal(v.live, false);
   assert.match(v.state, /^draft, not live/);
-  assert.equal(v.previewUrl, 'https://gbti.network/workbench/preview/?type=project&slug=sprite-sheet-packer');
+  assert.equal(v.previewUrl, 'https://gbti.network/workbench/preview/?type=project&slug=sprite-sheet-packer&title=Sprite%20Sheet%20Packer', 'sow-512: the title rides in the link');
 });
 
 test('validate_content: unknown fields warn, video stops, a raw <video> warns, a missing required image names its rule', () => {

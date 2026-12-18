@@ -257,7 +257,7 @@ export const TOOLS = [
     handler: async (ctx, args) => {
       const target = await draftTarget(ctx, args);
       const r = await readDraft(ctx, target);
-      return { ...r, state: target?.store === 'repo' ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)', live: false, previewUrl: draftPreviewUrl(target.type, target.slug, target) }; // sow-509, sow-511
+      return { ...r, state: target?.store === 'repo' ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)', live: false, previewUrl: draftPreviewUrl(target.type, target.slug, { ...target, title: r?.frontmatter?.title }) }; // sow-509, sow-511, sow-512 (the title rides in the link)
     },
   },
   {

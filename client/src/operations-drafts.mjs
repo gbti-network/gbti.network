@@ -27,10 +27,31 @@ import { isReviewedType, reviewType } from './publish-conditions.mjs'; // sow-51
  * sow-509: where a member reviews a staged draft (the WorkBench preview reads it with their website session).
  * sow-511: a draft committed to the network as a draft opens its committed copy, as the WorkBench links it.
  */
-export const draftPreviewUrl = (type, slug, { store, path } = {}) => {
+export const draftPreviewUrl = (type, slug, { store, path, title } = {}) => {
   const base = `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === 'product' ? 'project' : type)}&slug=${encodeURIComponent(slug)}`;
-  return store === 'repo' && path ? `${base}&store=repo&path=${encodeURIComponent(path)}` : base;
+  return withPreviewTitle(store === 'repo' && path ? `${base}&store=repo&path=${encodeURIComponent(path)}` : base, title);
 };
+
+/**
+ * sow-512: a preview link carries the draft's title, so the page can show it while the draft loads (the owner's pick,
+ * option C). Also applied to the link the Worker builds for a review, which knows no title. A link that already has
+ * one, or a title that is empty, is left as it is. The page cleans what it shows and caps it at 140 characters.
+ */
+export function withPreviewTitle(url, title) {
+  const t = typeof title === 'string' ? title.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+  if (!url || !t || /[?&]title=/.test(String(url))) return url;
+  return `${url}&title=${encodeURIComponent(t)}`;
+}
+
+/** The title a draft row or a review carries: a row's own, its frontmatter's, or the reviewed file's. */
+function draftTitleOf(x) {
+  if (!x || typeof x !== 'object') return '';
+  if (typeof x.title === 'string' && x.title) return x.title;
+  const fm = x.frontmatter || x.record?.frontmatter;
+  if (typeof fm?.title === 'string' && fm.title) return fm.title;
+  if (typeof x.markdown === 'string') { try { return String(parseContentFile(x.markdown)?.frontmatter?.title || ''); } catch { return ''; } }
+  return '';
+}
 
 /**
  * sow-509 (Stefano, point 6): a staged draft's frontmatter says `status: published` on purpose (SOW-106: it is ready to
@@ -46,7 +67,7 @@ export function agentDraftView(row) {
     state: committed ? 'draft, not live (committed to the network as a draft)' : 'draft, not live (saved privately)',
     live: false,
     publishesAs: 'published',
-    ...(row.slug && row.type ? { previewUrl: draftPreviewUrl(row.type, row.slug, row) } : {}),
+    ...(row.slug && row.type ? { previewUrl: draftPreviewUrl(row.type, row.slug, { ...row, title: draftTitleOf(row) }) } : {}),
     ...(row.slug && isReviewedType(row.type) ? { review: 'call check_draft for its conditions and whether its author has accepted it' } : {}),
   };
 }
@@ -143,7 +164,7 @@ export async function checkDraft(ctx, { type, slug, store, path } = {}) {
   if (!type || !slug) throw new OperationError('bad-request', 'type and slug are required');
   if (!isReviewedType(type)) return { type, slug, ready: true, review: 'not reviewed: this type publishes at once' };
   const review = await reviewOf(ctx, { type, slug, store, path });
-  const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path });
+  const previewUrl = withPreviewTitle(review?.previewUrl || draftPreviewUrl(type, slug, { store, path }), draftTitleOf(review));
   if (review?.unavailable) return { type, slug, ready: false, previewUrl, acceptance: 'unknown', next: nextStep(review, previewUrl) };
   return {
     type: review.type, slug: review.slug, ...(review.path ? { path: review.path } : {}), store: review.store,
@@ -203,7 +224,7 @@ export async function saveDraft(ctx, { type, input, body, path, scope, skillFile
   const draftSlug = staging ? staging.oldSlug : built.slug;
   return {
     ok: true, branch, type: built.type, slug: built.slug ?? null, path: staging ? staging.oldPath : built.path, state: 'staged', live: false, hosted: true,
-    ...(draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug) } : {}),
+    ...(draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug, { title: fm.title }) } : {}),
     ...(staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}),
   };
 }
@@ -346,7 +367,7 @@ export async function publishDraft(ctx, { type, slug, title, store, path, review
   if (isReviewedType(type)) {
     const review = known ?? await reviewOf(ctx, { type, slug, store, path });
     if (!review?.ready) {
-      const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path });
+      const previewUrl = withPreviewTitle(review?.previewUrl || draftPreviewUrl(type, slug, { store, path }), title || draftTitleOf(review));
       throw new OperationError('not-ready', `Nothing was published. ${nextStep(review, previewUrl)}`, { previewUrl, ...(Array.isArray(review?.conditions) ? { conditions: review.conditions } : {}) });
     }
     acceptance = { type: review.type, slug: review.slug, store: review.store, ...(review.path ? { path: review.path } : {}) };

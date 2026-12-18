@@ -24,6 +24,7 @@ import {
 } from './project-page.mjs';
 import { applyPreviewShell, shellHasToc } from './preview-shells.mjs';
 import { fetchReview, initPreviewAccept, textSha, trackBarHeight } from './preview-accept'; // sow-511: the author's Accept
+import { startLoading, stopLoading, RECHECK_MS, RECHECK_EVERY_MS } from './preview-loading.mjs'; // sow-512: the loading layer
 import { noteEditSource, noteAfterCommit, introPathFor } from './author-note.mjs';
 import {
   editing, setNoteMeta, initPreviewEdit,
@@ -39,7 +40,21 @@ export type PvDoc = {
   set: (v: string) => void;
 };
 
+/**
+ * sow-512: the page starts behind its loading layer (preview.astro sets `data-pv-loading`), so a render that throws
+ * must still give the page back rather than leave the author looking at grey bars. The layer is removed and the
+ * error goes on to the console as before.
+ */
 export async function initWorkbenchPreview() {
+  try {
+    await renderPreview();
+  } catch (err) {
+    stopLoading(document.querySelector('[data-preview-root]'));
+    throw err;
+  }
+}
+
+async function renderPreview() {
   const root = document.querySelector('[data-preview-root]');
   if (!root) return;
   const base = (root as HTMLElement).dataset.signupBase || '';
@@ -51,6 +66,19 @@ export async function initWorkbenchPreview() {
   const say = (m: string) => { if (note) note.textContent = m; };
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+  // sow-194: read the non-HttpOnly gbti_csrf cookie for the double-submit header on the decrypt POST (mirrors
+  // workbench-client-transport.ts readCsrf); the httpOnly session rides on `credentials: 'include'`.
+  const readCsrf = () => {
+    for (const part of document.cookie.split(';')) {
+      const eq = part.indexOf('=');
+      if (eq >= 0 && part.slice(0, eq).trim() === 'gbti_csrf') return part.slice(eq + 1).trim() || null;
+    }
+    return null;
+  };
+  // sow-512 (option C): the layer takes the shape of the type in the link, and shows the link's title only to a
+  // browser holding a signed-in session (the csrf cookie is set beside it), so a made-up link shown to a signed-out
+  // visitor never puts its own words on the page. The end states never show it at all.
+  const loading = startLoading(root as HTMLElement, { type, title: q.get('title') || '', showTitle: !!readCsrf() });
 
   // sow-315: the ref logic is SHARED with client-ui/src/assets.mjs rather than re-derived here. This page
   // already hand-duplicates resolveContentAsset below and the two copies have drifted; a second private
@@ -81,7 +109,7 @@ export async function initWorkbenchPreview() {
     return '';
   };
 
-  if (!slug) { say('No draft named. Open Preview from the editor.'); return; }
+  if (!slug) { loading.end('noslug'); return; }
   const store = q.get('store') || '';
   const repoPath = q.get('path') || '';
 
@@ -93,28 +121,17 @@ export async function initWorkbenchPreview() {
   // authoring loop is commit, then open the preview; until the index job finishes (about a minute) this
   // ref is the PREVIOUS content commit, where a just-added image does not exist. Without the retry a
   // pin would turn a stale image into a broken one.
+  // sow-512: requested at once and awaited only where the commit is first needed (the committed file read below,
+  // and before the first image resolves), so the draft list no longer waits for it.
   // sow-511: the saved draft's review is requested FIRST and awaited before the draft itself is fetched, so the
   // page never shows text older than the version its Accept sends. Why that ordering is the whole guarantee:
   // preview-accept.ts. A committed draft is checked a different way, after the render, below.
   trackBarHeight(root as HTMLElement);
-  const kvReviewP = fetchReview(base, { type, slug });
+  let kvReviewP = fetchReview(base, { type, slug });
+  const contentShaP: Promise<string | null> = fetch(`${base}/membership/repo-drafts`, { credentials: 'include' })
+    .then(async (rr) => (rr.ok ? ((await rr.json())?.sha ?? null) : null))
+    .catch(() => null); // no pin; `main` still renders, just cacheably
   let contentSha: string | null = null;
-  try {
-    const rr = await fetch(`${base}/membership/repo-drafts`, { credentials: 'include' });
-    if (rr.ok) contentSha = (await rr.json())?.sha ?? null;
-  } catch { /* no pin; `main` still renders, just cacheably */ }
-  setContentRef(contentSha);
-  CDN = cdnBase();
-  attachCdnFallback(document);
-  // sow-194: read the non-HttpOnly gbti_csrf cookie for the double-submit header on the decrypt POST (mirrors
-  // workbench-client-transport.ts readCsrf); the httpOnly session rides on `credentials: 'include'`.
-  const readCsrf = () => {
-    for (const part of document.cookie.split(';')) {
-      const eq = part.indexOf('=');
-      if (eq >= 0 && part.slice(0, eq).trim() === 'gbti_csrf') return part.slice(eq + 1).trim() || null;
-    }
-    return null;
-  };
   let draft: any = null;
   // sow-268 followup: a Save draft ALWAYS writes the KV draft store (workbench-client saveDraft), even for
   // an item opened as a committed repo draft, and mergeRepoDrafts then treats that KV copy as the newer
@@ -125,61 +142,85 @@ export async function initWorkbenchPreview() {
   // path for a pristine repo draft, which creates no shadow).
   let fromKv = false;
   let renderedRaw: string | null = null; // sow-511: the committed file as this page rendered it
-  const kvReview = await kvReviewP;
-  try {
-    const res = await fetch(`${base}/membership/drafts`, { credentials: 'include' });
-    if (res.status === 401 || res.status === 403) { say('Sign in to preview your staged drafts.'); return; }
-    const data = res.ok ? await res.json() : null;
-    const kv = (Array.isArray(data?.drafts) ? data.drafts : []).find((d: any) => d?.slug === slug && (!type || d?.type === type));
-    if (kv) { draft = kv; fromKv = true; }
-  } catch { /* fall through: try the committed file next */ }
-
-  if (!draft && store === 'repo' && repoPath) {
-    // sow-194: a committed repo draft with no pending KV edit. Read its canonical file directly and parse
-    // it; for a members body, decrypt the sibling .enc via the Worker so the MEMBER view shows the full
-    // text. Nothing is written; no KV shadow is created. GET /membership/file (reviewFileContent) requires
-    // a signed-in member and accepts any members/ or house content path -- deliberately NOT own-folder-only,
-    // and safe here because the repo is PUBLIC (this plaintext is world-readable on GitHub), a members body
-    // is .enc ciphertext or a stub, and the plaintext only ever comes back through the PAID-gated
-    // /membership/decrypt below.
+  let kvReview: any = null;
+  // One look for the draft, in the sow-511 order: the review comes back, then the saved draft is read, then (for a
+  // committed draft with no saved edit) its file at the pinned commit.
+  const lookUp = async (): Promise<'found' | 'missing' | 'signin'> => {
+    kvReview = await kvReviewP;
     try {
-      // sow-315: the same commit the images are pinned to, so the text and its pictures cannot disagree.
-      // Falls back to `main` when there is no pin, which is the original behaviour.
-      const res = await fetch(`${base}/membership/file?path=${encodeURIComponent(repoPath)}&ref=${encodeURIComponent(contentSha || 'main')}`, { credentials: 'include' });
-      if (res.status === 401 || res.status === 403) { say('Sign in to preview this draft.'); return; }
+      const res = await fetch(`${base}/membership/drafts`, { credentials: 'include' });
+      if (res.status === 401 || res.status === 403) return 'signin';
       const data = res.ok ? await res.json() : null;
-      const text = data?.text;
-      if (typeof text === 'string' && text) {
-        renderedRaw = text;
-        const { parseContentFile } = await import('../../client/src/content-ops.mjs');
-        const parsed: any = parseContentFile(text);
-        let body = parsed.body || '';
-        const enc = parsed.frontmatter?.encryptedBody;
-        if (enc) {
-          // MEMBER-view body: read the envelope, then decrypt it (the key stays in the Worker). A non-paid
-          // viewer's decrypt returns a non-2xx (never { text }), so the body stays the public stub and the
-          // members gate renders -- fail closed. Both hops guard on res.ok before trusting the payload, exactly
-          // as workbench-client.ts decryptEnc (via workerPost's parseJson) does.
-          try {
-            const encRes = await fetch(`${base}/membership/file?path=${encodeURIComponent(enc)}&ref=${encodeURIComponent(contentSha || 'main')}`, { credentials: 'include' });
-            const envelopeText = encRes.ok ? (await encRes.json())?.text : null;
-            if (typeof envelopeText === 'string' && envelopeText) {
-              const csrf = readCsrf();
-              const dec = await fetch(`${base}/membership/decrypt`, {
-                method: 'POST', credentials: 'include',
-                headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-GBTI-CSRF': csrf } : {}) },
-                body: envelopeText,
-              });
-              const decText = dec.ok ? (await dec.json())?.text : null;
-              if (typeof decText === 'string') body = decText;
-            }
-          } catch { /* not decryptable (not paid): keep the stub body */ }
+      const kv = (Array.isArray(data?.drafts) ? data.drafts : []).find((d: any) => d?.slug === slug && (!type || d?.type === type));
+      if (kv) { draft = kv; fromKv = true; return 'found'; }
+    } catch { /* fall through: try the committed file next */ }
+
+    if (store === 'repo' && repoPath) {
+      // sow-194: a committed repo draft with no pending KV edit. Read its canonical file directly and parse
+      // it; for a members body, decrypt the sibling .enc via the Worker so the MEMBER view shows the full
+      // text. Nothing is written; no KV shadow is created. GET /membership/file (reviewFileContent) requires
+      // a signed-in member and accepts any members/ or house content path -- deliberately NOT own-folder-only,
+      // and safe here because the repo is PUBLIC (this plaintext is world-readable on GitHub), a members body
+      // is .enc ciphertext or a stub, and the plaintext only ever comes back through the PAID-gated
+      // /membership/decrypt below.
+      contentSha = await contentShaP;
+      try {
+        // sow-315: the same commit the images are pinned to, so the text and its pictures cannot disagree.
+        // Falls back to `main` when there is no pin, which is the original behaviour.
+        const res = await fetch(`${base}/membership/file?path=${encodeURIComponent(repoPath)}&ref=${encodeURIComponent(contentSha || 'main')}`, { credentials: 'include' });
+        if (res.status === 401 || res.status === 403) return 'signin';
+        const data = res.ok ? await res.json() : null;
+        const text = data?.text;
+        if (typeof text === 'string' && text) {
+          renderedRaw = text;
+          const { parseContentFile } = await import('../../client/src/content-ops.mjs');
+          const parsed: any = parseContentFile(text);
+          let body = parsed.body || '';
+          const enc = parsed.frontmatter?.encryptedBody;
+          if (enc) {
+            // MEMBER-view body: read the envelope, then decrypt it (the key stays in the Worker). A non-paid
+            // viewer's decrypt returns a non-2xx (never { text }), so the body stays the public stub and the
+            // members gate renders -- fail closed. Both hops guard on res.ok before trusting the payload, exactly
+            // as workbench-client.ts decryptEnc (via workerPost's parseJson) does.
+            try {
+              const encRes = await fetch(`${base}/membership/file?path=${encodeURIComponent(enc)}&ref=${encodeURIComponent(contentSha || 'main')}`, { credentials: 'include' });
+              const envelopeText = encRes.ok ? (await encRes.json())?.text : null;
+              if (typeof envelopeText === 'string' && envelopeText) {
+                const csrf = readCsrf();
+                const dec = await fetch(`${base}/membership/decrypt`, {
+                  method: 'POST', credentials: 'include',
+                  headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-GBTI-CSRF': csrf } : {}) },
+                  body: envelopeText,
+                });
+                const decText = dec.ok ? (await dec.json())?.text : null;
+                if (typeof decText === 'string') body = decText;
+              }
+            } catch { /* not decryptable (not paid): keep the stub body */ }
+          }
+          draft = { type, slug, path: repoPath, frontmatter: parsed.frontmatter || {}, body };
+          return 'found';
         }
-        draft = { type, slug, path: repoPath, frontmatter: parsed.frontmatter || {}, body };
-      }
-    } catch { /* fall through to not-found */ }
+      } catch { /* fall through: not found on this look */ }
+    }
+    return 'missing';
+  };
+  let outcome = await lookUp();
+  // sow-512: a draft saved a moment ago may not be readable yet, so a miss is looked for again, quietly, before the
+  // page says the draft is not there. Each look asks for the review again first, keeping the sow-511 order.
+  const lookUntil = Date.now() + RECHECK_MS;
+  while (outcome === 'missing' && Date.now() < lookUntil) {
+    loading.stage('recheck');
+    await new Promise((r) => setTimeout(r, RECHECK_EVERY_MS));
+    kvReviewP = fetchReview(base, { type, slug });
+    outcome = await lookUp();
   }
-  if (!draft) { say('That draft was not found. Save it in the editor, then preview.'); return; }
+  if (outcome === 'signin') { loading.end('signin', { slug, returnTo: location.pathname + location.search }); return; }
+  if (!draft) { loading.end('notfound', { slug }); return; }
+  loading.stage('images');
+  contentSha = await contentShaP;
+  setContentRef(contentSha);
+  CDN = cdnBase();
+  attachCdnFallback(document);
 
   const fm = draft.frontmatter || {};
   const itemPath = draft.path || '';
@@ -210,6 +251,7 @@ export async function initWorkbenchPreview() {
       if (r.ok) stagedSrc[`./audio/${name}`] = URL.createObjectURL(await r.blob());
     }));
   } catch { /* the preview still renders; the player falls back to the repository copy */ }
+  loading.stage('page');
   // A KV-sourced preview is a STAGED (saved-but-not-published) draft; a main-sourced one is the committed draft.
   const stagedPreview = fromKv || store !== 'repo';
   say(stagedPreview
@@ -549,6 +591,8 @@ export async function initWorkbenchPreview() {
     wireEditing();
   }));
   apply();
+  // sow-512: the page is filled in its own shape, so the loading layer goes and the real page shows.
+  loading.done();
 
   // sow-511: the Accept control. A saved draft uses the review read before the draft was fetched; a committed one
   // is read now and compared with the file this page rendered (markdownSha), because that file comes from the

@@ -19662,8 +19662,11 @@ ${listStyleProseCss(".doc-blocks")}
     // blank while the draft saves.
     async doPreview() {
       let slug;
+      let title = "";
       try {
-        slug = String(this.gather()?.input?.slug || "").trim();
+        const input = this.gather()?.input;
+        slug = String(input?.slug || "").trim();
+        title = String(input?.title || "").replace(/\s+/g, " ").trim().slice(0, 140);
       } catch (err) {
         const h = failHint(err);
         this.out(esc2(h.text), "danger");
@@ -19685,7 +19688,7 @@ ${listStyleProseCss(".doc-blocks")}
         } catch {
         }
       }
-      const previewUrl = (extra = "") => `https://gbti.network/workbench/preview/?type=${encodeURIComponent(this.type)}&slug=${encodeURIComponent(slug)}${extra}`;
+      const previewUrl = (extra = "") => `https://gbti.network/workbench/preview/?type=${encodeURIComponent(this.type)}&slug=${encodeURIComponent(slug)}${extra}${title ? `&title=${encodeURIComponent(title)}` : ""}`;
       if (isRepo) {
         const url = previewUrl(`&store=repo${this.itemPath ? `&path=${encodeURIComponent(this.itemPath)}` : ""}`);
         if (tab) tab.location = url;
@@ -20202,6 +20205,8 @@ ${listStyleProseCss(".doc-blocks")}
       q2.set("store", "repo");
       q2.set("path", d.path);
     }
+    const title = String(d.title || d.frontmatter?.title || "").replace(/\s+/g, " ").trim().slice(0, 140);
+    if (title) q2.set("title", title);
     return `/workbench/preview/?${q2}`;
   }
   function agentPromptFor(item, state) {

@@ -20641,10 +20641,29 @@ var DERIVED_KEYS = Object.freeze(["status", "publishedAt", "updatedAt", "redirec
 var INHERITED_KEYS = Object.freeze(["visibility", "publicStub", "kind"]);
 
 // client/src/operations-drafts.mjs
-var draftPreviewUrl = (type, slug, { store, path: path5 } = {}) => {
+var draftPreviewUrl = (type, slug, { store, path: path5, title } = {}) => {
   const base2 = `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
-  return store === "repo" && path5 ? `${base2}&store=repo&path=${encodeURIComponent(path5)}` : base2;
+  return withPreviewTitle(store === "repo" && path5 ? `${base2}&store=repo&path=${encodeURIComponent(path5)}` : base2, title);
 };
+function withPreviewTitle(url2, title) {
+  const t = typeof title === "string" ? title.replace(/\s+/g, " ").trim().slice(0, 140) : "";
+  if (!url2 || !t || /[?&]title=/.test(String(url2))) return url2;
+  return `${url2}&title=${encodeURIComponent(t)}`;
+}
+function draftTitleOf(x) {
+  if (!x || typeof x !== "object") return "";
+  if (typeof x.title === "string" && x.title) return x.title;
+  const fm = x.frontmatter || x.record?.frontmatter;
+  if (typeof fm?.title === "string" && fm.title) return fm.title;
+  if (typeof x.markdown === "string") {
+    try {
+      return String(parseContentFile(x.markdown)?.frontmatter?.title || "");
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
 function agentDraftView(row2) {
   if (!row2 || typeof row2 !== "object") return row2;
   const { status, ...rest } = row2;
@@ -20654,7 +20673,7 @@ function agentDraftView(row2) {
     state: committed ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)",
     live: false,
     publishesAs: "published",
-    ...row2.slug && row2.type ? { previewUrl: draftPreviewUrl(row2.type, row2.slug, row2) } : {},
+    ...row2.slug && row2.type ? { previewUrl: draftPreviewUrl(row2.type, row2.slug, { ...row2, title: draftTitleOf(row2) }) } : {},
     ...row2.slug && isReviewedType(row2.type) ? { review: "call check_draft for its conditions and whether its author has accepted it" } : {}
   };
 }
@@ -20726,7 +20745,7 @@ async function checkDraft(ctx2, { type, slug, store, path: path5 } = {}) {
   if (!type || !slug) throw new OperationError("bad-request", "type and slug are required");
   if (!isReviewedType(type)) return { type, slug, ready: true, review: "not reviewed: this type publishes at once" };
   const review = await reviewOf(ctx2, { type, slug, store, path: path5 });
-  const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path: path5 });
+  const previewUrl = withPreviewTitle(review?.previewUrl || draftPreviewUrl(type, slug, { store, path: path5 }), draftTitleOf(review));
   if (review?.unavailable) return { type, slug, ready: false, previewUrl, acceptance: "unknown", next: nextStep(review, previewUrl) };
   return {
     type: review.type,
@@ -20794,7 +20813,7 @@ async function saveDraft(ctx2, { type, input, body, path: path5, scope, skillFil
     state: "staged",
     live: false,
     hosted: true,
-    ...draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug) } : {},
+    ...draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug, { title: fm.title }) } : {},
     ...staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}
   };
 }
@@ -20934,7 +20953,7 @@ async function publishDraft(ctx2, { type, slug, title, store, path: path5, revie
   if (isReviewedType(type)) {
     const review = known ?? await reviewOf(ctx2, { type, slug, store, path: path5 });
     if (!review?.ready) {
-      const previewUrl = review?.previewUrl || draftPreviewUrl(type, slug, { store, path: path5 });
+      const previewUrl = withPreviewTitle(review?.previewUrl || draftPreviewUrl(type, slug, { store, path: path5 }), title || draftTitleOf(review));
       throw new OperationError("not-ready", `Nothing was published. ${nextStep(review, previewUrl)}`, { previewUrl, ...Array.isArray(review?.conditions) ? { conditions: review.conditions } : {} });
     }
     acceptance = { type: review.type, slug: review.slug, store: review.store, ...review.path ? { path: review.path } : {} };
@@ -22427,7 +22446,7 @@ var TOOLS = [
     handler: async (ctx2, args) => {
       const target = await draftTarget(ctx2, args);
       const r = await readDraft(ctx2, target);
-      return { ...r, state: target?.store === "repo" ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)", live: false, previewUrl: draftPreviewUrl(target.type, target.slug, target) };
+      return { ...r, state: target?.store === "repo" ? "draft, not live (committed to the network as a draft)" : "draft, not live (saved privately)", live: false, previewUrl: draftPreviewUrl(target.type, target.slug, { ...target, title: r?.frontmatter?.title }) };
     }
   },
   {

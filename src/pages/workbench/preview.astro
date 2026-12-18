@@ -19,18 +19,21 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Prose from '../../components/blog/Prose.astro';
 import { SIGNUP_BASE } from '../../lib/membership';
 import { CATEGORY_LABELS } from '../../lib/taxonomy';
+// sow-512: the loading layer's first paint (an article, the commonest preview) is drawn at build time, so the page
+// opens in its loading shape before any script runs. The script reshapes it for a project or a prompt.
+import { loadingHtml, BAR_LOADING } from '../../lib/preview-loading.mjs';
 
 // The published page renders the category breadcrumb from the canonical taxonomy, not the raw slugs.
 // Serialize the same map at build time so the client-rendered preview shows identical words.
 const labelOf = CATEGORY_LABELS;
 ---
 <BaseLayout title="Preview" description="Preview a staged draft as the page it will become." noindex={true}>
-  <div class="pd-shell" data-preview-root data-signup-base={SIGNUP_BASE} data-labels={JSON.stringify(labelOf)}>
+  <div class="pd-shell" data-preview-root data-pv-loading data-signup-base={SIGNUP_BASE} data-labels={JSON.stringify(labelOf)}>
     <!-- The preview bar: says plainly what this is, and carries the viewer toggle. -->
     <div class="pv-bar">
       <div class="wrap pv-bar-in">
         <span class="pv-tag">PREVIEW</span>
-        <span class="pv-note" data-pv-note>Loading the staged draft…</span>
+        <span class="pv-note" data-pv-note>{BAR_LOADING}</span>
         <!-- sow-511 (owner pick, 2026-12-17): the author's Accept lives in this bar. The checklist chip opens the
              conditions; the action button is Accept, or Withdraw once accepted. preview-accept.ts fills both. -->
         <div class="pv-acc" data-pv-acc hidden>
@@ -48,6 +51,8 @@ const labelOf = CATEGORY_LABELS;
 
         <span class="pv-note pv-edit-msg" data-pv-edit-msg></span>
       </div>
+      <!-- sow-512: the progress line along the bar's bottom edge, shown only while the draft loads. -->
+      <div class="pv-line" data-pv-line aria-hidden="true"><i></i></div>
     </div>
 
     <section class="pd-hero">
@@ -113,6 +118,11 @@ const labelOf = CATEGORY_LABELS;
         </aside>
       </div>
     </div>
+
+    <!-- sow-512 (option C): the loading layer. LAST in the root on purpose: the render half finds the shell's
+         elements with querySelector while this is still here, and the shell's come first. The shell is hidden
+         while data-pv-loading is on the root, so this shows directly under the bar. -->
+    <div class="pv-load" data-pv-load data-shape="article" set:html={loadingHtml('article')}></div>
   </div>
 
   <style>
@@ -225,6 +235,115 @@ const labelOf = CATEGORY_LABELS;
       .pv-bar .pv-acc-panel { left: 10px; right: 10px; width: auto; max-width: none; top: calc(100% + 6px); }
     }
     @media (hover: none) and (pointer: coarse) { .pv-bar .pv-acc-chip, .pv-bar .pv-acc-act { min-height: 44px; } }
+  </style>
+
+  <style is:global>
+    /* sow-512 (owner pick, 2026-12-18, option C): the loading layer. Global because preview-loading.mjs builds it as
+       markup, which scoped styles never reach. Its geometry copies the three real shells (gbti-v3-article.css,
+       gbti-v3-detail.css, the prompt page) so the page fills in where the bars were. */
+    [data-preview-root] { --pvl-sk: #ebe8e4; --pvl-hi: rgba(255, 255, 255, .7); }
+    [data-theme="dark"] [data-preview-root] { --pvl-sk: #2f2c36; --pvl-hi: rgba(255, 255, 255, .07); }
+    [data-pv-loading] > :not(.pv-bar):not(.pv-load) { display: none !important; }
+    [data-preview-root]:not([data-pv-loading]) .pv-load { display: none; }
+    .pv-bar .pv-line { position: absolute; left: 0; right: 0; bottom: -1.5px; height: 3px; background: rgba(95, 212, 154, .16);
+      overflow: hidden; display: none; }
+    [data-pv-loading]:not([data-pv-end]) .pv-bar .pv-line { display: block; }
+    .pv-bar .pv-line i { position: absolute; inset: 0 auto 0 0; width: 15%; background: var(--green-mint); border-radius: 0 3px 3px 0;
+      transition: width .5s ease; }
+    [data-pv-end] .pv-view { visibility: hidden; }
+    .pvl-sk { display: block; position: relative; overflow: hidden; background: var(--pvl-sk); border-radius: 6px; }
+    .pvl-sk::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent 20%, var(--pvl-hi) 45%, transparent 70%); animation: pvl-shimmer 1.5s ease-in-out infinite; }
+    @keyframes pvl-shimmer { to { transform: translateX(100%); } }
+    .pvl-line { height: 13px; margin: 0 0 15px; }
+    .pvl-para { margin: 0 0 30px; }
+    .pvl-title-sk { width: 74%; height: 32px; margin: 4px 0; }
+    .pvl-status { display: flex; align-items: center; gap: 10px; margin: 0 0 26px; font-family: var(--f-mono); font-size: 12.5px; color: var(--fg-soft); }
+    .pvl-spin { width: 14px; height: 14px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--pvl-sk);
+      border-top-color: var(--green); animation: pvl-spin .9s linear infinite; }
+    [data-theme="dark"] .pvl-spin { border-color: rgba(255, 255, 255, .22); border-top-color: var(--green-mint); }
+    @keyframes pvl-spin { to { transform: rotate(360deg); } }
+    .pvl-rail { display: flex; flex-direction: column; gap: 18px; }
+    .pvl-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+    .pvl-byline { padding: 4px 0 18px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+    .pvl-byline .pvl-sk { height: 13px; }
+    .pvl-col { min-width: 0; }
+    .pvl-lab { font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-mute); padding: 0 0 9px 11px; }
+    .pvl-toc { height: 11px; margin: 12px 0 0 11px; }
+    /* An article (journal): .art-j-grid on .art-wrap. */
+    .pvl-art { max-width: 1140px; margin: 0 auto; display: grid; grid-template-columns: clamp(160px, 20vw, 212px) minmax(0, 1fr);
+      gap: 0 clamp(20px, 3vw, 34px); padding: 36px clamp(20px, 4vw, 34px) 44px; align-items: start; }
+    .pvl-art .pvl-col { grid-column: 2; grid-row: 1; max-width: 660px; }
+    .pvl-art .pvl-rail { grid-column: 1; grid-row: 1; }
+    .pvl-atitle { margin: 0 0 16px; font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 3.4vw, 36px); line-height: 1.13;
+      letter-spacing: -.02em; color: var(--fg); text-wrap: pretty; }
+    /* A project: .pd-hero, .pd-bar and .pd-grid inside .pd-wrap. */
+    .pvl-pwrap { max-width: 1000px; margin: 0 auto; padding: 0 34px; }
+    .pvl-hero { height: 236px; display: flex; align-items: flex-end; background: linear-gradient(150deg, #393542, #25232b); }
+    .pvl-hero-in { width: 100%; display: flex; align-items: flex-end; gap: 16px; padding-bottom: 24px; }
+    .pvl-hero-txt { min-width: 0; flex: 1; }
+    .pvl-on-ink { --pvl-sk: rgba(255, 255, 255, .12); --pvl-hi: rgba(255, 255, 255, .12); }
+    .pvl-mark { width: 96px; height: 96px; flex: none; border-radius: 8px; }
+    .pvl-ptitle { margin: 5px 0 6px; font-family: var(--f-display); font-weight: 600; font-size: clamp(23px, 3.4vw, 31px); line-height: 1.15;
+      letter-spacing: -.015em; color: #fff; }
+    .pvl-ptitle .pvl-title-sk { --pvl-sk: rgba(255, 255, 255, .12); --pvl-hi: rgba(255, 255, 255, .12); width: 60%; height: 28px; }
+    .pvl-on-ink-text { color: rgba(255, 255, 255, .82); margin: 6px 0 0; }
+    .pvl-on-ink-text .pvl-spin { border-color: rgba(255, 255, 255, .25); border-top-color: var(--green-mint); }
+    .pvl-pbar { background: var(--paper); border-bottom: 1.5px solid var(--line); }
+    .pvl-pbar-in { display: flex; align-items: center; gap: 14px; padding-top: 11px; padding-bottom: 11px; min-height: 56px; box-sizing: border-box; }
+    .pvl-pbar-name { font-size: 13.5px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .pvl-pbar-acts { display: flex; gap: 9px; margin-left: auto; flex: none; }
+    /* The bar is --paper, which in dark is within a shade of the dark skeleton tone; lift it so the buttons show. */
+    [data-theme="dark"] .pvl-pbar { --pvl-sk: #3b3744; }
+    .pvl-pgrid { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 30px; align-items: start; padding: 30px 0 40px; }
+    .pvl-pgrid .pvl-rail { grid-column: 1; grid-row: 1; gap: 0; }
+    .pvl-pgrid .pvl-col { grid-column: 2; grid-row: 1; }
+    @media (max-width: 1023px) { .pvl-pgrid { grid-template-columns: clamp(130px, 20vw, 185px) minmax(0, 1fr); gap: 0 clamp(18px, 3vw, 28px); padding: 24px 0 36px; } }
+    /* A prompt or a skill: .band.tint > .wrap > .detail-head and .detail-grid. */
+    .pvl-band { background: var(--tint-warm); padding: 104px 0; }
+    .pvl-prwrap { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gut); }
+    .pvl-prwrap > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
+    .pvl-prtitle { margin: 12px 0 16px; font-family: var(--f-display); font-weight: 800; font-size: clamp(40px, 4vw, 56px); line-height: 1.12;
+      letter-spacing: -.015em; color: var(--fg); }
+    .pvl-prtitle .pvl-title-sk { height: 48px; width: 70%; }
+    .pvl-lead { max-width: 840px; }
+    .pvl-prgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; align-items: start; margin-top: 32px; }
+    @media (max-width: 940px) { .pvl-prgrid { grid-template-columns: 1fr; } }
+    /* A phone stacks the rail after the column, as the published pages do. */
+    @media (hover: none) and (pointer: coarse) and (max-width: 640px), (max-width: 479px) {
+      .pvl-art, .pvl-pgrid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .pvl-art .pvl-col, .pvl-pgrid .pvl-col { grid-column: auto; grid-row: 1; }
+      .pvl-art .pvl-rail, .pvl-pgrid .pvl-rail { grid-column: auto; grid-row: 2; padding-top: 18px; border-top: 1px solid var(--line); }
+    }
+    @media (max-width: 560px) {
+      .pvl-pwrap { padding: 0 20px; }
+      .pvl-hero { height: 200px; }
+      .pvl-mark { width: 48px; height: 48px; }
+      /* One smaller button on a phone, so the title in the bar keeps its room. */
+      .pvl-pbar-acts .pvl-sk:first-child { width: 96px !important; }
+      .pvl-pbar-acts .pvl-sk:last-child { display: none; }
+    }
+    /* The end states: no draft to show, or sign in first. */
+    .pvl-end { max-width: 660px; margin: 0 auto; padding: 56px clamp(20px, 4vw, 34px) 96px; box-sizing: content-box; }
+    .pvl-end-h { margin: 0 0 14px; font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 3.4vw, 36px); line-height: 1.13;
+      letter-spacing: -.02em; color: var(--fg); }
+    .pvl-end p { margin: 0 0 14px; font-size: 16px; line-height: 1.6; color: var(--fg-soft); max-width: 560px; }
+    .pvl-end .pvl-slug { display: inline-block; font-family: var(--f-mono); font-size: 13px; color: var(--fg-soft); background: var(--pvl-sk);
+      border-radius: 6px; padding: 7px 11px; overflow-wrap: anywhere; }
+    .pvl-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    .pvl-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; box-sizing: border-box; border-radius: 8px;
+      font: 600 14.5px/1 var(--f-sans); color: var(--fg); background: transparent; border: 1.5px solid var(--line-2); text-decoration: none; cursor: pointer; }
+    .pvl-btn:hover { border-color: var(--fg-mute); }
+    .pvl-btn.is-primary { color: #fff; background: var(--ink); border-color: var(--ink); }
+    .pvl-btn.is-primary:hover { filter: brightness(1.15); }
+    [data-theme="dark"] .pvl-btn { border-color: var(--ink-3); }
+    [data-theme="dark"] .pvl-btn.is-primary { background: var(--green); border-color: var(--green); }
+    .pvl-btn:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      .pvl-sk::after { animation: none; display: none; }
+      .pvl-spin { animation: none; }
+      .pv-bar .pv-line i { transition: none; }
+    }
   </style>
 
   <script>

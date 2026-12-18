@@ -19773,10 +19773,15 @@ var DERIVED_KEYS = Object.freeze(["status", "publishedAt", "updatedAt", "redirec
 var INHERITED_KEYS = Object.freeze(["visibility", "publicStub", "kind"]);
 
 // client/src/operations-drafts.mjs
-var draftPreviewUrl = (type, slug, { store, path } = {}) => {
+var draftPreviewUrl = (type, slug, { store, path, title } = {}) => {
   const base3 = `${SITE_BASE}/workbench/preview/?type=${encodeURIComponent(type === "product" ? "project" : type)}&slug=${encodeURIComponent(slug)}`;
-  return store === "repo" && path ? `${base3}&store=repo&path=${encodeURIComponent(path)}` : base3;
+  return withPreviewTitle(store === "repo" && path ? `${base3}&store=repo&path=${encodeURIComponent(path)}` : base3, title);
 };
+function withPreviewTitle(url2, title) {
+  const t = typeof title === "string" ? title.replace(/\s+/g, " ").trim().slice(0, 140) : "";
+  if (!url2 || !t || /[?&]title=/.test(String(url2))) return url2;
+  return `${url2}&title=${encodeURIComponent(t)}`;
+}
 async function saveDraft(ctx, { type, input, body, path, scope, skillFile, authorNote } = {}) {
   const id = requireIdentity(ctx);
   const house = scope === "house" || isNetworkContentPath(path);
@@ -19829,7 +19834,7 @@ async function saveDraft(ctx, { type, input, body, path, scope, skillFile, autho
     state: "staged",
     live: false,
     hosted: true,
-    ...draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug) } : {},
+    ...draftSlug ? { previewUrl: draftPreviewUrl(built.type, draftSlug, { title: fm.title }) } : {},
     ...staging ? { renamed: { from: staging.oldSlug, to: built.slug } } : {}
   };
 }

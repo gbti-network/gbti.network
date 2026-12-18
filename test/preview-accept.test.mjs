@@ -104,11 +104,16 @@ test('acceptErrorText: each refusal gets a sentence that says what to do', () =>
 
 test('preview page: the saved draft review is awaited before the draft is fetched', () => {
   const src = readFileSync(new URL('../src/lib/preview-page.ts', import.meta.url), 'utf8');
-  const start = src.indexOf('const kvReviewP = fetchReview(');
-  const awaited = src.indexOf('const kvReview = await kvReviewP;');
+  // sow-512: the look is a function the page may run more than once (a quiet recheck of a draft saved a moment ago),
+  // so the order is checked inside it, and every repeat asks for the review again before it looks.
+  const start = src.indexOf('let kvReviewP = fetchReview(');
+  const lookUp = src.indexOf('const lookUp = async');
+  const awaited = src.indexOf('kvReview = await kvReviewP;', lookUp);
   const drafts = src.indexOf('fetch(`${base}/membership/drafts`');
-  assert.ok(start > 0 && awaited > start, 'the review is requested, then awaited');
+  assert.ok(start > 0 && lookUp > start && awaited > lookUp, 'the review is requested, then awaited at the top of each look');
   assert.ok(drafts > awaited, 'the draft list is fetched only after the review has come back');
+  assert.equal(src.split('fetch(`${base}/membership/drafts`').length, 2, 'the draft list is read in one place, the look');
+  assert.match(src, /kvReviewP = fetchReview\(base, \{ type, slug \}\);\n\s*outcome = await lookUp\(\);/, 'a repeat look asks for the review first');
   assert.match(src, /renderedRaw = text;/, 'a committed draft keeps the exact text it rendered for the hash check');
 });
 

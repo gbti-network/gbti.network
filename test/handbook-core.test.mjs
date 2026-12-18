@@ -37,7 +37,7 @@ test('the agent prompt names the item by title and path, and says what to do for
 test('a view-only row has Preview, View live, Copy agent prompt and Unpublish, and never an editor', () => {
   const draftRow = viewRowHtml({ ...LIVE, isDraft: true, store: 'kv', status: 'published' }, 0, { drafts: [] });
   assert.match(draftRow, /Draft, not live/);
-  assert.match(draftRow, /href="\/workbench\/preview\/\?type=project&amp;slug=sprite-sheet-packer"/);
+  assert.match(draftRow, /href="\/workbench\/preview\/\?type=project&amp;slug=sprite-sheet-packer&amp;title=Sprite\+Sheet\+Packer"/, 'sow-512: the title rides in the link');
   assert.match(draftRow, /data-drow-discard="0"/);
   assert.doesNotMatch(draftRow, /View live|Unpublish/);
   const liveRow = viewRowHtml(LIVE, 3, { drafts: [], publicPath: '/projects/sprite-sheet-packer/' });
