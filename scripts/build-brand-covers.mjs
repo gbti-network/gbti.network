@@ -13,7 +13,8 @@
  * property these go to. The ground is a generated concrete texture under a heavy ink veil, which is
  * what came out of "we like the texture, not the photograph".
  *
- * A second set, `covers-tagline/`, is the same covers with the tagline alone and no chalice (owner, 2026-12-18).
+ * A second set, `covers/cover-<platform>-tagline.png`, is the same covers with the tagline alone and no chalice
+ * (owner, 2026-12-18).
  *
  *   npm run build:covers
  */
@@ -27,8 +28,9 @@ import { texture } from './lib/brand-texture.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, '.product/brand/2.0/covers');
 // The same covers with the tagline alone, no chalice (owner, 2026-12-18: "covers with the tagline at the bottom right
-// but no chalice"). Same grounds and the same tagline position, so either set can go on any property.
-const OUT_TAGLINE = path.join(ROOT, '.product/brand/2.0/covers-tagline');
+// but no chalice"), written beside the chalice set in covers/ as cover-<platform>-tagline.png, which is where the
+// owner looks for them. Same grounds and the same tagline position, so either set can go on any property.
+const OUT_TAGLINE = OUT;
 const STORE = path.join(ROOT, '.product/brand/2.0/chrome-store');
 
 /**
@@ -182,5 +184,5 @@ export async function buildCovers() {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const made = await buildCovers();
-  console.log(`built ${made.length} covers into .product/brand/2.0/{covers,covers-tagline,chrome-store}`);
+  console.log(`built ${made.length} covers into .product/brand/2.0/{covers,chrome-store}`);
 }
