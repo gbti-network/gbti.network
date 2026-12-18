@@ -426,6 +426,25 @@ export function cupAlignedMark({ treatment = 'rays', title = '', ...opts } = {})
 }
 
 /**
+ * The mark for a lockup that sizes it by its WHOLE height, rays included: the viewBox is the art's own tight box, so
+ * the element's box is exactly the mark and a CSS height of N pixels draws the full mark N pixels tall. Used by the
+ * site header (owner, 2026-12-17, brand canvas round 3, pick 7: the mark 28px tall beside GBTI in Space Grotesk).
+ *
+ * The SVG carries no width or height, so CSS sizes it; `aspect` is width over height, for that CSS.
+ *
+ * @returns {{ svg: string, aspect: number }}
+ */
+export function artBoxedMark({ treatment = 'rays', title = '', ...opts } = {}) {
+  const { art } = markBoxes({ treatment, ...opts });
+  const n = (v) => Number(v.toFixed(3));
+  const label = title ? ` role="img" aria-label="${title}"` : ' aria-hidden="true" focusable="false"';
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(art.x)} ${n(art.y)} ${n(art.w)} ${n(art.h)}"${label}>` +
+    `${markGroup({ treatment, ...opts })}</svg>`;
+  return { svg, aspect: n(art.w / art.h) };
+}
+
+/**
  * The mark as a complete standalone SVG document. The density follows the size unless a treatment
  * is named, so asking for a 16 pixel mark gives one that is legible at 16 pixels.
  */

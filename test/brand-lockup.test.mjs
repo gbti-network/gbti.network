@@ -1,6 +1,12 @@
-// Owner, 2026-12-17 (brand canvas, option D): in the site header and the extension top bar the cup is small, keeps
-// its seven rays, and stands exactly as tall as the word: the top of the cup meets the top of GBTI and its foot meets
-// their baseline. That holds only while four things agree, and each can drift alone with every other test green:
+// Two lockups of the cup beside GBTI, both owner picks on the brand canvas of 2026-12-17.
+//
+// The SITE HEADER (round 3, pick 7): GBTI in Space Grotesk at 700 and 20px, beside the whole mark 28px tall, rays
+// included, centred. It holds while the SVG is boxed on the whole art (artBoxedMark), the CSS width is the helper's
+// aspect, the word uses the brand token, and that token's face is actually loaded.
+//
+// The EXTENSION TOP BAR (option D): the cup keeps its seven rays and stands exactly as tall as the word: the top of
+// the cup meets the top of GBTI and its foot meets their baseline. That holds only while four things agree, and each
+// can drift alone with every other test green:
 //   - the SVG is boxed on the CUP (cupAlignedMark), so the rays overhang instead of setting the height;
 //   - each stylesheet sizes the box in cap units of the SAME font, size and weight as the word beside it;
 //   - the width multiplier in each stylesheet is the helper's own aspect, or the cup is squeezed or stretched;
@@ -9,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { cupAlignedMark, markBoxes, RAY_ANGLES } from '../scripts/lib/brand-mark.mjs';
+import { artBoxedMark, cupAlignedMark, markBoxes, RAY_ANGLES } from '../scripts/lib/brand-mark.mjs';
 
 const read = (rel) => fs.readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8');
 const SITE_CSS = read('src/styles/gbti-v3.css');
@@ -40,33 +46,60 @@ test('the SVG is boxed on the cup: its viewBox runs from the top of the cup to i
   assert.equal(small, 14);
 });
 
+test('the site header SVG is boxed on the whole mark, rays included, with all seven rays a side', () => {
+  const { svg, aspect } = artBoxedMark({ treatment: 'rays' });
+  const { art, cup } = markBoxes({ treatment: 'rays' });
+  const [x, y, w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  for (const [got, want, what] of [[x, art.x, 'left'], [y, art.y, 'top'], [w, art.w, 'width'], [h, art.h, 'height']]) {
+    assert.ok(Math.abs(got - want) < 0.01, `the viewBox ${what} is the art's (${got} vs ${want})`);
+  }
+  assert.ok(art.y < cup.y, 'the control: the rays rise above the cup, so this box is taller than the cup alone');
+  assert.equal(aspect, Number((art.w / art.h).toFixed(3)));
+  const rays = (artBoxedMark({ treatment: 'rays', line: '#000', ray: '#0f0' }).svg.match(/<g stroke="#0f0">([\s\S]*?)<\/g>/)?.[1].match(/<path/g) || []).length;
+  assert.equal(rays, RAY_ANGLES.length * 2);
+});
+
+test('site header: the whole mark is 28px tall at the helper\'s aspect, centred beside GBTI in Space Grotesk', () => {
+  const { aspect } = artBoxedMark({ treatment: 'rays' });
+  const m = rule(SITE_CSS, '.site-head .brand-mark');
+  assert.equal(prop(m, 'height').at(-1), '28px');
+  assert.equal(prop(m, 'width').at(-1), `calc(28px * ${aspect})`, 'the width is the height times the helper\'s aspect');
+  assert.equal(prop(rule(SITE_CSS, '.site-head .brand'), 'align-items').at(-1), 'center');
+  const w = rule(SITE_CSS, '.site-head .brand-word');
+  assert.equal(prop(w, 'font-family').at(-1), 'var(--f-brand)');
+  assert.equal(prop(w, 'font-weight').at(-1), '700');
+  assert.equal(prop(w, 'font-size').at(-1), '20px');
+  // The token names the face, and the face is loaded on every page: a token naming a font nobody loads falls back to
+  // the system font with every rule above still green.
+  assert.match(SITE_CSS, /--f-brand: 'Space Grotesk Variable',/);
+  assert.match(read('src/layouts/BaseLayout.astro'), /^import '@fontsource-variable\/space-grotesk';$/m);
+  assert.ok(JSON.parse(read('package.json')).dependencies['@fontsource-variable/space-grotesk'], 'the font package is a dependency');
+});
+
 for (const [where, css, row, mark, word] of [
-  ['site header', SITE_CSS, '.site-head .brand', '.site-head .brand-mark', '.site-head .brand-word'],
   ['extension top bar', EXT_CSS, '.nt-brand', '.nt-brand-mk', '.nt-brand-tx'],
 ]) {
   test(`${where}: the cup is one cap height of the word's own font, at the helper's aspect, on the baseline`, () => {
     const { aspect } = cupAlignedMark({ treatment: 'rays' });
     const m = rule(css, mark);
-    // One cap tall, or a measured multiple of it for a font whose capitals overshoot its own cap metric (Baloo Da 2
-    // on the site). The width is the same height times the helper's aspect, so the cup is never squeezed.
+    // One cap tall, or a measured multiple of it for a font whose capitals overshoot its own cap metric. The width is the same height times the helper's aspect, so the cup is never squeezed.
     const h = prop(m, 'height').at(-1);
     const k = h === '1cap' ? null : h.match(/^calc\(1cap \* ([\d.]+)\)$/)?.[1];
     assert.ok(h === '1cap' || (k && Math.abs(Number(k) - 1) < 0.1), `the box is one cap tall, or within 10% of it (${h})`);
     assert.equal(prop(m, 'width').at(-1), k ? `calc(1cap * ${k} * ${aspect})` : `calc(1cap * ${aspect})`, 'the width is the height times the helper\'s aspect');
     assert.equal(prop(rule(css, row), 'align-items').at(-1), 'baseline', 'the foot of the box sits on the word\'s baseline');
     // cap is measured in the box's OWN font, so it has to be the word's font, size and weight.
-    const wordDecls = [rule(css, word), ...(where === 'site header' ? [rule(css, '.brand-word')] : [])].join(';');
     for (const p of ['font-size', 'font-weight']) {
-      const wv = prop(rule(css, word), p).at(-1) ?? prop(wordDecls, p).at(-1);
+      const wv = prop(rule(css, word), p).at(-1);
       assert.equal(prop(m, p).at(-1), wv, `${p} of the cup box must be the word's (${wv})`);
     }
     assert.equal(prop(m, 'font-family').at(-1), 'var(--f-display)');
   });
 }
 
-test('both surfaces draw the cup with the helper, not the packaged icon or a padded square', () => {
+test('both surfaces draw the cup with their helper, not the packaged icon or a padded square', () => {
   const header = read('src/components/Header.astro');
-  assert.match(header, /const brandMark = cupAlignedMark\(\{/);
+  assert.match(header, /const brandMark = artBoxedMark\(\{/);
   assert.doesNotMatch(header, /markSvg\(/);
   const shell = read('extension/src/shell.mjs');
   assert.match(shell, /const BRAND_MARK = cupAlignedMark\(\{/);

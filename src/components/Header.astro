@@ -12,7 +12,7 @@
 // sow-131 follow-up (owner, 2026-08-27): the signed-out nav is now flat links too, not a "Feeds" dropdown.
 import { SIGNED_IN_NAV, SIGNED_OUT_NAV } from '../lib/site-nav';
 import { extensionCtaEnabled } from '../lib/site-settings';
-import { cupAlignedMark } from '../../scripts/lib/brand-mark.mjs';
+import { artBoxedMark } from '../../scripts/lib/brand-mark.mjs';
 // The signed-out standalone pages (kept out of the signed-in nav per the owner: only the five feed items there).
 // sow-201 (owner decision): Revenue Model comes OUT of the header nav and stays in the footer (Footer.astro).
 // sow-271: the extension advertising in the header is governed by the superadmin site setting. sow-435 (owner,
@@ -22,10 +22,10 @@ const extensionCtaShown = extensionCtaEnabled();
 // Brand 2.0: the chalice is rendered INLINE rather than through a CSS mask. A mask carries exactly
 // one colour, and the mark is two: a solid cup plus rays in a second colour. The colours come from
 // CSS custom properties so the theme toggle flips them without a second copy of the geometry.
-// Owner, 2026-12-17 (brand canvas, option D): a smaller cup that keeps its seven rays and stands exactly as tall as
-// the word, its top on the top of GBTI and its foot on their baseline. cupAlignedMark boxes the SVG on the cup, so the
-// rays overhang and gbti-v3.css can size the box in cap units.
-const brandMark = cupAlignedMark({
+// Owner, 2026-12-17 (brand canvas round 3, pick 7; option D of the same day, a cup one cap tall, read as too small):
+// the whole mark, rays included, 28px tall beside GBTI in Space Grotesk. artBoxedMark boxes the SVG on the whole art,
+// so gbti-v3.css sizes the box and the box is the mark.
+const brandMark = artBoxedMark({
   treatment: 'rays',
   fill: 'var(--mark-cup)',
   line: 'var(--mark-cup)',

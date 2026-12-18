@@ -79,6 +79,8 @@
 
   /* type */
   --f-display: 'Baloo Da 2 Variable', 'Baloo Da 2', ui-rounded, system-ui, sans-serif;
+  /* The header wordmark only (owner, 2026-12-17, brand canvas round 3, pick 7). */
+  --f-brand: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
   --f-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
   --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 
@@ -298,23 +300,15 @@ section { position: relative; }
    live header disagreeing with every file built from what is meant to be the same source. */
 .site-head .brand-mark { --mark-cup: var(--green); --mark-ray: var(--ink); }
 
-/* The header lockup. Owner, 2026-12-17 (brand canvas, option D, replacing the 30px cup and the 6px nudge of
-   2026-12-16): a small cup with all seven rays, exactly as tall as the word. The SVG is boxed on the cup
-   (cupAlignedMark in scripts/lib/brand-mark.mjs; the rays overhang), so a box one cap height tall whose foot sits
-   on the word's baseline puts the cup's top on the top of GBTI and its foot on their baseline. The box takes the
-   word's font, so `cap` measures the same letters (.7em stands in where `cap` is unsupported), and a block with no
-   text has no baseline of its own, so baseline alignment sits its bottom edge on the word's. 1.096 is the mark's
-   width over its cup height (test/brand-lockup.test.mjs holds it to the helper).
-   Baloo Da 2 paints its flat capitals a little past its own cap-height metric: rendered at 200px, T and I reach
-   123px above the baseline and 1px below it, against a 120.4px cap. So the box is 1.03 caps tall and drops .008
-   cap, which puts the cup level with them at both ends. Measure the paint, not canvas text metrics: those round
-   outward and overstated the letters by two pixels at that size. */
-.site-head .brand { align-items: baseline; gap: 8px; }
-.site-head .brand-word { font-size: 20px; line-height: 1; }
-.site-head .brand-mark { font-family: var(--f-display); font-weight: 700; font-size: 20px;
-  height: .7em; width: calc(.7em * 1.096); height: calc(1cap * 1.03); width: calc(1cap * 1.03 * 1.096);
-  position: relative; top: calc(1cap * .008); }
-.site-head .brand-mark svg { overflow: visible; }
+/* The header lockup. Owner, 2026-12-17, brand canvas round 3, pick 7 (it replaced option D of the same day, a cup one
+   cap tall, which read as too small): GBTI in Space Grotesk at 700, beside the whole mark 28px tall, rays included.
+   The SVG is boxed on the whole art (artBoxedMark in scripts/lib/brand-mark.mjs), so the box is the mark; 0.929 is
+   its width over its height (test/brand-lockup.test.mjs holds it to the helper). At 20px Space Grotesk's capitals
+   are 14px tall and its line box centres them, so centring the row puts the middle of the mark on the middle of the
+   capitals with no nudge, and the word stays level with the navigation. */
+.site-head .brand { align-items: center; gap: 9px; }
+.site-head .brand-word { font-family: var(--f-brand); font-weight: 700; font-size: 20px; line-height: 1; letter-spacing: 0; }
+.site-head .brand-mark { width: calc(28px * 0.929); height: 28px; }
 [data-theme="dark"] .site-head .brand-mark { --mark-cup: var(--fg); --mark-ray: var(--green); }
 .brand-word { font-family: var(--f-display); font-weight: 700; font-size: 20px; color: #fff; white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 30px; }
