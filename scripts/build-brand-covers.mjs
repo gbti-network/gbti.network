@@ -13,6 +13,8 @@
  * property these go to. The ground is a generated concrete texture under a heavy ink veil, which is
  * what came out of "we like the texture, not the photograph".
  *
+ * A second set, `covers-tagline/`, is the same covers with the tagline alone and no chalice (owner, 2026-12-18).
+ *
  *   npm run build:covers
  */
 import path from 'node:path';
@@ -24,6 +26,9 @@ import { texture } from './lib/brand-texture.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, '.product/brand/2.0/covers');
+// The same covers with the tagline alone, no chalice (owner, 2026-12-18: "covers with the tagline at the bottom right
+// but no chalice"). Same grounds and the same tagline position, so either set can go on any property.
+const OUT_TAGLINE = path.join(ROOT, '.product/brand/2.0/covers-tagline');
 const STORE = path.join(ROOT, '.product/brand/2.0/chrome-store');
 
 /**
@@ -74,7 +79,7 @@ const TAGLINE = 'God bless the internet';
  * box, so the rays do not shrink the vessel), the tagline is 0.038, and both sit 0.072 in from the
  * stage edge.
  */
-export function lockupSvg({ w, h, safe = null, corner = false }) {
+export function lockupSvg({ w, h, safe = null, corner = false, mark = true }) {
   const [sw, sh] = safe || [w, h];
   const sx = (w - sw) / 2;
   const sy = (h - sh) / 2;
@@ -95,17 +100,21 @@ export function lockupSvg({ w, h, safe = null, corner = false }) {
   // corner of an invisible rectangle reads as arbitrary placement in every crop that is wider than
   // the safe box, which on YouTube is every crop a person actually sees. There the tagline goes
   // directly under the cup instead, so the two read as one lockup wherever the frame lands.
-  const underCup = Boolean(safe) && !corner;
+  // With no chalice there is nothing to sit under, so the tagline takes the bottom right of the stage everywhere: on
+  // YouTube that is the corner of the TV-safe area, the one corner every device shows.
+  const underCup = mark && Boolean(safe) && !corner;
   const tx = underCup ? w / 2 : sx + sw - inset;
   const ty = underCup ? my + mh + fs * 1.9 : sy + sh - inset;
   const anchor = underCup ? 'middle' : 'end';
 
   return Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
-      `<g transform="translate(${mx.toFixed(2)} ${my.toFixed(2)}) scale(${k.toFixed(5)}) ` +
-      `translate(${(-art.x).toFixed(3)} ${(-art.y).toFixed(3)})">` +
-      `${markGroup({ treatment: 'rays', fill: colours.fill, line: colours.line, ray: colours.ray })}` +
-      `</g>` +
+      (mark
+        ? `<g transform="translate(${mx.toFixed(2)} ${my.toFixed(2)}) scale(${k.toFixed(5)}) ` +
+          `translate(${(-art.x).toFixed(3)} ${(-art.y).toFixed(3)})">` +
+          `${markGroup({ treatment: 'rays', fill: colours.fill, line: colours.line, ray: colours.ray })}` +
+          `</g>`
+        : '') +
       `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" ` +
       `font-family="JetBrains Mono" font-weight="500" font-size="${fs.toFixed(1)}" ` +
       `letter-spacing="${(fs * 0.22).toFixed(2)}" fill="rgba(255,255,255,0.66)" ` +
@@ -126,19 +135,19 @@ export function lockupSvg({ w, h, safe = null, corner = false }) {
  */
 const TEX_REF_W = 1500;
 
-async function buildOne(sharp, { key, w, h, safe, corner }, dir) {
+async function buildOne(sharp, { key, w, h, safe, corner }, dir, { mark = true, suffix = '' } = {}) {
   const tw = Math.min(w, TEX_REF_W);
   const tex = await texture('concrete', tw, Math.max(1, Math.round((tw * h) / w)));
   const veil = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">` +
       `<rect width="${w}" height="${h}" fill="rgb(${VEIL})" fill-opacity="${VEIL_ALPHA}"/></svg>`
   );
-  const file = path.join(dir, `cover-${key}.png`);
+  const file = path.join(dir, `cover-${key}${suffix}.png`);
   mkdirSync(dir, { recursive: true });
   await sharp(tex)
     .resize(w, h, { fit: 'cover' })
     .toColourspace('srgb')
-    .composite([{ input: veil }, { input: lockupSvg({ w, h, safe, corner }) }])
+    .composite([{ input: veil }, { input: lockupSvg({ w, h, safe, corner, mark }) }])
     // Quantised, but WITHOUT the `quality` setting the news images use. That setting, not the
     // palette, is what wrecked the brand green: at quality 90 the quantiser traded colour accuracy
     // and cover-youtube's nearest green came out rgb(98,151,125), a distance of 74 from #1f9e5f,
@@ -166,11 +175,12 @@ export async function buildCovers() {
 
   const made = [];
   for (const p of PLATFORMS) made.push(await buildOne(sharp, p, OUT));
+  for (const p of PLATFORMS) made.push(await buildOne(sharp, p, OUT_TAGLINE, { mark: false, suffix: '-tagline' }));
   for (const t of STORE_TILES) made.push(await buildOne(sharp, t, STORE));
   return made;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const made = await buildCovers();
-  console.log(`built ${made.length} covers into .product/brand/2.0/{covers,chrome-store}`);
+  console.log(`built ${made.length} covers into .product/brand/2.0/{covers,covers-tagline,chrome-store}`);
 }
