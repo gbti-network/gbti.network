@@ -12,7 +12,8 @@ tags:
   - chinese-history
   - communism
   - war-stories
-image: https://i.ytimg.com/vi/aUKG4QAAFzg/maxresdefault.jpg
+image: https://gbti.network/media/shares/gbtilabs/20261219172901-mao-zedong-revolution-communism-and-the-cost-of--d80a539d.webp
+imageSource: https://i.ytimg.com/vi/aUKG4QAAFzg/maxresdefault.jpg
 creatorUrl: https://www.youtube.com/@WarStoriesChannel
 creatorName: War Stories
 sourceName: YouTube
