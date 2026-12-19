@@ -562,6 +562,11 @@ covers:
     file: 20261209172632-own-your-intelligence-a-how-to-guide-for-soverei-2bb35122.webp
     sha256: 2bb351225594f3bca87015258c156779a84235e3235b36d63cadc9bf1512ee2b
     copiedAt: '2026-12-09'
+  gbtilabs/20261219172508-using-machine-learning-to-visualize-guitar-playi:
+    source: https://blog.mgechev.com/assets/guitar-ml/guitar-ml-poster.png
+    file: 20261219172508-using-machine-learning-to-visualize-guitar-playi-fb583dbd.webp
+    sha256: fb583dbdefeadb137739f072fde84ede9af9d2b420775d7d254f93948e523e87
+    copiedAt: '2026-12-19'
   nareshdevineni/20260725174858-whatsapp-n8n-integration-the-ultimate-guide:
     source: https://storage.ghost.io/c/b7/35/b735bf0b-16d8-4253-97be-f94e199153c7/content/images/size/w1200/2026/07/Understanding-just-enough-HTTP-to-work-with-the-WhatsApp-Cloud-API--4--1.png
     file: 20260725174858-whatsapp-n8n-integration-the-ultimate-guide-8c3d2e0a.webp
