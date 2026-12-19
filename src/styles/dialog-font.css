@@ -1,0 +1,20 @@
+/* sow-514: Newsreader, the face of the ```dialog block (option A, Book voice, owner 2026-12-18). The latin variable
+   files (optical size and weight axes) from @fontsource-variable/newsreader 5.3.1, committed rather than installed so
+   no clone depends on a package it may not have; the licence travels beside them (newsreader-OFL.txt). Served from
+   gbti.network because the CSP allows fonts from this origin alone, and a browser downloads a file only when a dialog
+   line on the page uses it. The extension packs the same two files (extension/fonts/, declared in extension/shell.css);
+   test/dialog-block.test.mjs holds the copies to the same bytes. */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../assets/fonts/newsreader-latin-opsz-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../assets/fonts/newsreader-latin-opsz-italic.woff2") format("woff2");
+}

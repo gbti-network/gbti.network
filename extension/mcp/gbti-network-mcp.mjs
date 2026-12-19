@@ -3869,14 +3869,14 @@ function toDotPath(_path) {
   return segs.join("");
 }
 function prettifyError(error51) {
-  const lines4 = [];
+  const lines5 = [];
   const issues = [...error51.issues].sort((a, b) => (a.path ?? []).length - (b.path ?? []).length);
   for (const issue2 of issues) {
-    lines4.push(`✖ ${issue2.message}`);
+    lines5.push(`✖ ${issue2.message}`);
     if (issue2.path?.length)
-      lines4.push(`  → at ${toDotPath(issue2.path)}`);
+      lines5.push(`  → at ${toDotPath(issue2.path)}`);
   }
-  return lines4.join("\n");
+  return lines5.join("\n");
 }
 
 // node_modules/zod/v4/core/parse.js
@@ -4694,9 +4694,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines4 = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines4.map((x) => x.length - x.trimStart().length));
-    const dedented = lines4.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines5 = content.split("\n").filter((x) => x);
+    const minIndent = Math.min(...lines5.map((x) => x.length - x.trimStart().length));
+    const dedented = lines5.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -4705,8 +4705,8 @@ var Doc = class {
     const F2 = Function;
     const args = this?.args;
     const content = this?.content ?? [``];
-    const lines4 = [...content.map((x) => `  ${x}`)];
-    return new F2(...args, lines4.join("\n"));
+    const lines5 = [...content.map((x) => `  ${x}`)];
+    return new F2(...args, lines5.join("\n"));
   }
 };
 
@@ -17401,17 +17401,17 @@ function cleanUrlsInProse(text) {
 function stripTrackingParamsInText(input) {
   const src = String(input ?? "");
   if (!src || !/https?:\/\//i.test(src)) return src;
-  const lines4 = src.split("\n");
+  const lines5 = src.split("\n");
   let fence = 0;
-  for (let i = 0; i < lines4.length; i++) {
-    const f2 = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines4[i]);
+  for (let i = 0; i < lines5.length; i++) {
+    const f2 = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(lines5[i]);
     if (f2) {
       if (!fence) fence = f2[1].length;
       else if (f2[1].length >= fence && !f2[2].trim()) fence = 0;
       continue;
     }
     if (fence) continue;
-    const line = lines4[i];
+    const line = lines5[i];
     if (!/https?:\/\//i.test(line)) continue;
     let out = "";
     let last = 0;
@@ -17422,9 +17422,9 @@ function stripTrackingParamsInText(input) {
       last = m.index + m[0].length;
     }
     out += cleanUrlsInProse(line.slice(last));
-    lines4[i] = out;
+    lines5[i] = out;
   }
-  return lines4.join("\n");
+  return lines5.join("\n");
 }
 
 // membership/share-category.mjs
@@ -19060,9 +19060,26 @@ function footnotesWarnings(body, meta3 = "", { rest = "", whole = "" } = {}) {
   return out;
 }
 
-// client/src/content-blocks.mjs
-var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row", "footnotes"];
+// client/src/content-dialog.mjs
 var lines3 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+var DIALOG_OPTIONS = ["large"];
+var parseDialog = (body) => lines3(body);
+function dialogWarnings(body, meta3 = "") {
+  const out = [];
+  const opt = String(meta3 ?? "").trim();
+  if (opt && !DIALOG_OPTIONS.includes(opt)) out.push(`dialog option "${opt}" is not known; only "large" is`);
+  const paras = parseDialog(body);
+  if (!paras.length) out.push("dialog is empty; write one spoken paragraph per line");
+  for (const p of paras) {
+    if (/\[\^[^\]]+\]/.test(p)) out.push(`dialog line "${p.slice(0, 40)}" has a footnote marker, which shows as text here; put it in the narration`);
+    if (!/["“”]/.test(p)) out.push(`dialog line "${p.slice(0, 40)}" has no quotation mark; narration belongs outside the block`);
+  }
+  return out;
+}
+
+// client/src/content-blocks.mjs
+var DATA_BLOCKS = ["tags", "bar", "facts", "button", "stats", "reveal", "audio", "faq", "cards", "bars", "row", "footnotes", "dialog"];
+var lines4 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 function parsePercent(v) {
   const m = String(v ?? "").trim().match(/^(\d{1,3})\s*%$/);
   if (!m) return null;
@@ -19077,7 +19094,7 @@ function keyValue(line) {
 }
 function parseBar(body) {
   const out = { label: "", value: null, raw: "", note: "", unknown: [] };
-  for (const l of lines3(body)) {
+  for (const l of lines4(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "label") out.label = v;
@@ -19092,7 +19109,7 @@ function parseBar(body) {
 function parseFacts(body) {
   const rows = [];
   const bad2 = [];
-  for (const l of lines3(body)) {
+  for (const l of lines4(body)) {
     const { k, v } = keyValue(l);
     if (!k) {
       bad2.push(l);
@@ -19108,7 +19125,7 @@ function parseStats(body) {
   let caption = "";
   const stats = [];
   const bad2 = [];
-  for (const l of lines3(body)) {
+  for (const l of lines4(body)) {
     const { k, v } = keyValue(l);
     if (k && k.toLowerCase() === "caption") {
       caption = v;
@@ -19123,7 +19140,7 @@ function parseStats(body) {
   return { caption, stats, bad: bad2 };
 }
 function parseButton(body) {
-  const ls = lines3(body);
+  const ls = lines4(body);
   let label = ls[0] ?? "";
   let url2 = ls[1] ?? "";
   if (ls.length === 1 && label.includes("|")) [label, url2] = label.split("|").map((s) => s.trim());
@@ -19194,7 +19211,7 @@ function parseAudio(body, meta3 = "") {
     linkBad: "",
     linkLabel: ""
   };
-  for (const l of lines3(body)) {
+  for (const l of lines4(body)) {
     const { k, v } = keyValue(l);
     const key = (k || "").toLowerCase();
     if (key === "length") out.length = v;
@@ -19247,7 +19264,7 @@ function checkComponentBlocks(md) {
       if (meta3 && meta3 !== "lightbox") warn(`embed option "${meta3}" is not known; only "lightbox" is`);
       if (!/^https?:\/\//.test(text.trim())) warn("embed needs one video URL on its own line");
     }
-    if (name === "tags" && !lines3(text).length) warn("tags is empty; put one tag per line");
+    if (name === "tags" && !lines4(text).length) warn("tags is empty; put one tag per line");
     if (name === "bar") {
       const b = parseBar(text);
       if (b.value == null) warn(`bar needs "value:" as a whole percentage from 0% to 100% (got "${b.raw}")`);
@@ -19311,6 +19328,7 @@ function checkComponentBlocks(md) {
     if (name === "row") for (const m of rowWarnings(text)) warn(m);
     if (name === "bars") for (const m of barsWarnings(text, meta3)) warn(m);
     if (name === "footnotes") for (const m of footnotesWarnings(text, meta3, { rest: src.slice(j + 1).join("\n"), whole: md })) warn(m);
+    if (name === "dialog") for (const m of dialogWarnings(text, meta3)) warn(m);
     i = j;
   }
   return out;
@@ -20576,14 +20594,14 @@ function describeContentPublish(built, { hasIntro } = {}) {
   const title = `Publish ${label}: ${name}`;
   const blurb = built?.frontmatter?.shortDescription || built?.frontmatter?.excerpt || "";
   const cats = Array.isArray(built?.frontmatter?.categories) ? built.frontmatter.categories.join(" > ") : "";
-  const lines4 = [`## ${name}`, ""];
-  if (blurb) lines4.push(blurb, "");
-  lines4.push(`- Type: ${label}`);
-  if (cats) lines4.push(`- Category: ${cats}`);
-  lines4.push(`- Path: \`${built?.path ?? ""}\``);
-  if (hasIntro) lines4.push("- Includes the from-the-author intro comment.");
-  lines4.push("", "_Published through the GBTI Network client._");
-  return { title, message: title, body: lines4.join("\n") };
+  const lines5 = [`## ${name}`, ""];
+  if (blurb) lines5.push(blurb, "");
+  lines5.push(`- Type: ${label}`);
+  if (cats) lines5.push(`- Category: ${cats}`);
+  lines5.push(`- Path: \`${built?.path ?? ""}\``);
+  if (hasIntro) lines5.push("- Includes the from-the-author intro comment.");
+  lines5.push("", "_Published through the GBTI Network client._");
+  return { title, message: title, body: lines5.join("\n") };
 }
 function buildIntroCommentFile({ username, built, authorNote, now } = {}) {
   const note = String(authorNote ?? "").trim();
@@ -22131,6 +22149,26 @@ This story is a retelling of a Chinese parable, inspired by [an English adaptati
 Its dialogue is a creative addition.
 ${F}`,
     renders: 'Site, preview and reader: a small "Footnotes" heading over the notes in small type, exactly like numbered footnotes but with no numbers or back links. Cross-posts: "Footnotes" in bold, then each note as a paragraph.'
+  },
+  {
+    name: "dialog",
+    kind: "fence",
+    purpose: 'Spoken lines set apart from the narration, in a book serif with each opening quote hanging in the margin. Wrap only what a character says; the line that introduces it ("The farmer explained:") stays an ordinary paragraph. One spoken paragraph per line, quotes as written, with bold, italic, code and https links. A speech of several paragraphs is one block. Add large after the name for a short closing line set a size up.',
+    syntax: `${F}dialog [large]
+<one spoken paragraph per line>
+${F}`,
+    example: `The farmer explained:
+
+${F}dialog
+"When I realized that all my labor amounted to a bowl of rice each day, I determined that I could produce that bowl of rice for myself."
+${F}
+
+Buddha closed his eyes and spoke once more:
+
+${F}dialog large
+"Only a bowl of rice."
+${F}`,
+    renders: "Site, preview and reader: the lines in the Newsreader serif at full ink, set in from the text, with the opening quote in green in the margin; large sets them a size up. Cross-posts: each line as a plain paragraph, quotes and all."
   },
   {
     name: "captioned image",

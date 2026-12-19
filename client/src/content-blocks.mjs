@@ -12,8 +12,9 @@ import { renderCards, cardsToMarkdown, cardsWarnings, cardsCss } from './content
 import { renderRow, rowToMarkdown, rowWarnings, rowCss } from './content-row.mjs'; // sow-506: ```row
 import { renderBars, barsToMarkdown, barsWarnings, barsCss } from './content-bars.mjs'; // sow-504: ```bars
 import { renderFootnotes, footnotesToMarkdown, footnotesWarnings } from './content-footnotes.mjs'; // sow-513: ```footnotes
+import { renderDialog, dialogToMarkdown, dialogWarnings } from './content-dialog.mjs'; // sow-514: ```dialog
 
-export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars', 'row', 'footnotes']; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504; row: sow-506; footnotes: sow-513
+export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars', 'row', 'footnotes', 'dialog']; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504; row: sow-506; footnotes: sow-513; dialog: sow-514
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lines = (body) => String(body ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -389,6 +390,7 @@ export function renderDataBlock(name, body, meta = '', opts = {}) {
   if (name === 'row') return renderRow(body);
   if (name === 'bars') return renderBars(body);
   if (name === 'footnotes') return renderFootnotes(body);
+  if (name === 'dialog') return renderDialog(body, meta);
   if (name === 'tags') {
     const { tags } = parseTags(body);
     if (!tags.length) return null;
@@ -445,6 +447,7 @@ export function dataBlockToMarkdown(name, body, meta = '', opts = {}) {
   if (name === 'row') return rowToMarkdown(body); // each picture on its own, then the caption in italics
   if (name === 'bars') return barsToMarkdown(body); // the caption, every row with its number, the note
   if (name === 'footnotes') return footnotesToMarkdown(body); // the heading in bold, then each note
+  if (name === 'dialog') return dialogToMarkdown(body); // each spoken line as a plain paragraph
   if (name === 'tags') return parseTags(body).tags.map((t) => `_${t}_`).join(' · ');
   if (name === 'bar') {
     const b = parseBar(body);
@@ -574,6 +577,7 @@ export function checkComponentBlocks(md) {
     if (name === 'row') for (const m of rowWarnings(text)) warn(m);
     if (name === 'bars') for (const m of barsWarnings(text, meta)) warn(m);
     if (name === 'footnotes') for (const m of footnotesWarnings(text, meta, { rest: src.slice(j + 1).join('\n'), whole: md })) warn(m);
+    if (name === 'dialog') for (const m of dialogWarnings(text, meta)) warn(m);
     i = j;
   }
   return out;
@@ -708,10 +712,18 @@ ${s} .gbti-audio-embed-soundcloud-tall iframe{height:300px;border-radius:0}
 ${s} .gbti-audio-embed-spotify iframe{height:152px;border-radius:12px}
 ${s} .gbti-audio-embed-apple iframe{height:175px;border-radius:10px}
 ${s} .gbti-audio-embed-apple-tall iframe{height:450px;border-radius:10px}
+${s} .gbti-dialog{margin:4px 0 24px}
+${s} .gbti-dialog p{position:relative;margin:0 0 12px;padding-left:30px;font-family:'Newsreader',Georgia,'Times New Roman',serif;font-size:19.5px;line-height:1.6;font-weight:400;color:${t.fg}}
+${s} .gbti-dialog p:last-child{margin-bottom:0}
+${s} .gbti-dialog-q{position:absolute;left:7px;top:-3px;font-size:34px;line-height:1;color:${t.green}}
+${s} .gbti-dialog-large p{font-size:23px;font-weight:500}
 @media (max-width:560px){
 ${s} .gbti-audio:not(.gbti-audio-card)>.gbti-audio-link{grid-column:1/-1;grid-row:auto;justify-self:start;margin-top:6px}
 ${s} a.gbti-audio-link{min-height:32px}
 ${s} .gbti-audio-row .gbti-audio-link{flex-basis:100%;margin-left:0}
+${s} .gbti-dialog p{padding-left:22px;font-size:18px}
+${s} .gbti-dialog-q{left:3px;font-size:30px}
+${s} .gbti-dialog-large p{font-size:21px}
 }
 ${barWidthCss(s)}`;
 }
