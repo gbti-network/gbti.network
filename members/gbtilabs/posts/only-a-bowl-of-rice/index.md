@@ -27,7 +27,9 @@ Realizing they had come seeking answers to the same question, they decided to ap
 
 After listening carefully to their troubles, Buddha closed his eyes and, following a long silence, spoke:
 
-**"Only a bowl of rice."**
+```dialog large
+"Only a bowl of rice."
+```
 
 The two young men were baffled and underwhelmed by his answer. Having sought the counsel of such a wise sage, they had expected something far more profound. Yet, not wishing to press him further, they departed dismayed, wondering what could possibly be meant by his words.
 
@@ -73,11 +75,15 @@ Delighted to discover how prosperous and content each had become, they recalled 
 
 The farmer explained:
 
+```dialog
 "When I realized that all my labor amounted to a bowl of rice each day, I determined that I could produce that bowl of rice for myself. In pursuing this modest ambition, I discovered how much more I was capable of producing. What began as a desire to feed myself has allowed me to feed many."
+```
 
 The manager replied:
 
+```dialog
 "When I realized that my employment already afforded me my daily bowl of rice, I began to question what it was that I truly desired. I discovered that my dissatisfaction had little to do with the rice and much to do with what I hoped to become. Once I understood this, I devoted myself to the excellence of my work. In cultivating my own abilities, I eventually found myself in a position to cultivate the abilities of others."
+```
 
 The two men were astonished. They had heard the same words, understood them differently, and pursued seemingly opposite paths. Yet both had found satisfaction, both had earned prestige through excellence, and both had discovered an abundance far greater than what they had originally sought.
 
@@ -85,21 +91,24 @@ Curious as to which of them had correctly interpreted his wisdom, they returned 
 
 ![Woodcut print of the Buddha seated on a lotus with a gold sun as his halo and a bowl of rice in his hands, two men before him seen from behind: a farmer with a carrying pole and two baskets of rice, and a manager in an official's winged cap.](./images/only-a-bowl-of-rice-return.webp)
 
+```dialog
 "Which of us," they asked, "correctly understood your teaching?"
+```
 
 Buddha smiled.
 
+```dialog
 "One of you discovered that work was a means to an end. The other discovered that work could be an end in itself.
-
 "One sought independence through the fruits of his labor. The other sought fulfillment through the practice of his labor.
-
 "One pursued excellence to gain mastery over his livelihood. The other pursued excellence because mastery itself was what he desired.
-
 "Though your intentions differed, both of you cultivated yourselves through the pursuit of excellence. In doing so, each discovered an abundance far greater than what he originally sought."
+```
 
 Buddha closed his eyes and, after a long silence, spoke once more:
 
-**"Only a bowl of rice."**
+```dialog large
+"Only a bowl of rice."
+```
 
 ```footnotes
 This story is a creative retelling of the Chinese parable *不過一碗飯* (Only a Bowl of Rice), attributed to Taiwanese author Liu Yong (劉墉), and inspired by Derek Lin's English adaptation of the same name. This rendition expands upon the parable to explore the relationship between labor, intent, contentment, excellence, and abundance. Buddha takes the place of the unnamed sage in this retelling. His appearance and extended dialogue are creative additions and are not derived from authenticated Buddhist scripture.
