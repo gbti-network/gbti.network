@@ -1,7 +1,7 @@
 ---
 title: '"Only a Bowl of Rice"'
 slug: only-a-bowl-of-rice
-status: published
+status: draft
 visibility: public
 publicStub: false
 excerpt: >-
