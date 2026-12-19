@@ -1,7 +1,7 @@
 ---
 title: '"Only a Bowl of Rice"'
 slug: only-a-bowl-of-rice
-status: draft
+status: published
 visibility: public
 publicStub: false
 excerpt: >-
@@ -19,6 +19,7 @@ coverImage: images/only-a-bowl-of-rice-cover.webp
 featured: false
 type: post
 author: gbtilabs
+publishedAt: '2026-12-19T00:49:25.389Z'
 ---
 
 Once there were two young men who were unhappy with their current employment and decided to seek the wisdom of Buddha, hoping he might advise them on whether they should leave their jobs.
