@@ -257,6 +257,12 @@ test('gate: a draft committed to the site publishes by a status flip of exactly 
   const more = await repoGate([{ path: PATH, content: flip.replace('The end.', 'A new end.') }]);
   assert.equal(more.body.error, 'not_the_accepted_draft');
   assert.equal(parseContentFile(flip).frontmatter.status, 'published');
+  // sow-515: publish_draft's flip records the publication moment, and the gate still takes it as the accepted draft.
+  const stamped = flipContentStatus(raw, 'published', { publishedAt: new Date().toISOString() }).content;
+  const passStamped = await repoGate([{ path: PATH, content: stamped }]);
+  assert.equal(passStamped.ok, true, JSON.stringify(passStamped.body));
+  const old = flipContentStatus(raw, 'published', { publishedAt: '2020-01-01T00:00:00.000Z' }).content;
+  assert.equal((await repoGate([{ path: PATH, content: old }])).body.error, 'not_the_accepted_draft', 'a backdated stamp is more than a status change');
 });
 
 test('erasure: the member erasure deletes the acceptance records under the same prefix the Worker writes', async () => {

@@ -17511,11 +17511,12 @@ function shareId(createdAt, title) {
   const stamp = ts || "00000000000000";
   return slug ? `${stamp}-${slug}` : `${stamp}-share`;
 }
-function flipContentStatus(text, status) {
+function flipContentStatus(text, status, { publishedAt } = {}) {
   const { frontmatter, body } = parseContentFile(text);
   const current = frontmatter?.status ?? null;
   if (current === status) return { changed: false, current, content: null };
   const updated = { ...frontmatter ?? {}, status };
+  if (status === "published" && !updated.publishedAt && typeof publishedAt === "string" && publishedAt) updated.publishedAt = publishedAt;
   const content = `---
 ${index_vite_proxy_tmp_default.dump(updated, { lineWidth: 100, noRefs: true }).trimEnd()}
 ---
@@ -20401,7 +20402,7 @@ async function setOwnContentStatus(ctx2, { path: rel, status, acceptance } = {})
   }
   const text = await ctx2.reader?.readFile?.(rel);
   if (text == null) throw new OperationError("not-found", `no such file: ${rel}`);
-  const flip = flipContentStatus(text, status);
+  const flip = flipContentStatus(text, status, status === "published" ? { publishedAt: ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString() } : {});
   if (!flip.changed) return { ok: true, noop: true, status };
   const verb = status === "draft" ? "Unpublish" : "Republish";
   const pr = await hostedPublishFiles(ctx2, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}`, ...acceptance ? { acceptance } : {} });

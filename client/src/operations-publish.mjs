@@ -173,7 +173,8 @@ export async function setOwnContentStatus(ctx, { path: rel, status, acceptance }
   }
   const text = await ctx.reader?.readFile?.(rel); // fresh canonical read (async-safe; preserves concurrent fields)
   if (text == null) throw new OperationError('not-found', `no such file: ${rel}`);
-  const flip = flipContentStatus(text, status);
+  // sow-515: a first publish records its publication moment (validate-content requires it; see flipContentStatus).
+  const flip = flipContentStatus(text, status, status === 'published' ? { publishedAt: ctx.now?.() ?? new Date().toISOString() } : {});
   if (!flip.changed) return { ok: true, noop: true, status };
   const verb = status === 'draft' ? 'Unpublish' : 'Republish';
   const pr = await hostedPublishFiles(ctx, { branch, files: [{ path: rel, content: flip.content }], title: `${verb}: ${slug}`, ...(acceptance ? { acceptance } : {}) });

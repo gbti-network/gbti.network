@@ -257,11 +257,17 @@ export function retagContent(text, { tag, to = null } = {}) {
   return { changed: true, content: serializeContentFile(fm, body) };
 }
 
-export function flipContentStatus(text, status) {
+// sow-515: `publishedAt` is the publication moment to record when a status flip is the item's FIRST publish (a draft
+// committed with no publishedAt). validate-content requires one on a published post, project or prompt (sow-166),
+// so a flip without it went live and post-publish remediation drafted it again a minute later. An item that already
+// has one keeps it, and an unpublish never adds one. The caller passes the time rather than this reading the clock,
+// so the Worker can rebuild the same flip from the date it was sent and compare it byte for byte.
+export function flipContentStatus(text, status, { publishedAt } = {}) {
   const { frontmatter, body } = parseContentFile(text);
   const current = frontmatter?.status ?? null;
   if (current === status) return { changed: false, current, content: null };
   const updated = { ...(frontmatter ?? {}), status };
+  if (status === 'published' && !updated.publishedAt && typeof publishedAt === 'string' && publishedAt) updated.publishedAt = publishedAt;
   const content = `---\n${yaml.dump(updated, { lineWidth: 100, noRefs: true }).trimEnd()}\n---\n\n${String(body).trim()}\n`;
   return { changed: true, current, content };
 }

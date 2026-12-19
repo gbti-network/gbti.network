@@ -98,3 +98,19 @@ test('setOwnContentStatus: republish flips a drafted item back', async () => {
   assert.match(net.files()[0].content, /status: published/);
   assert.match(net.authored[0].title, /^Republish: x$/);
 });
+
+// sow-515: "Only a Bowl of Rice" was published by a flip with no publishedAt, and post-publish remediation drafted it a
+// minute later. A first publish records the moment; an item that already has one keeps it.
+test('setOwnContentStatus: a first publish records publishedAt, a republish keeps the original', async () => {
+  const net = network();
+  const drafted = FILE.replace('status: published', 'status: draft');
+  await setOwnContentStatus({ ...ctxFor({ net, file: drafted }), now: () => '2026-12-18T18:40:00.000Z' }, { path: PATH, status: 'published' });
+  assert.match(net.files()[0].content, /^publishedAt: '2026-12-18T18:40:00.000Z'$/m, 'the publish names its moment');
+  const net2 = network();
+  const dated = drafted.replace('status: draft', "status: draft\npublishedAt: '2026-01-02T00:00:00.000Z'");
+  await setOwnContentStatus({ ...ctxFor({ net: net2, file: dated }), now: () => '2026-12-18T18:40:00.000Z' }, { path: PATH, status: 'published' });
+  assert.match(net2.files()[0].content, /^publishedAt: '2026-01-02T00:00:00.000Z'$/m, 'a republish keeps the first date');
+  const net3 = network();
+  await setOwnContentStatus({ ...ctxFor({ net: net3 }), now: () => '2026-12-18T18:40:00.000Z' }, { path: PATH, status: 'draft' });
+  assert.doesNotMatch(net3.files()[0].content, /publishedAt/, 'an unpublish adds no date');
+});

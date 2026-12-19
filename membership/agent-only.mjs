@@ -24,16 +24,32 @@ export function touchesAgentContent(files) {
  * published: the item on main with its status changed and nothing else. `flip` is client/src/content-ops.mjs
  * flipContentStatus, which the website used to make the request, so a genuine flip matches to the byte.
  */
-export function isGenuineStatusFlip(files, currentText, flip) {
+export function isGenuineStatusFlip(files, currentText, flip, { now = Date.now() } = {}) {
   if (!Array.isArray(files) || files.length !== 1 || typeof flip !== 'function') return false;
   const f = files[0];
   if (!/\.md$/.test(String(f?.path ?? '')) || typeof f?.content !== 'string' || typeof currentText !== 'string') return false;
-  return ['draft', 'published'].some((status) => {
+  const matches = (status, opts) => {
     try {
-      const r = flip(currentText, status);
+      const r = flip(currentText, status, opts);
       return r.changed === true && r.content === f.content;
     } catch {
       return false;
     }
-  });
+  };
+  if (matches('draft') || matches('published')) return true;
+  // sow-515: a first publish also records its publication moment. The flip is rebuilt from the date that was sent, so
+  // anything else changed still fails the byte comparison, and the date must be within a day of now, so a flip
+  // cannot backdate an item or pin it to the top of a feed with a future date.
+  const sent = publishedAtOf(f.content);
+  if (!sent || Math.abs(Date.parse(sent) - now) > DAY_MS) return false;
+  return matches('published', { publishedAt: sent });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The publishedAt a flip would have written: a quoted ISO time in the frontmatter, or null. */
+function publishedAtOf(text) {
+  const fm = /^---\n([\s\S]*?)\n---/.exec(String(text))?.[1] ?? '';
+  const m = /^publishedAt: '(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)'$/m.exec(fm);
+  return m && Number.isFinite(Date.parse(m[1])) ? m[1] : null;
 }

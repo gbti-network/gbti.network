@@ -36,3 +36,23 @@ test('anything beyond the status is not a flip', () => {
   assert.equal(isGenuineStatusFlip([{ path: PATH, content: null }], LIVE, flipContentStatus), false, 'a delete');
   assert.equal(isGenuineStatusFlip([{ path: PATH, content: toDraft }], LIVE, null), false, 'no flip function');
 });
+
+// sow-515: a first publish records its publication moment, and the check rebuilds the flip from the date sent.
+test('a first publish may add publishedAt, rebuilt from the date sent and within a day of now', () => {
+  const DRAFT = LIVE.replace('status: published', 'status: draft');
+  const NOW = Date.parse('2026-12-18T18:40:00.000Z');
+  const at = (iso) => flipContentStatus(DRAFT, 'published', { publishedAt: iso }).content;
+  const check = (content, text = DRAFT) => isGenuineStatusFlip([{ path: PATH, content }], text, flipContentStatus, { now: NOW });
+  assert.match(at('2026-12-18T18:39:58.000Z'), /^publishedAt: '2026-12-18T18:39:58.000Z'$/m, 'the flip writes the date it was given');
+  assert.equal(check(at('2026-12-18T18:39:58.000Z')), true, 'a stamp seconds old');
+  assert.equal(check(at('2026-12-18T10:00:00.000Z')), true, 'clock skew inside a day');
+  assert.equal(check(at('2026-12-15T18:40:00.000Z')), false, 'a backdated first publish');
+  assert.equal(check(at('2027-01-30T18:40:00.000Z')), false, 'a future date that would pin it to the top of a feed');
+  assert.equal(check(at('2026-12-18T18:39:58.000Z').replace('Body text.', 'Changed.')), false, 'a stamp does not carry a body edit');
+  assert.equal(check(at('2026-12-18T18:39:58.000Z').replace('title: Hello', 'title: Other')), false, 'or a field edit');
+  const dated = DRAFT.replace('status: draft', "status: draft\npublishedAt: '2026-01-02T00:00:00.000Z'");
+  assert.equal(check(flipContentStatus(dated, 'published', { publishedAt: '2026-12-18T18:39:58.000Z' }).content, dated), true, 'an existing date is kept, so the plain flip matches');
+  assert.equal(check(dated.replace('status: draft', 'status: published').replace('2026-01-02', '2026-12-18'), dated), false, 'an existing date cannot be replaced');
+  assert.equal(check(flipContentStatus(LIVE, 'draft', { publishedAt: '2026-12-18T18:39:58.000Z' }).content, LIVE), true, 'an unpublish never adds one');
+  assert.doesNotMatch(flipContentStatus(LIVE, 'draft', { publishedAt: '2026-12-18T18:39:58.000Z' }).content, /publishedAt/);
+});
