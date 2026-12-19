@@ -18584,17 +18584,12 @@ function renderFootnotes(body) {
 var esc6 = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 var lines3 = (body) => String(body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 var inlineMd2 = (escaped) => escaped.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-var OPENING = /^["“]/;
 var parseDialog = (body) => lines3(body);
 function renderDialog(body, meta3 = "") {
   const paras = parseDialog(body);
   if (!paras.length) return null;
   const cls = String(meta3 ?? "").trim() === "large" ? "gbti-dialog gbti-dialog-large" : "gbti-dialog";
-  return `<div class="${cls}">${paras.map((p) => {
-    const q = OPENING.exec(p);
-    const rest = inlineMd2(esc6(q ? p.slice(1) : p));
-    return `<p>${q ? `<span class="gbti-dialog-q">${esc6(q[0])}</span>` : ""}${rest}</p>`;
-  }).join("")}</div>`;
+  return `<div class="${cls}">${paras.map((p) => `<p>${inlineMd2(esc6(p))}</p>`).join("")}</div>`;
 }
 
 // client/src/content-blocks.mjs

@@ -167,10 +167,10 @@ export const COMPONENTS = Object.freeze([
   {
     name: 'dialog',
     kind: 'fence',
-    purpose: 'Spoken lines set apart from the narration, in a book serif with each opening quote hanging in the margin. Wrap only what a character says; the line that introduces it ("The farmer explained:") stays an ordinary paragraph. One spoken paragraph per line, quotes as written, with bold, italic, code and https links. A speech of several paragraphs is one block. Add large after the name for a short closing line set a size up.',
+    purpose: 'Spoken lines set apart from the narration, in a book serif, set in from the text. Wrap only what a character says; the line that introduces it ("The farmer explained:") stays an ordinary paragraph. One spoken paragraph per line, quotes as written, with bold, italic, code and https links. A speech of several paragraphs is one block. Add large after the name for a short closing line set a size up.',
     syntax: `${F}dialog [large]\n<one spoken paragraph per line>\n${F}`,
     example: `The farmer explained:\n\n${F}dialog\n"When I realized that all my labor amounted to a bowl of rice each day, I determined that I could produce that bowl of rice for myself."\n${F}\n\nBuddha closed his eyes and spoke once more:\n\n${F}dialog large\n"Only a bowl of rice."\n${F}`,
-    renders: 'Site, preview and reader: the lines in the Newsreader serif at full ink, set in from the text, with the opening quote in green in the margin; large sets them a size up. Cross-posts: each line as a plain paragraph, quotes and all.',
+    renders: 'Site, preview and reader: the lines in the Newsreader serif at full ink, set in from the text, quotes as written; large sets them a size up. Cross-posts: each line as a plain paragraph, quotes and all.',
   },
   {
     name: 'captioned image',

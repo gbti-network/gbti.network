@@ -48,7 +48,7 @@ const EXPECT = {
   table: [/<table data-sort="on">[\s\S]*<td>4,000,000<\/td>/, /<table>[\s\S]*<td>4,000,000<\/td>/],
   footnote: [/<sup><a href="#user-content-fn-1"[^>]*data-footnote-ref[^>]*>1<\/a><\/sup>[\s\S]*<section data-footnotes/, /<sup class="md-fnref" data-fn="1"><a href="#fn-1"[^>]*>1<\/a><\/sup>[\s\S]*class="md-footnotes"/],
   footnotes: [/<div class="md-footnotes"><h2[^>]*>Footnotes<\/h2><p>This story[\s\S]*<a href="https:\/\/example\.com"/, /<div class="md-footnotes"><h2>Footnotes<\/h2><p>This story[\s\S]*<a href="https:\/\/example\.com"/],
-  dialog: [/<p>The farmer explained:<\/p>\s*<div class="gbti-dialog"><p><span class="gbti-dialog-q">(?:"|&quot;)<\/span>When I realized[\s\S]*<div class="gbti-dialog gbti-dialog-large"><p><span class="gbti-dialog-q">(?:"|&quot;)<\/span>Only a bowl of rice\./, /<p>The farmer explained:<\/p>\s*<div class="gbti-dialog"><p><span class="gbti-dialog-q">(?:"|&quot;)<\/span>When I realized[\s\S]*<div class="gbti-dialog gbti-dialog-large"><p><span class="gbti-dialog-q">(?:"|&quot;)<\/span>Only a bowl of rice\./],
+  dialog: [/<p>The farmer explained:<\/p>\s*<div class="gbti-dialog"><p>(?:"|&quot;)When I realized[\s\S]*<div class="gbti-dialog gbti-dialog-large"><p>(?:"|&quot;)Only a bowl of rice\./, /<p>The farmer explained:<\/p>\s*<div class="gbti-dialog"><p>(?:"|&quot;)When I realized[\s\S]*<div class="gbti-dialog gbti-dialog-large"><p>(?:"|&quot;)Only a bowl of rice\./],
   'captioned image': [/<figure><img src="\/og-image\.png"[^>]*><figcaption>The card/, /<figure><img src="\/og-image\.png"[^>]*><figcaption>The card/],
   'code block': [/<pre><code class="language-bash">claude mcp add/, /<pre><code class="language-bash"[^>]*>claude mcp add/],
 };

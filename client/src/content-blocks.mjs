@@ -713,16 +713,14 @@ ${s} .gbti-audio-embed-spotify iframe{height:152px;border-radius:12px}
 ${s} .gbti-audio-embed-apple iframe{height:175px;border-radius:10px}
 ${s} .gbti-audio-embed-apple-tall iframe{height:450px;border-radius:10px}
 ${s} .gbti-dialog{margin:4px 0 24px}
-${s} .gbti-dialog p{position:relative;margin:0 0 12px;padding-left:30px;font-family:'Newsreader',Georgia,'Times New Roman',serif;font-size:19.5px;line-height:1.6;font-weight:400;color:${t.fg}}
+${s} .gbti-dialog p{margin:0 0 12px;padding-left:30px;font-family:'Newsreader',Georgia,'Times New Roman',serif;font-size:19.5px;line-height:1.6;font-weight:400;color:${t.fg}}
 ${s} .gbti-dialog p:last-child{margin-bottom:0}
-${s} .gbti-dialog-q{position:absolute;left:7px;top:-3px;font-size:34px;line-height:1;color:${t.green}}
 ${s} .gbti-dialog-large p{font-size:23px;font-weight:500}
 @media (max-width:560px){
 ${s} .gbti-audio:not(.gbti-audio-card)>.gbti-audio-link{grid-column:1/-1;grid-row:auto;justify-self:start;margin-top:6px}
 ${s} a.gbti-audio-link{min-height:32px}
 ${s} .gbti-audio-row .gbti-audio-link{flex-basis:100%;margin-left:0}
 ${s} .gbti-dialog p{padding-left:22px;font-size:18px}
-${s} .gbti-dialog-q{left:3px;font-size:30px}
 ${s} .gbti-dialog-large p{font-size:21px}
 }
 ${barWidthCss(s)}`;

@@ -1,5 +1,5 @@
 // sow-514: the ```dialog block, spoken lines in the picked style (option A, Book voice, owner 2026-12-18). The block
-// must keep each line's own opening quote (wrapped so it can hang), survive the site's sanitizer with its classes,
+// must keep each line's own quotes as ordinary text (owner 2026-12-18: the opening quote matches the closing one), survive the site's sanitizer with its classes,
 // render the same in the preview and reader, carry its CSS on every surface, and warn on misuse.
 import { test } from 'node:test';
 import fs from 'node:fs';
@@ -33,20 +33,20 @@ test('dialog is a known block', () => {
   assert.ok(KNOWN_FENCES.includes('dialog'));
 });
 
-test('it renders one paragraph per line, the opening quote in its own span, and nothing when empty', () => {
+test('it renders one paragraph per line, the opening quote as ordinary text like the closing one, and nothing when empty', () => {
   const html = renderDataBlock('dialog', SPEECH);
-  assert.match(html, /^<div class="gbti-dialog"><p><span class="gbti-dialog-q">&quot;<\/span>One of you discovered/);
+  assert.match(html, /^<div class="gbti-dialog"><p>&quot;One of you discovered/);
   assert.equal((html.match(/<p>/g) || []).length, 2, 'a blank line is not a paragraph');
-  assert.equal((html.match(/class="gbti-dialog-q"/g) || []).length, 2, 'each paragraph hangs its own quote');
+  assert.doesNotMatch(html, /<span/, 'no quote is set apart from the text');
   assert.match(html, /<em>abundance<\/em>\.&quot;<\/p><\/div>$/, 'the closing quote stays in the text');
   assert.match(html, /<a href="https:\/\/example\.com\/" target="_blank" rel="noopener">excellence<\/a>/);
   assert.equal(renderDataBlock('dialog', '\n  \n'), null);
 });
 
-test('large adds its class, a line with no opening quote gets no span, and a curly opening quote hangs too', () => {
-  assert.match(renderDataBlock('dialog', '"Only a bowl of rice."', 'large'), /^<div class="gbti-dialog gbti-dialog-large"><p><span class="gbti-dialog-q">/);
+test('large adds its class, and straight and curly quotes stay in the text as written', () => {
+  assert.equal(renderDataBlock('dialog', '"Only a bowl of rice."', 'large'), '<div class="gbti-dialog gbti-dialog-large"><p>&quot;Only a bowl of rice.&quot;</p></div>');
   assert.equal(renderDataBlock('dialog', 'He said "yes."'), '<div class="gbti-dialog"><p>He said &quot;yes.&quot;</p></div>');
-  assert.match(renderDataBlock('dialog', '“Yes.”'), /<span class="gbti-dialog-q">“<\/span>Yes\./);
+  assert.equal(renderDataBlock('dialog', '“Yes.”'), '<div class="gbti-dialog"><p>“Yes.”</p></div>');
 });
 
 test('a line is escaped, and a link that is not http or https stays text', () => {
@@ -59,15 +59,15 @@ test('a line is escaped, and a link that is not http or https stays text', () =>
 test('on the site both blocks survive the sanitizer with their classes, and the narration stays ordinary paragraphs', async () => {
   const html = await site(ARTICLE);
   assert.match(html, /<p>Buddha smiled\.<\/p>/);
-  assert.match(html, /<div class="gbti-dialog"><p><span class="gbti-dialog-q">"<\/span>One of you discovered/, 'the sanitizer removed the block, its class or the quote span');
-  assert.match(html, /<div class="gbti-dialog gbti-dialog-large"><p><span class="gbti-dialog-q">"<\/span>Only a bowl of rice\."<\/p><\/div>/, 'the large class was removed');
+  assert.match(html, /<div class="gbti-dialog"><p>"One of you discovered/, 'the sanitizer removed the block or its class');
+  assert.match(html, /<div class="gbti-dialog gbti-dialog-large"><p>"Only a bowl of rice\."<\/p><\/div>/, 'the large class was removed');
   assert.match(html, /<a href="https:\/\/example\.com\/"[^>]*rel="[^"]*nofollow/);
   assert.doesNotMatch(html, /```|<pre/, 'the fence printed as code');
 });
 
 test('in the preview and the reader it renders the same blocks', () => {
   const html = renderMarkdown(ARTICLE);
-  assert.match(html, /<div class="gbti-dialog"><p><span class="gbti-dialog-q">&quot;<\/span>One of you discovered/);
+  assert.match(html, /<div class="gbti-dialog"><p>&quot;One of you discovered/);
   assert.match(html, /<div class="gbti-dialog gbti-dialog-large">/);
   assert.doesNotMatch(html, /<pre/);
 });
@@ -77,10 +77,10 @@ test('a cross-post gets each line as a plain paragraph, quotes and all', () => {
   assert.equal(dataBlockToMarkdown('dialog', '"Only a bowl of rice."', 'large'), '"Only a bowl of rice."');
 });
 
-test('the shared CSS sets the picked style: Newsreader in full ink, the green hanging quote, large a size up, and phone sizes last', () => {
+test('the shared CSS sets the picked style: Newsreader in full ink, no separate quote style, large a size up, and phone sizes last', () => {
   const css = dataBlocksCss('.x', { fg: 'FG', soft: 'S', mute: 'M', line: 'L', line2: 'L2', rest: 'R', green: 'GREEN', green700: 'G7', green700Solid: 'G7S', greenTint: 'GT', greenBorder: 'GB', surface: 'SU', card: 'C', mono: 'MO' });
   assert.match(css, /\.x \.gbti-dialog p\{[^}]*padding-left:30px[^}]*font-family:'Newsreader',Georgia[^}]*font-size:19\.5px[^}]*color:FG\}/);
-  assert.match(css, /\.x \.gbti-dialog-q\{position:absolute;[^}]*color:GREEN\}/);
+  assert.doesNotMatch(css, /gbti-dialog-q/, 'the opening quote has no style of its own: it matches the closing one');
   assert.match(css, /\.x \.gbti-dialog-large p\{font-size:23px;font-weight:500\}/);
   const phone = css.slice(css.indexOf('@media (max-width:560px)'));
   const at = (re) => phone.search(re);

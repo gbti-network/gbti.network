@@ -22154,7 +22154,7 @@ ${F}`,
   {
     name: "dialog",
     kind: "fence",
-    purpose: 'Spoken lines set apart from the narration, in a book serif with each opening quote hanging in the margin. Wrap only what a character says; the line that introduces it ("The farmer explained:") stays an ordinary paragraph. One spoken paragraph per line, quotes as written, with bold, italic, code and https links. A speech of several paragraphs is one block. Add large after the name for a short closing line set a size up.',
+    purpose: 'Spoken lines set apart from the narration, in a book serif, set in from the text. Wrap only what a character says; the line that introduces it ("The farmer explained:") stays an ordinary paragraph. One spoken paragraph per line, quotes as written, with bold, italic, code and https links. A speech of several paragraphs is one block. Add large after the name for a short closing line set a size up.',
     syntax: `${F}dialog [large]
 <one spoken paragraph per line>
 ${F}`,
@@ -22169,7 +22169,7 @@ Buddha closed his eyes and spoke once more:
 ${F}dialog large
 "Only a bowl of rice."
 ${F}`,
-    renders: "Site, preview and reader: the lines in the Newsreader serif at full ink, set in from the text, with the opening quote in green in the margin; large sets them a size up. Cross-posts: each line as a plain paragraph, quotes and all."
+    renders: "Site, preview and reader: the lines in the Newsreader serif at full ink, set in from the text, quotes as written; large sets them a size up. Cross-posts: each line as a plain paragraph, quotes and all."
   },
   {
     name: "captioned image",

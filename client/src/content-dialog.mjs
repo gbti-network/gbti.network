@@ -1,7 +1,9 @@
 // sow-514: the ```dialog block, spoken lines set apart from the narration. Owner, 2026-12-18: "We want to create a
 // dialog element for paragraphs that represent dialog. We want these to take on a different font and style." The
 // design round (.data/design/article-dialog-2026-12-18/) offered three looks and the owner picked A, Book voice:
-// Newsreader in full ink, set in from the text, each paragraph's own opening quote hanging in brand green.
+// Newsreader in full ink, set in from the text, each paragraph's own opening quote hanging in brand green. Revised the
+// same day (owner: "we want the first quote style to match the second in the element"): the opening quote is now
+// ordinary text, the same size and ink as the closing one.
 //
 //   ```dialog
 //   "One of you discovered that work was a means to an end. The other discovered that work could be an end in itself.
@@ -10,8 +12,8 @@
 //
 // One paragraph per line, with bold, italic, code and https links. The option `large` sets a short closing line a
 // size up. Quotes stay straight as written, and a line with narration inside it ("Which of us," they asked, "...")
-// is set whole (both settled 2026-12-18). The leading quote is wrapped in a span so the CSS can hang it in the indent;
-// the text keeps its own quote mark, so copying the line and screen readers get it as written.
+// is set whole (both settled 2026-12-18). Both quote marks are part of the text, so copying the line and screen readers
+// get it as written.
 //
 // Every renderer reaches it through content-blocks.mjs, which also holds its CSS (dataBlocksCss). This module imports
 // nothing from there, so the two never load each other in a ring.
@@ -28,7 +30,6 @@ const inlineMd = (escaped) => escaped
   .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
 
 export const DIALOG_OPTIONS = ['large'];
-const OPENING = /^["“]/; // a straight or curly opening quote
 
 /** The spoken paragraphs, one per non-empty line. */
 export const parseDialog = (body) => lines(body);
@@ -38,11 +39,7 @@ export function renderDialog(body, meta = '') {
   const paras = parseDialog(body);
   if (!paras.length) return null;
   const cls = String(meta ?? '').trim() === 'large' ? 'gbti-dialog gbti-dialog-large' : 'gbti-dialog';
-  return `<div class="${cls}">${paras.map((p) => {
-    const q = OPENING.exec(p);
-    const rest = inlineMd(esc(q ? p.slice(1) : p));
-    return `<p>${q ? `<span class="gbti-dialog-q">${esc(q[0])}</span>` : ''}${rest}</p>`;
-  }).join('')}</div>`;
+  return `<div class="${cls}">${paras.map((p) => `<p>${inlineMd(esc(p))}</p>`).join('')}</div>`;
 }
 
 /** Cross-posts (dev.to, Hashnode): each line as a plain paragraph, quotes and all. */
