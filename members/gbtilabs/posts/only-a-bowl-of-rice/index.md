@@ -1,10 +1,12 @@
 ---
 title: '"Only a Bowl of Rice"'
 slug: only-a-bowl-of-rice
-status: draft
+status: published
 visibility: public
 publicStub: false
-excerpt: 'A retold Chinese parable: two young men unhappy at work ask Buddha whether to quit, and he answers, "Only a bowl of rice." Ten years later, each has found far more.'
+excerpt: >-
+  A retold Chinese parable: two young men unhappy at work ask Buddha whether to quit, and he
+  answers, "Only a bowl of rice." Ten years later, each has found far more.
 categories:
   - entertainment
 tags:
