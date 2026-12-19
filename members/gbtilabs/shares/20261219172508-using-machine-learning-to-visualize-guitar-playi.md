@@ -12,7 +12,8 @@ tags:
   - guitar
   - audio-processing
   - pitch-detection
-image: https://blog.mgechev.com/assets/guitar-ml/guitar-ml-poster.png
+image: https://gbti.network/media/shares/gbtilabs/20261219172508-using-machine-learning-to-visualize-guitar-playi-fb583dbd.webp
+imageSource: https://blog.mgechev.com/assets/guitar-ml/guitar-ml-poster.png
 id: 20261219172508-using-machine-learning-to-visualize-guitar-playi
 createdAt: '2026-12-19T17:25:08.657Z'
 type: share
