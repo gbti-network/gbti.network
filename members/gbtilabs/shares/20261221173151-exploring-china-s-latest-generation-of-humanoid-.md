@@ -12,7 +12,8 @@ tags:
   - china
   - robotics
   - automation
-image: https://i.ytimg.com/vi/hBAHNgkgtVI/maxresdefault.jpg
+image: https://gbti.network/media/shares/gbtilabs/20261221173151-exploring-china-s-latest-generation-of-humanoid--e85c023b.webp
+imageSource: https://i.ytimg.com/vi/hBAHNgkgtVI/maxresdefault.jpg
 creatorUrl: https://www.youtube.com/@robotuncut
 creatorName: Robot Uncut
 sourceName: YouTube
