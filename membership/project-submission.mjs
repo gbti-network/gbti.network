@@ -293,7 +293,7 @@ export function invitationMail(rec, { link, reservedFor = null }) {
   return letter(`${rec.name} is accepted on the GBTI Network`, [
     `Hi ${rec.person},`,
     `We would like ${rec.name} on the GBTI Network, and we have prepared its page from what you sent. Nothing is published until you claim it.`,
-    'On the page you sign in with GitHub, read what we wrote, add a note of your own if you like, and publish it under your name. You can change anything on it afterwards from your own AI tools, through our MCP server.',
+    'On the page you sign in with GitHub, read what we wrote, add a short note of your own, and publish it under your name. You can change anything on it afterwards from your own AI tools, through our MCP server.',
     'Claiming it also makes you a member of the network, so you can publish more of your work, comment, and join our Discord.',
     reservedFor ? `The invitation is reserved for the GitHub account ${reservedFor}, so sign in with that one.` : '',
   ], { label: 'Open your invitation', url: link });

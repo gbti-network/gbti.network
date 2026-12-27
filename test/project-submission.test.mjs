@@ -135,6 +135,7 @@ test('every email follows the writing rules, sells nothing and escapes what the 
   assert.match(all[1].text, /claim\/\?code=X/);
   assert.match(all[1].text, /reserved for the GitHub account ada-real/, 'the page decides, not what was typed on the form');
   assert.doesNotMatch(all[1].text, /ada-dev/);
+  assert.match(all[1].text, /add a short note of your own, and publish it/, 'the claim refuses without one (note_required)');
   assert.doesNotMatch(invitationMail(rec, { link: 'https://x/' }).text, /reserved/);
   assert.match(all[2].text, /Come <i>back<\/i>\./);
   assert.match(submissionNotice(rec, { email: 'ada@example.com', adminUrl: 'https://a/' }).text, /ada@example\.com[\s\S]*https:\/\/a\//);
