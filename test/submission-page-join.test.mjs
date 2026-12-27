@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { handleSubmission, membershipSubmissionsGet, membershipSubmissionsPost } from '../workers/signup/project-submission.mjs';
 import { membershipPreparedPost, membershipPreparedGet } from '../workers/signup/membership-prepared-admin.mjs';
 import { couponRedemptionCheck, couponGrantKey } from '../workers/signup/coupons.mjs';
-import { checkMaker, githubRepoOf } from '../workers/signup/submission-maker.mjs';
+import { checkMaker, githubRepoOf, githubRepoCard } from '../workers/signup/submission-maker.mjs';
 import { redemptionCountKey } from '../membership/coupons.mjs';
 import { claimDecision, CLAIM_STATE } from '../membership/prepared-listings.mjs';
 import { makerCheckText, submissionKey } from '../membership/project-submission.mjs';
@@ -239,6 +239,16 @@ test('the look-up tells an owner, a fork, a contributor and a stranger apart, an
   assert.equal(asked, 0);
   const slow = await checkMaker({}, { url: 'https://github.com/a/b', github: 'c' }, { timeoutMs: 20, getToken: async () => null, fetchImpl: (_u, o) => new Promise((_r, no) => { o.signal.addEventListener('abort', () => no(new Error('aborted'))); }) });
   assert.equal(slow.why, 'failed', 'a maker never waits long for it');
+});
+
+test('a repository is described from the GitHub API, and a private one is never described to a visitor', async () => {
+  const ask = (repo, status = 200, url = 'https://github.com/acme/tidy') => githubRepoCard({}, url, { getToken: async () => 'app-token', fetchImpl: async () => new Response(JSON.stringify(repo), { status }) });
+  assert.deepEqual(await ask({ name: 'tidy', description: 'Keeps it tidy.', private: false }), { name: 'tidy', description: 'Keeps it tidy.', image: 'https://opengraph.githubassets.com/1/acme/tidy' });
+  assert.equal((await ask({ name: 'tidy', description: null, private: false })).description, '');
+  assert.equal(await ask({ name: 'secret', description: 'Internal.', private: true }), null, 'our token can read our own private repositories');
+  assert.equal(await ask({ name: 'secret', description: 'Internal.' }), null, 'not stated public is not public');
+  assert.equal(await ask({}, 404), null);
+  assert.equal(await ask({ name: 'x', private: false }, 200, 'https://example.com/a/b'), null);
 });
 
 test('the reviewer reads it in words, a doubt is marked, and "not checked" never reads as a pass', async () => {

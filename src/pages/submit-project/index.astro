@@ -161,6 +161,8 @@ import { SUBMISSION_LIMITS as L } from '../../../membership/project-submission.m
       if (!box || !title || !text || !note || !main) return;
       document.documentElement.classList.add('pj-on-status'); // a member who follows their old link still sees the answer
       main.hidden = true;
+      const done = $('[data-pj-done]'); // the link is also followed from the thank-you view, on this same page
+      if (done) done.hidden = true;
       box.hidden = false;
       let r: any = null;
       let status = 0;
@@ -208,7 +210,15 @@ import { SUBMISSION_LIMITS as L } from '../../../membership/project-submission.m
       const said = help?.textContent || '';
       const imgBox = $('[data-pj-img]'), imgEl = $<HTMLImageElement>('[data-pj-img-el]');
       const setImage = (src: string) => { field('image').value = src; if (!imgBox || !imgEl) return; imgBox.hidden = !src; if (src) imgEl.src = src; else imgEl.removeAttribute('src'); };
-      imgEl?.addEventListener('error', () => setImage(''));
+      // One second try before giving up: GitHub draws a repository's image when it is first asked for, and that first
+      // request can fail while the next one works.
+      let retried = '';
+      imgEl?.addEventListener('error', () => {
+        const src = field('image').value;
+        if (!src || retried === src) { setImage(''); return; }
+        retried = src;
+        setTimeout(() => { if (field('image').value === src) { imgEl.removeAttribute('src'); imgEl.src = src; } }, 2500);
+      });
       $('[data-pj-img-x]')?.addEventListener('click', () => { setImage(''); field('why').focus(); });
       let asked = '';
       field('url').addEventListener('change', async () => {

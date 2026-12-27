@@ -104,6 +104,7 @@ test('the private status link is read from the fragment, and its token never goe
   assert.match(PAGE, /\/\^#status=\(\[0-9a-f\]\{24\}\)\\\.\(\[0-9a-f\]\{48\}\)\$\/\.exec\(location\.hash\)/);
   assert.doesNotMatch(PAGE, /location\.search/);
   assert.match(PAGE, /post\('\/submission\/status', \{ id, t \}\)/);
+  assert.match(PAGE, /if \(done\) done\.hidden = true;/, 'the thank-you view gives way to it');
 });
 
 test('a member is shown the WorkBench instead of a form they do not need', () => {

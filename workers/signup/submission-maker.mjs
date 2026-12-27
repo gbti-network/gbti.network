@@ -23,6 +23,37 @@ export function githubRepoOf(url) {
   return owner && repo && NAME.test(owner) && NAME.test(repo) && !/^\.+$/.test(repo) ? { owner, repo } : null;
 }
 
+/** A GET against the GitHub API with our App's token when there is one. A public repository reads without. */
+async function githubGet(env, { fetchImpl, getToken, kv, signal }) {
+  let token = null;
+  try { token = await getToken(env, { fetchImpl, kv }); } catch { token = null; }
+  return (path) => fetchImpl(API + path, {
+    signal,
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'gbti-network-signup', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+}
+
+/**
+ * What GitHub says a PUBLIC repository is called and does, as `{ name, description, image }`, or null. The prefill asks
+ * here first: github.com turns away some of the Worker's page fetches (seen live on 2026-12-27, about one in five), and
+ * a repository is the likeliest link on the form.
+ *
+ * `private === false` IS THE GUARD. Our token can read our own private repositories, and this answers an anonymous
+ * visitor, so anything not stated to be public is treated as not there.
+ */
+export async function githubRepoCard(env, url, { fetchImpl = globalThis.fetch, getToken = getInstallationToken, kv = env?.SIGNUP_KV, signal } = {}) {
+  const at = githubRepoOf(url);
+  if (!at) return null;
+  try {
+    const get = await githubGet(env, { fetchImpl, getToken, kv, signal });
+    const res = await get(`/repos/${at.owner}/${at.repo}`);
+    if (!res.ok) return null;
+    const r = await res.json();
+    if (r?.private !== false || !r.name) return null;
+    return { name: String(r.name), description: String(r.description || ''), image: `https://opengraph.githubassets.com/1/${at.owner}/${at.repo}` };
+  } catch { return null; }
+}
+
 /** `{ status: 'owner' | 'fork' | 'contributor' | 'none' | 'unchecked', why? }`. The words are makerCheckText's. */
 export async function checkMaker(env, { url, github } = {}, { fetchImpl = globalThis.fetch, getToken = getInstallationToken, kv = env?.SIGNUP_KV, timeoutMs = TIMEOUT_MS } = {}) {
   const unchecked = (why) => ({ status: 'unchecked', why });
@@ -32,12 +63,7 @@ export async function checkMaker(env, { url, github } = {}, { fetchImpl = global
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    let token = null;
-    try { token = await getToken(env, { fetchImpl, kv }); } catch { token = null; } // a public repository reads without one
-    const get = (path) => fetchImpl(API + path, {
-      signal: controller.signal,
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'gbti-network-signup', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    });
+    const get = await githubGet(env, { fetchImpl, getToken, kv, signal: controller.signal });
     const res = await get(`/repos/${at.owner}/${at.repo}`);
     if (res.status === 404) return unchecked('no_repository');
     if (!res.ok) return unchecked('failed');

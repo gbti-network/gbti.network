@@ -262,6 +262,15 @@ test('the prefill reads what a page says about itself', async () => {
   assert.equal(projectNameFrom('GitHub - ada-dev/tidy: Keeps it tidy', 'https://github.com/ada-dev/tidy'), 'tidy');
 });
 
+test('a GitHub repository answers from the API; when that has nothing, the page is read as before', async () => {
+  let pages = 0;
+  const fetchImpl = async () => { pages += 1; return page('ada-dev/tidy: from the page'); };
+  const api = await preview('https://github.com/ada-dev/tidy', fetchImpl, { repoCard: async () => ({ name: 'tidy', description: 'From the API.', image: 'https://i/' }) });
+  assert.deepEqual([api.body.name, api.body.description, pages], ['tidy', 'From the API.', 0]);
+  const fell = await preview('https://github.com/ada-dev/tidy', fetchImpl, { repoCard: async () => null });
+  assert.deepEqual([fell.body.name, pages], ['tidy', 1]);
+});
+
 test('the prefill never fetches a private address, typed or redirected to', async () => {
   const PRIVATE = ['http://127.0.0.1.', 'http://10.0.0.5', 'http://169.254.169.254/latest/meta-data', 'http://192.168.1.1', 'http://metadata.google.internal', 'http://[::1].x'];
   for (const url of PRIVATE) {

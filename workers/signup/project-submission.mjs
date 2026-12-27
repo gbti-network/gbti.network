@@ -33,7 +33,7 @@ import { safeFetchTarget } from './membership-og.mjs';
 import { readListing, writeListing } from './prepared-store.mjs';
 import { readInvite } from './invites-store.mjs';
 import { couponRedemptionCheck, COUPON_REFUSAL } from './coupons.mjs';
-import { checkMaker } from './submission-maker.mjs';
+import { checkMaker, githubRepoCard } from './submission-maker.mjs';
 import { scrapeOgPreview } from '../lib/og-scrape.mjs';
 import { createResendClient } from '../../clients/resend.mjs';
 import { mailHash } from '../../membership/mail-suppress.mjs';
@@ -251,7 +251,7 @@ export function projectNameFrom(title, url) {
 
 /** POST /submission/preview { url }. Never an error for a page that could not be read: the maker types instead. */
 export async function handleSubmissionPreview(request, env, deps = {}) {
-  const { kv = env?.SIGNUP_KV, rateLimitFn = rateLimit, fetchImpl = globalThis.fetch, timeoutMs = PREVIEW_TIMEOUT_MS } = deps;
+  const { kv = env?.SIGNUP_KV, rateLimitFn = rateLimit, fetchImpl = globalThis.fetch, timeoutMs = PREVIEW_TIMEOUT_MS, repoCard = githubRepoCard } = deps;
   const method = str(request.method || 'GET').toUpperCase();
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
@@ -273,6 +273,8 @@ export async function handleSubmissionPreview(request, env, deps = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const card = await repoCard(env, url, { fetchImpl, kv, signal: controller.signal });
+    if (card) return json({ ok: true, found: true, name: card.name.slice(0, 100), description: oneLine(card.description).slice(0, 300), image: card.image });
     const page = await fetchPublicPage(url, { fetchImpl, signal: controller.signal });
     if (!page) return json(empty);
     const og = scrapeOgPreview(page.html, page.url);
