@@ -42,7 +42,7 @@ const post = (path, body, headers = {}) => new Request(`https://signup.x${path}`
 });
 const deps = (over = {}) => {
   const sent = [];
-  return { sent, kv: fakeKv(), rateLimitFn: async () => ({ allowed: true, count: 1 }), verifyTurnstileFn: async () => true, sendEmail: async (m) => { sent.push(m); }, newId: () => ID, newToken: () => TOKEN, now: () => NOW.getTime(), ...over };
+  return { sent, kv: fakeKv(), rateLimitFn: async () => ({ allowed: true, count: 1 }), verifyTurnstileFn: async () => true, sendEmail: async (m) => { sent.push(m); }, newId: () => ID, newToken: () => TOKEN, makerCheckFn: async () => ({ status: 'owner' }), now: () => NOW.getTime(), ...over };
 };
 const superadmin = async () => ({ ok: true, githubId: '99' });
 const denied = async () => ({ ok: false, status: 403, body: { error: 'forbidden' } });
@@ -124,7 +124,7 @@ test('the received email repeats nothing the sender typed except the host name',
 
 test('every email follows the writing rules, sells nothing and escapes what the maker typed', () => {
   const rec = { ...buildSubmission({ ...GOOD, id: ID, name: '<b>Tidy</b>' }), note: 'Come <i>back</i>.' };
-  const all = [receivedMail(rec, { statusUrl: 'https://x/' }), invitationMail(rec, { link: 'https://gbti.network/claim/?code=X' }), declinedMail(rec)];
+  const all = [receivedMail(rec, { statusUrl: 'https://x/' }), invitationMail(rec, { link: 'https://gbti.network/claim/?code=X', reservedFor: 'ada-real' }), declinedMail(rec)];
   for (const m of all) {
     const own = m.text.replace(rec.name, '').replace(rec.note, '');
     assert.doesNotMatch(m.subject + own, /[\u2013\u2014]|\b\w+'(?:t|s|re|ll|ve|d)\b/, m.subject);
@@ -133,7 +133,9 @@ test('every email follows the writing rules, sells nothing and escapes what the 
     assert.doesNotMatch(m.html, /<b>Tidy|<i>back/);
   }
   assert.match(all[1].text, /claim\/\?code=X/);
-  assert.match(all[1].text, /reserved for the GitHub account ada-dev/);
+  assert.match(all[1].text, /reserved for the GitHub account ada-real/, 'the page decides, not what was typed on the form');
+  assert.doesNotMatch(all[1].text, /ada-dev/);
+  assert.doesNotMatch(invitationMail(rec, { link: 'https://x/' }).text, /reserved/);
   assert.match(all[2].text, /Come <i>back<\/i>\./);
   assert.match(submissionNotice(rec, { email: 'ada@example.com', adminUrl: 'https://a/' }).text, /ada@example\.com[\s\S]*https:\/\/a\//);
 });
@@ -338,15 +340,17 @@ test('the queue is superadmin only, and reads the address back', async () => {
   assert.equal(one.draft.frontmatter.title, 'Tidy');
 });
 
-test('accept needs a page that is waiting; the invitation is mailed, recorded once, and marks the page sent', async () => {
+test('the invitation is mailed, recorded once, and marks the page sent; accepting is not an op here', async () => {
   const r = await received();
   r.sent.length = 0;
-  assert.equal((await op({ op: 'accept', id: ID, listingId: LISTING }, r)).status, 409, 'no such page');
-  r.kv.m.set(`invite-listing:${LISTING}`, JSON.stringify(listing()));
+  const accept = await op({ op: 'accept', id: ID, listingId: LISTING }, r);
+  assert.equal(accept.status, 400, 'a page is saved for it instead (test/submission-page-join.test.mjs)');
   assert.equal((await op({ op: 'invite', id: ID }, r)).body.error, 'not_accepted');
-  const a = await op({ op: 'accept', id: ID, listingId: LISTING }, r);
-  assert.equal(a.status, 200, JSON.stringify(a.body));
-  assert.equal(r.sent.length, 0, 'accepting writes to nobody');
+  const CODE = 'SHWCASEABCDEFGHJKMNPQ';
+  r.kv.m.set('coupons:config', JSON.stringify({ generatedAt: NOW.toISOString(), coupons: [{ code: 'SHWCASE', freeDays: 365, active: true, tier: 'member' }] }));
+  r.kv.m.set(`invite:${CODE}`, JSON.stringify({ code: CODE, campaign: 'SHWCASE', issuedAt: '2026-12-27T00:00:00.000Z', issuedBy: '99', listingId: LISTING }));
+  r.kv.m.set(`invite-listing:${LISTING}`, JSON.stringify(listing({ type: 'project', frontmatter: { title: 'Tidy' }, submissionId: ID })));
+  r.kv.m.set(submissionKey(ID), JSON.stringify(acceptSubmission(JSON.parse(r.kv.m.get(submissionKey(ID))), { listingId: LISTING, by: 99, now: NOW }).next));
   const i = await op({ op: 'invite', id: ID }, r);
   assert.equal(i.status, 200, JSON.stringify(i.body));
   assert.equal(r.sent.length, 1);

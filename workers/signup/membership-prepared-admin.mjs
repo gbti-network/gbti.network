@@ -48,6 +48,7 @@ import {
 } from '../../membership/prepared-listings.mjs';
 import { listingHouseProblems, preparedSizeProblem } from '../../membership/prepared-claim-files.mjs';
 import { recipientIsMember } from './prepared-recipient.mjs'; // sow-480
+import { submissionForPage, tiePage } from './project-submission.mjs'; // sow-510
 
 export const TAXONOMY_PATH = 'house/taxonomy.yml';
 export const LICENSES_PATH = 'house/licenses.yml';
@@ -201,7 +202,10 @@ async function restoreInviteBinding(kv, code, listing, now) {
 
 /**
  * `{ op: 'save', id?, campaign, recipientName, message, suggestedNote?, githubLogin?, draft: { type, slug,
- *    frontmatter, body }, stagedItem? }`. Without `id` it creates a listing and its invitation; with `id` it edits one
+ *    frontmatter, body }, stagedItem?, submissionId? }`. sow-510: `submissionId` says which submitted project this page
+ * is for. It is checked before anything is written, stored on the listing, and accepted in this same request, from the
+ * record in hand; the answer then carries `submission: 'accepted'`, or 'not-tied' when only that last write failed.
+ * Without `id` it creates a listing and its invitation; with `id` it edits one
  * that is prepared or revoked. On an edit every field is optional (absent means unchanged); `githubLogin` of '' or
  * null unties, and `suggestedNote` of '' or null clears the suggestion (sow-434: optional, plain text, at most
  * MAX_SUGGESTED_NOTE characters, refused rather than cut when longer).
@@ -217,6 +221,13 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
     if (!current) return bad(404, 'not_found', 'No prepared listing has that id.');
     const st = listingState(current);
     if (st !== LISTING_STATE.prepared && st !== LISTING_STATE.revoked) return notEditable();
+  }
+
+  let submission = null;
+  if (!blank(body?.submissionId)) {
+    const s = await submissionForPage(kv, String(body.submissionId), current);
+    if (!s.ok) return s.res;
+    submission = s.rec;
   }
 
   // The campaign: chosen at creation, where it must be redeemable right now (as a plain invite's must be); fixed
@@ -311,12 +322,16 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
     recipientMember = answer === null && bind.binding === undefined ? memberAnswer(current?.recipientMember) : answer;
   }
 
-  return creating
-    ? createListing({ env, kv, auth, now, rand, io, config, campaign, text, suggestedNote, draft, binding: bind.binding, collected, creditPreparer, recipientMember })
-    : updateListing({ kv, auth, now, io, id, readEarlier: current, text, suggestedNote, draft, binding: bind.binding, collected, recipientMember });
+  const submissionId = submission?.id ?? null;
+  const saved = await (creating
+    ? createListing({ env, kv, auth, now, rand, io, config, campaign, text, suggestedNote, draft, binding: bind.binding, collected, creditPreparer, recipientMember, submissionId })
+    : updateListing({ kv, auth, now, io, id, readEarlier: current, text, suggestedNote, draft, binding: bind.binding, collected, recipientMember, submissionId }));
+  if (!submission || saved.status !== 200) return saved;
+  const tied = await tiePage(kv, submission, { listingId: saved.body.listing.id, by: auth.githubId, now });
+  return { ...saved, body: { ...saved.body, submission: tied ? 'accepted' : 'not-tied' } };
 }
 
-async function createListing({ kv, auth, now, rand, io, config, campaign, text, suggestedNote, draft, binding, collected, creditPreparer = false, recipientMember = null }) {
+async function createListing({ kv, auth, now, rand, io, config, campaign, text, suggestedNote, draft, binding, collected, creditPreparer = false, recipientMember = null, submissionId = null }) {
   let id = null;
   for (let i = 0; i < LISTING_ID_ATTEMPTS && !id; i += 1) {
     let candidate;
@@ -340,7 +355,7 @@ async function createListing({ kv, auth, now, rand, io, config, campaign, text, 
     rec = newListing({
       id, draft, recipientName: text.recipientName, message: text.message, suggestedNote: suggestedNote ?? '', campaign, code,
       boundGithubId: bound?.boundGithubId ?? null, boundLogin: bound?.boundLogin ?? null,
-      preparedBy: auth.githubId, preparedByLogin: login, creditPreparer, recipientMember, now,
+      preparedBy: auth.githubId, preparedByLogin: login, creditPreparer, recipientMember, submissionId, now,
     });
   } catch {
     return bad(400, 'invalid', 'This listing could not be recorded as given.');
@@ -360,7 +375,7 @@ async function createListing({ kv, auth, now, rand, io, config, campaign, text, 
   return { status: 200, body: { ok: true, created: true, changed: true, listing: listingSummary(rec, inv, now), code, link: claimLink(io.siteBase, code) } };
 }
 
-async function updateListing({ kv, auth, now, io, id, readEarlier, text, suggestedNote, draft, binding, collected, recipientMember = null }) {
+async function updateListing({ kv, auth, now, io, id, readEarlier, text, suggestedNote, draft, binding, collected, recipientMember = null, submissionId = null }) {
   // RE-READ BEFORE THE FIRST WRITE (review F1). saveListing read the listing and then waited on GitHub (the login
   // lookup, the uncached permalink check, the house lists), and a claim can take its lock in that gap. Writing the
   // copy read before it back would wipe the lock while the claim's pull request is open: nothing would ever finalize
@@ -386,6 +401,7 @@ async function updateListing({ kv, auth, now, io, id, readEarlier, text, suggest
   let next = applied.next;
   // sow-480: the recipient answer saveListing decided. A change to it alone is still a write.
   const memberMoved = recipientMember !== memberAnswer(current.recipientMember);
+  const tieMoved = Boolean(submissionId) && current.submissionId !== submissionId; // sow-510: likewise
 
   // New or replaced image bytes first, so the record never names an image that is not stored.
   const images = await writeCollectedImages(kv, id, collected.images, { now });
@@ -401,7 +417,7 @@ async function updateListing({ kv, auth, now, io, id, readEarlier, text, suggest
       nextInvite = b.next;
     }
   }
-  if (applied.changed || memberMoved) {
+  if (applied.changed || memberMoved || tieMoved) {
     // And once more right before the one write that could erase a claim lock, so the window a claim can still slip
     // through is this single KV round trip (KV has no compare-and-set; api-contract section 18 records the residual).
     // takeClaim writes the listing lock BEFORE it marks the invite, so a lock taken now is already visible here.
@@ -412,7 +428,7 @@ async function updateListing({ kv, auth, now, io, id, readEarlier, text, suggest
     }
     // sow-481: Mark sent does not move updatedAt (so it never refuses this save), which also means the check above
     // cannot see one that landed meanwhile. Take the sent fields from this read rather than from `current`.
-    next = { ...carrySent(next, again.rec), recipientMember };
+    next = { ...carrySent(next, again.rec), recipientMember, ...(submissionId ? { submissionId } : {}) };
     if (!(await writeListing(kv, next))) {
       if (nextInvite !== invite) await restoreInviteBinding(kv, current.code, current, now); // the old tie beside the old record
       return unavailable();
@@ -423,7 +439,7 @@ async function updateListing({ kv, auth, now, io, id, readEarlier, text, suggest
   return {
     status: 200,
     body: {
-      ok: true, created: false, changed: applied.changed || memberMoved || images.written.length > 0,
+      ok: true, created: false, changed: applied.changed || memberMoved || tieMoved || images.written.length > 0,
       listing: listingSummary(next, nextInvite, now), code: next.code, link: claimLink(io.siteBase, next.code),
     },
   };

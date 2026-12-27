@@ -2,6 +2,7 @@
 // /submit-project/. DOM-free, so which lane a row sits in and what it offers are unit tests.
 
 import { isListingId } from '../../membership/prepared-listings-shared.mjs';
+export { makerCheckText } from '../../membership/project-submission.mjs';
 
 const isId = (id) => /^[0-9a-f]{24}$/.test(String(id || ''));
 
@@ -18,11 +19,25 @@ export function submissionsLoadPlan({ status = null, loadedFor = null, client = 
   return { available, reset, load: (reset ? 'idle' : (status || 'idle')) === 'idle' };
 }
 
-/** 'waiting' for a decision, 'ready' with a page and no invitation yet, or 'answered'. Unknown states are waiting,
+/**
+ * Who the invitation will open for, as `{ warn, text }`, or null while there is no page. It comes from the PAGE, because the
+ * claim does too. A difference from what the maker typed is a warning: the account they expect to use would be refused.
+ */
+export function reservedText(row) {
+  if (!row?.page) return null;
+  const tied = row.page.boundLogin || '';
+  const typed = row.github || '';
+  if (!tied) return { warn: false, text: 'The invitation is not reserved: whoever opens the link first can claim it.' };
+  if (typed && typed.toLowerCase() !== tied.toLowerCase()) return { warn: true, text: `The invitation is reserved for ${tied}, but the maker gave ${typed}. Only ${tied} can claim it.` };
+  return { warn: false, text: `The invitation is reserved for ${tied}.` };
+}
+
+/** 'waiting' for a decision, 'ready' with a page and no invitation yet, or 'answered'. A page that was deleted puts the
+ *  submission back in front of a person. Unknown states are waiting,
  *  so a row this build does not understand stays in front of a person. */
 export function submissionLane(row) {
   if (row?.state === 'declined' || row?.invitedAt) return 'answered';
-  return row?.state === 'accepted' && isListingId(row?.listingId) ? 'ready' : 'waiting';
+  return row?.state === 'accepted' && isListingId(row?.listingId) && row.page !== null ? 'ready' : 'waiting';
 }
 
 export function submissionLanes(rows) {

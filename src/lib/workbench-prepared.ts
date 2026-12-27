@@ -27,7 +27,7 @@ export const PREPARED_ROUTE = '/membership/admin/prepared';
 export const SUBMISSIONS_ROUTE = '/membership/admin/submissions';
 
 /** The fields a prepared save may carry, and nothing else. */
-export const PREPARED_SAVE_FIELDS = Object.freeze(['id', 'campaign', 'recipientName', 'message', 'suggestedNote', 'githubLogin', 'draft', 'stagedItem']);
+export const PREPARED_SAVE_FIELDS = Object.freeze(['id', 'campaign', 'recipientName', 'message', 'suggestedNote', 'githubLogin', 'draft', 'stagedItem', 'submissionId']);
 
 /** A save body from whatever the caller passed: the allow-listed fields that are present, plus `op: 'save'`. */
 export function preparedSaveBody(payload: any = {}): Record<string, unknown> {
@@ -47,9 +47,10 @@ export function preparedMethods({ workerGet, workerPost, isSuperadmin = false }:
     preparedImage(id: string, name: string) { return workerGet(`${PREPARED_ROUTE}?id=${q(id)}&image=${q(name)}`); },
     // Create (no id) or edit (id): { ok, created, changed, listing: <summary row>, code, link }.
     preparedSave(payload: any = {}) { return workerPost(PREPARED_ROUTE, preparedSaveBody(payload)); },
-    // sow-510: one submission with the editor's starting point, and the answer to it ('accept' | 'invite' | 'decline').
+    // sow-510: one submission with the editor's starting point, and the answer to it ('invite' | 'decline'). Accepting is
+    // the save above, with a submissionId.
     submissionGet(id: string) { return workerGet(`${SUBMISSIONS_ROUTE}?id=${q(id)}`); },
-    submissionDecide({ op, id, listingId, note }: any = {}) { return workerPost(SUBMISSIONS_ROUTE, { op, id, ...(listingId === undefined ? {} : { listingId }), ...(note === undefined ? {} : { note }) }); },
+    submissionDecide({ op, id, note }: any = {}) { return workerPost(SUBMISSIONS_ROUTE, { op, id, ...(note === undefined ? {} : { note }) }); },
   };
   if (!isSuperadmin) return always;
   return {

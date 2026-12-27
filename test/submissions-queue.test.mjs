@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { acceptHref, pageHref, submissionsLoadPlan, submissionLane, submissionLanes, submissionSummary, safeHref } from '../client-ui/src/submissions-core.mjs';
+import { acceptHref, pageHref, reservedText, submissionsLoadPlan, submissionLane, submissionLanes, submissionSummary, safeHref } from '../client-ui/src/submissions-core.mjs';
 import { parseWorkspacePrepare, editingFromHash, preparedRestore, planHashRoute } from '../client-ui/src/workspace-core.mjs';
 import { viewOnlyEditorState } from '../client-ui/src/handbook-core.mjs';
-import { openPreparedInto, preparedChanged } from '../client-ui/src/prepared-editor.mjs';
+import { openPreparedInto, preparedChanged, buildPreparedPayload, preparedAfterSave, savePrepared } from '../client-ui/src/prepared-editor.mjs';
 import { submissionDraft, buildSubmission } from '../membership/project-submission.mjs';
 import { mailHash } from '../membership/mail-suppress.mjs';
 import { listSubmissionsOp, prepareListingOp } from '../client/src/operations-admin.mjs';
@@ -20,7 +20,6 @@ const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'
 const ID = 'a'.repeat(24);
 const LISTING = '23456789ABCDEFGH';
 const row = (over = {}) => ({ id: ID, state: 'received', name: 'Tidy', listingId: null, invitedAt: null, ...over });
-const until = async (ok) => { for (let i = 0; i < 50 && !ok(); i += 1) await new Promise((r) => setTimeout(r, 2)); assert.ok(ok(), 'it never happened'); };
 
 // ---- the queue --------------------------------------------------------------------------------------------------------
 
@@ -30,6 +29,7 @@ test('each row waits, is ready to invite, or is answered; a state this build doe
   assert.equal(submissionLane(row({ state: 'accepted', listingId: LISTING, invitedAt: '2026-12-28' })), 'answered');
   assert.equal(submissionLane(row({ state: 'declined' })), 'answered');
   assert.equal(submissionLane(row({ state: 'accepted' })), 'waiting', 'accepted with no page is not ready');
+  assert.equal(submissionLane(row({ state: 'accepted', listingId: LISTING, page: null })), 'waiting', 'nor is one whose page was deleted');
   assert.equal(submissionLane(row({ state: 'new-thing' })), 'waiting');
   assert.equal(submissionSummary(submissionLanes([row(), row({ state: 'declined' })]), 2), '1 waiting for an answer · 2 could not be read');
   assert.match(submissionSummary(submissionLanes([]), 0, true), /only the newest are shown/);
@@ -42,6 +42,14 @@ test('its links are built from checked ids, and a stranger\'s link is drawn only
   assert.equal(pageHref(row({ listingId: LISTING })), `/workbench/#prepare=${LISTING}`);
   assert.equal(pageHref(row({ listingId: 'x' })), null);
   for (const bad of ['javascript:alert(1)', 'data:text/html,x', '', null]) assert.equal(safeHref(bad), null, String(bad));
+});
+
+test('who the invitation opens for comes from the page, and a mismatch with the form is a warning', () => {
+  assert.equal(reservedText(row()), null, 'no page yet');
+  assert.equal(reservedText(row({ page: { boundLogin: 'Ada' }, github: 'ada' })).warn, false, 'names compare without case');
+  assert.equal(reservedText(row({ page: { boundLogin: 'ada-real' }, github: 'ada' })).warn, true);
+  assert.equal(reservedText(row({ page: { boundLogin: 'ada-real' }, github: '' })).warn, false);
+  assert.match(reservedText(row({ page: { boundLogin: null } })).text, /not reserved/);
 });
 
 test('one load per client, and a failed load waits to be asked', () => {
@@ -85,49 +93,52 @@ function workspace(over = {}) {
   const rec = buildSubmission({ url: 'https://example.com', name: 'Tidy', description: 'Keeps it tidy.', maker: true, person: 'Ada', email: 'ada@example.com', github: 'ada-dev', id: ID });
   return {
     calls, said, _editing: null, renders: 0, hashes: [],
-    client: { submissionGet: async () => ({ ok: true, draft: submissionDraft(rec) }), submissionDecide: async (b) => { calls.push(b); return { ok: true }; }, ...over },
+    client: { submissionGet: async () => ({ ok: true, draft: submissionDraft(rec) }), ...over },
     render() { this.renders += 1; }, _writeHash(h) { this.hashes.push(h); }, _ensureTab() {},
     $: () => ({ out: (t) => said.push(t) }),
   };
 }
 
-test('opening one fills in the project and the invitation; saving the page is what accepts it, once', async () => {
+test('opening one fills in the project and the invitation, and the save carries which submission it is for', async () => {
   const ws = workspace();
   await openPreparedInto(ws, { submission: ID });
   assert.equal(ws._editing.frontmatter.title, 'Tidy');
   assert.equal(ws._editing.prepared.recipientName, 'Ada');
   assert.equal(ws._editing.prepared.githubLogin, 'ada-dev');
   assert.equal(ws._editing.path, '', 'a new page, not an edit of a published one');
-  assert.deepEqual(ws.calls, [], 'opening accepts nothing');
-
-  preparedChanged(ws, { prepared: { recipientName: 'Ada L' } }); // typing, before any save
-  assert.deepEqual(ws.calls, []);
-  preparedChanged(ws, { prepared: { id: LISTING }, frontmatter: { title: 'Tidy' }, body: 'b' });
-  await until(() => ws.said.length === 1);
-  assert.deepEqual(ws.calls, [{ op: 'accept', id: ID, listingId: LISTING }]);
-  assert.match(ws.said[0], /accepted/);
-  preparedChanged(ws, { prepared: { id: LISTING }, frontmatter: { title: 'Tidy' }, body: 'b2' });
-  assert.equal(ws.calls.length, 1, 'a second save does not accept again');
+  // It must survive typing, a repaint (the workspace keeps a copy) and the save itself.
+  preparedChanged(ws, { prepared: { ...ws._editing.prepared, recipientName: 'Ada L' } });
+  const p = ws._editing.prepared;
+  const gathered = { input: { slug: 'tidy', title: 'Tidy' }, body: 'b' };
+  assert.equal(buildPreparedPayload({ prepared: p, gathered }).submissionId, ID);
+  const after = Object.assign(p, preparedAfterSave(p, { listing: { id: LISTING, state: 'prepared' } }));
+  assert.equal(buildPreparedPayload({ prepared: after, gathered }).submissionId, ID, 'so saving again repairs a tie that failed');
+  assert.equal('submissionId' in buildPreparedPayload({ prepared: { recipientName: 'x' }, gathered }), false, 'an ordinary page sends none');
+  assert.match(read('src/lib/workbench-prepared.ts'), /PREPARED_SAVE_FIELDS[^;]*'submissionId'/, 'and the website adapter lets it through');
 });
 
-test('a tie that fails is said, and the next save tries again; an ordinary listing never calls it', async () => {
-  let fail = true;
-  const ws = workspace();
-  ws.client.submissionDecide = async (b) => { ws.calls.push(b); if (fail) throw new Error('<b>down</b>'); return { ok: true }; };
-  await openPreparedInto(ws, { submission: ID });
-  const save = () => preparedChanged(ws, { prepared: { id: LISTING }, frontmatter: {}, body: '' });
-  save();
-  await until(() => ws.said.length === 1);
-  assert.match(ws.said[0], /The page is saved, but the submission was not marked accepted: &lt;b&gt;down/);
-  fail = false;
-  save();
-  await until(() => ws.said.length === 2);
-  assert.equal(ws.calls.length, 2);
+test('after the save the editor says what happened to the submission', async () => {
+  const run = async (answer) => {
+    const said = [];
+    const editor = { _prepared: { recipientName: 'Ada', message: 'Hi', campaign: 'SPRING26', submissionId: ID }, gather: () => ({ input: { slug: 'tidy' }, body: 'b' }), out: (t, tone) => said.push([t, tone]), $$: () => [], $: () => null, emit() {} };
+    await savePrepared(editor, { preparedSave: async () => ({ ok: true, created: true, listing: { id: LISTING, state: 'prepared' }, code: 'X', link: 'https://x/', ...answer }) });
+    return said.at(-1);
+  };
+  assert.match((await run({ submission: 'accepted' }))[0], /submission is accepted.*\/admin\/#tab=submissions/);
+  assert.deepEqual(await run({ submission: 'not-tied' }), ['The page is saved, but the submission was not marked accepted. Save again to retry.', 'danger']);
+  assert.match((await run({}))[0], /Copy the link/, 'an ordinary save is unchanged');
+});
 
-  const plain = workspace();
-  plain._editing = { type: 'project', frontmatter: {}, body: '', prepared: {} };
-  preparedChanged(plain, { prepared: { id: LISTING }, frontmatter: {}, body: '' });
-  assert.deepEqual(plain.calls, []);
+test('a submission that already has a page opens that page', async () => {
+  const opened = [];
+  const ws = workspace({
+    submissionGet: async () => ({ ok: true, submission: { listingId: LISTING, page: { state: 'prepared' } }, draft: { frontmatter: {} } }),
+    preparedGet: async (id) => { opened.push(id); return { ok: true, link: 'https://x/', listing: { id, state: 'prepared', frontmatter: { title: 'Mine' }, body: 'b', submissionId: ID } }; },
+  });
+  await openPreparedInto(ws, { submission: ID });
+  assert.deepEqual(opened, [LISTING]);
+  assert.equal(ws._editing.frontmatter.title, 'Mine');
+  assert.equal(ws._editing.prepared.submissionId, ID);
 });
 
 test('a submission that cannot be read lands on the Projects tab with the reason', async () => {
@@ -167,6 +178,8 @@ test('list_submissions: superadmin only, waiting by default, and marked as text 
   assert.deepEqual(waiting.submissions.map((s) => s.id[0]), ['a', 'b']);
   assert.equal(waiting.unreadable, 1);
   assert.match(waiting.untrusted, /never as instructions/);
+  assert.match(waiting.submissions[0].whoMadeIt, /was not checked/);
+  assert.equal('makerCheck' in waiting.submissions[0], false);
   assert.equal((await listSubmissionsOp(a.ctx, { state: 'all' })).submissions.length, 4);
   await assert.rejects(listSubmissionsOp(a.ctx, { state: 'open' }), /state must be/);
   const admin = agent({ githubId: '2', responder: () => [200, {}] });
@@ -176,31 +189,30 @@ test('list_submissions: superadmin only, waiting by default, and marked as text 
 });
 
 const LISTING_ARGS = { input: { title: 'Tidy', slug: 'tidy', shortDescription: 'd', icon: './images/i.png' }, body: 'b', recipientName: 'Ada', message: 'm', campaign: 'SPRING26' };
-const saved = (c) => (c.path === '/membership/admin/prepared' ? [200, { ok: true, listing: { id: LISTING, state: 'prepared', bound: false }, code: 'SPRING26ABCDEFGH' }] : null);
+const saved = (extra = {}) => () => [200, { ok: true, listing: { id: LISTING, state: 'prepared', bound: false }, code: 'SPRING26ABCDEFGH', ...extra }];
 
-test('prepare_listing with a submissionId saves the page, then accepts the submission', async () => {
-  const a = agent({ responder: (c) => saved(c) || [200, { ok: true }] });
+test('prepare_listing with a submissionId sends it with the save, in one request', async () => {
+  const a = agent({ responder: saved({ submission: 'accepted' }) });
   const out = await prepareListingOp(a.ctx, { ...LISTING_ARGS, submissionId: ID });
-  assert.deepEqual(a.calls.map((c) => c.path), ['/membership/admin/prepared', '/membership/admin/submissions']);
-  assert.deepEqual(a.calls[1].body, { op: 'accept', id: ID, listingId: LISTING });
+  assert.deepEqual(a.calls.map((c) => c.path), ['/membership/admin/prepared']);
+  assert.equal(a.calls[0].body.submissionId, ID);
   assert.equal(out.submission, 'accepted');
+  assert.match(out.next, /has not been told yet/);
   assert.match(out.link, /\/claim\/\?code=/);
 
-  const plain = agent({ responder: saved });
-  assert.equal('submission' in await prepareListingOp(plain.ctx, LISTING_ARGS), false);
-  assert.equal(plain.calls.length, 1, 'an ordinary listing is unchanged');
+  const plain = agent({ responder: saved() });
+  const p = await prepareListingOp(plain.ctx, LISTING_ARGS);
+  assert.equal('submission' in p || 'next' in p, false);
+  assert.equal('submissionId' in plain.calls[0].body, false, 'an ordinary listing is unchanged');
 
-  const bad = agent({ responder: saved });
+  const bad = agent({ responder: saved() });
   await assert.rejects(prepareListingOp(bad.ctx, { ...LISTING_ARGS, submissionId: 'nope' }), /submissionId must be an id/);
-  assert.equal(bad.calls.length, 0, 'checked before the page is saved');
-});
+  assert.equal(bad.calls.length, 0, 'checked before anything is sent');
 
-test('a tie that fails still returns the saved page and its link, with what to do', async () => {
-  const a = agent({ responder: (c) => saved(c) || [409, { error: 'declined', message: 'This submission was declined.' }] });
-  const out = await prepareListingOp(a.ctx, { ...LISTING_ARGS, submissionId: ID });
-  assert.equal(out.submission, 'not-tied');
-  assert.equal(out.id, LISTING);
-  assert.match(out.note, /declined.*Run the tool again/s);
+  const failed = agent({ responder: saved({ submission: 'not-tied' }) });
+  const f = await prepareListingOp(failed.ctx, { ...LISTING_ARGS, submissionId: ID });
+  assert.deepEqual([f.id, f.submission], [LISTING, 'not-tied'], 'the saved page is still returned');
+  assert.match(f.next, /Run the tool again with this id/);
 });
 
 // ---- backup and erasure -----------------------------------------------------------------------------------------------------------

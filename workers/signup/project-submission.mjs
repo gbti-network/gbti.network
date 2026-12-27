@@ -8,7 +8,11 @@
 //                              the token travels in the body: an address is written to request logs.
 //   GET  /membership/admin/submissions            superadmin. Everything received, newest first.
 //   GET  /membership/admin/submissions?id=<id>    superadmin. One, with the prepared editor's starting point.
-//   POST /membership/admin/submissions { op, id } superadmin. 'accept' | 'invite' | 'decline'.
+//   POST /membership/admin/submissions { op, id } superadmin. 'invite' | 'decline'.
+//
+// ACCEPTING IS NOT AN OP HERE. A submission is accepted by saving the page written for it, inside that save
+// (membership-prepared-admin.mjs calls submissionForPage, then tiePage). As a second request it would have had to read
+// back the listing the first one had just written, and KV may not show that for up to a minute (sow-507 was exactly this).
 //
 // A WILDCARD ORIGIN IS SAFE ON THE ANONYMOUS ROUTES, as it is on /sponsorship/inquiry: none of them reads a cookie or
 // a bearer, so a page elsewhere has no credential to ride. The admin routes go through the credentialed CORS of their
@@ -27,11 +31,14 @@ import { rateLimit, verifyTurnstile } from './abuse.mjs';
 import { authorizeSuperadmin } from './membership-admin.mjs';
 import { safeFetchTarget } from './membership-og.mjs';
 import { readListing, writeListing } from './prepared-store.mjs';
+import { readInvite } from './invites-store.mjs';
+import { couponRedemptionCheck, COUPON_REFUSAL } from './coupons.mjs';
+import { checkMaker } from './submission-maker.mjs';
 import { scrapeOgPreview } from '../lib/og-scrape.mjs';
 import { createResendClient } from '../../clients/resend.mjs';
 import { mailHash } from '../../membership/mail-suppress.mjs';
 import { encryptEmail, decryptEmail } from '../../membership/mail-address.mjs';
-import { claimLink, isListingId, listingMarkSent, listingState, LISTING_STATE } from '../../membership/prepared-listings.mjs';
+import { claimLink, listingMarkSent, listingState, publicReadable, LISTING_STATE } from '../../membership/prepared-listings.mjs';
 import {
   SUBMISSION_PREFIX, SUBMISSION_STATE, DECIDED_TTL_SECONDS, submissionProblems, buildSubmission, submissionKey,
   submissionState, isSubmissionId, cleanUrl, hostOf, REPO_HOSTS, oneLine, publicStatus, adminSubmission, submissionDraft,
@@ -103,6 +110,7 @@ export async function handleSubmission(request, env, deps = {}) {
   const {
     kv = env?.SIGNUP_KV, rateLimitFn = rateLimit, verifyTurnstileFn = verifyTurnstile, sendEmail,
     newId = newSubmissionId, newToken = () => randomHex(24), now = Date.now,
+    makerCheckFn = (who) => checkMaker(env, who, { kv }),
   } = deps;
   const method = str(request.method || 'GET').toUpperCase();
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -154,7 +162,11 @@ export async function handleSubmission(request, env, deps = {}) {
   }
 
   const token = newToken();
-  const record = buildSubmission({ ...input, id: newId(now()), at: new Date(now()), tokenHash: await tokenHashOf(token), emailHash, emailEnvelope });
+  const id = newId(now());
+  const draft = { ...input, id, at: new Date(now()), tokenHash: await tokenHashOf(token), emailHash, emailEnvelope };
+  let makerCheck = null;
+  try { const r = buildSubmission(draft); makerCheck = await makerCheckFn({ url: r.url, github: r.github }); } catch { makerCheck = null; }
+  const record = buildSubmission({ ...draft, makerCheck });
   const key = submissionKey(record.id);
   try {
     if (!kv || !key) throw new Error('no store');
@@ -307,6 +319,71 @@ async function addressOf(env, rec) {
   try { return (await decryptEmail({ key, hash: rec.emailHash, envelope: rec.emailEnvelope })) || ''; } catch { return ''; }
 }
 
+/**
+ * The prepared page a submission was accepted into, as the reviewer needs to see it: null when it no longer exists, and
+ * undefined when there is none yet. `boundLogin` is who the claim will accept, whatever the form said.
+ */
+async function pageOf(kv, rec) {
+  if (!rec.listingId) return undefined;
+  const l = await readListing(kv, rec.listingId);
+  return l ? { state: listingState(l), boundLogin: l.boundLogin ?? null, sentAt: l.sentAt ?? null } : null;
+}
+
+/**
+ * Whether a page may be saved for this submission. Called BEFORE the save, so a refusal costs nothing. `listing` is the
+ * page being edited, or null for a new one. Returns `{ ok: true, rec }` or `{ ok: false, res }`.
+ */
+export async function submissionForPage(kv, submissionId, listing = null) {
+  const no = (status, error, message) => ({ ok: false, res: bad(status, error, message) });
+  if (!isSubmissionId(submissionId)) return no(400, 'bad_request', 'The submission id is not valid.');
+  let rec;
+  try { rec = await kv.get(submissionKey(submissionId), 'json'); } catch { return no(503, 'unavailable', 'The submission could not be read. Try again shortly.'); }
+  if (!submissionState(rec)) return no(404, 'not_found', 'No submission has that id.');
+  const mine = Boolean(listing) && listing.submissionId === submissionId;
+  if (listing && listing.submissionId && !mine) return no(409, 'page_taken', 'That page was written for another submission.');
+  // A page somebody already holds the link to would hand this maker the other person's invitation.
+  if (listing && !mine && (listing.sentAt || listing.sentAtLaunch === true)) return no(409, 'page_sent', 'That page has already been sent to somebody. Write a new one for this submission.');
+  if (rec.listingId && rec.listingId !== listing?.id && (await readListing(kv, rec.listingId))) {
+    return no(409, 'has_page', 'This submission already has a page. Edit that one, or delete it in Invitations first.');
+  }
+  const r = acceptSubmission(rec, { listingId: listing?.id || 'new' });
+  return r.ok ? { ok: true, rec } : no(409, r.error, r.message);
+}
+
+/** Record that `rec` was accepted into a page that is now saved. Returns whether it was written. */
+export async function tiePage(kv, rec, { listingId, by, now }) {
+  const r = acceptSubmission(rec, { listingId, by, now });
+  if (!r.ok) return false;
+  if (!r.changed) return true;
+  // Accepting is not the answer yet, so the record gets no end date.
+  try { await kv.put(submissionKey(rec.id), JSON.stringify(r.next)); return true; } catch { return false; }
+}
+
+/** Refusals that mean the maker could not claim. An active grant is not one: that account is already a member. */
+const LINK_PROBLEM = {
+  [COUPON_REFUSAL.capReached]: 'The campaign on this page has no invitations left, so the link would not work. Revoke it in Invitations and send it again under another campaign.',
+  [COUPON_REFUSAL.grantExpired]: 'The account this page is reserved for has already used an invitation, so the link would refuse it.',
+  [COUPON_REFUSAL.locked]: 'The account this page is reserved for has already used an invitation, so the link would refuse it.',
+};
+
+/**
+ * Why the link on this page would refuse the maker, as a response, or null when it would not. It asks what the claim
+ * page itself asks (publicReadable, then couponRedemptionCheck), so a link we send is one that works when it is sent.
+ */
+async function linkProblem(env, kv, listing, now) {
+  const invite = await readInvite(kv, listing.code);
+  const holder = listing.boundGithubId ? String(listing.boundGithubId) : null;
+  if (!publicReadable(invite, listing, now) || (invite.redeemedBy && String(invite.redeemedBy) !== holder)) {
+    return bad(409, 'link_inactive', 'The link for this page no longer works: it was revoked, or another account has used it. Check the Invitations tab.');
+  }
+  if (listing.recipientMember === true || invite.redeemedBy) return null;
+  // An untied page is asked about as an account that holds nothing, which is what a new maker is.
+  const { reason } = await couponRedemptionCheck({ kv, code: listing.code, githubId: holder ?? '0', now, lockSecret: env?.COUPON_LOCK_KEY ?? null });
+  if (reason === null || reason === COUPON_REFUSAL.grantActive) return null;
+  if (reason === COUPON_REFUSAL.unreadable) return bad(503, 'unavailable', 'The invitation could not be checked, so nothing was sent. Try again shortly.');
+  return bad(409, 'link_refused', LINK_PROBLEM[reason] || 'The invitation on this page cannot be used right now. Check the Invitations tab.');
+}
+
 export async function membershipSubmissionsGet(request, env, { authorize = authorizeSuperadmin, kv = env?.SIGNUP_KV, limit = 200, ...deps } = {}) {
   const auth = await authorize(request, env, deps);
   if (!auth.ok) return { status: auth.status, body: auth.body };
@@ -317,7 +394,7 @@ export async function membershipSubmissionsGet(request, env, { authorize = autho
     let rec;
     try { rec = await kv.get(submissionKey(id), 'json'); } catch { return bad(503, 'unavailable', 'The submission could not be read. Try again shortly.'); }
     if (!submissionState(rec)) return bad(404, 'not_found', 'No submission has that id.');
-    return { status: 200, body: { ok: true, submission: adminSubmission(rec, await addressOf(env, rec)), draft: submissionDraft(rec) } };
+    return { status: 200, body: { ok: true, submission: { ...adminSubmission(rec, await addressOf(env, rec)), page: await pageOf(kv, rec) }, draft: submissionDraft(rec) } };
   }
   let keys;
   let older = false; // more than one page: these are the newest (newSubmissionId), and the queue says there are others
@@ -333,7 +410,7 @@ export async function membershipSubmissionsGet(request, env, { authorize = autho
     let rec = null;
     try { rec = await kv.get(k.name, 'json'); } catch { rec = null; }
     if (!submissionState(rec)) { unreadable += 1; continue; }
-    rows.push(adminSubmission(rec, await addressOf(env, rec)));
+    rows.push({ ...adminSubmission(rec, await addressOf(env, rec)), page: await pageOf(kv, rec) });
   }
   rows.sort((a, b) => str(b.at).localeCompare(str(a.at)));
   return { status: 200, body: { ok: true, submissions: rows, unreadable, older } };
@@ -353,11 +430,10 @@ export async function membershipSubmissionsPost(request, env, { authorize = auth
   if (!submissionState(rec)) return bad(404, 'not_found', 'No submission has that id.');
 
   const refuse = (r) => bad(r.error === 'bad_request' || r.error === 'note_too_long' ? 400 : 409, r.error, r.message);
-  // Accepting is not the answer yet, so its record has no end date; the two answers start the clock.
-  const write = async (next, decided) => {
-    try { await kv.put(key, JSON.stringify(next), decided ? { expirationTtl: DECIDED_TTL_SECONDS } : undefined); return true; } catch { return false; }
+  const write = async (next) => { // both ops are an answer, and an answer starts the clock
+    try { await kv.put(key, JSON.stringify(next), { expirationTtl: DECIDED_TTL_SECONDS }); return true; } catch { return false; }
   };
-  const done = async (next, extra = {}) => ({ status: 200, body: { ok: true, submission: adminSubmission(next, await addressOf(env, next)), ...extra } });
+  const done = async (next, extra = {}) => ({ status: 200, body: { ok: true, submission: { ...adminSubmission(next, await addressOf(env, next)), page: await pageOf(kv, next) }, ...extra } });
   const send = mailer(env, sendEmail);
   const letterTo = async (to, letter) => {
     if (!send) return bad(503, 'mail_unconfigured', 'Email is not configured, so nothing was sent or changed.');
@@ -365,25 +441,18 @@ export async function membershipSubmissionsPost(request, env, { authorize = auth
     try { await send({ to, ...letter, replyTo: MAKER_REPLY_TO }); return null; } catch { return bad(502, 'mail_failed', 'The email could not be sent, so nothing was changed. Try again shortly.'); }
   };
 
-  if (body.op === 'accept') {
-    if (!isListingId(body.listingId)) return bad(400, 'bad_request', 'A prepared page is needed to accept a submission.');
-    const listing = await readListing(kv, body.listingId);
-    if (!listing || listingState(listing) !== LISTING_STATE.prepared) return bad(409, 'no_listing', 'That prepared page is not waiting to be claimed.');
-    const r = acceptSubmission(rec, { listingId: body.listingId, by: auth.githubId, now });
-    if (!r.ok) return refuse(r);
-    if (r.changed && !(await write(r.next, false))) return bad(503, 'unavailable', 'The submission could not be saved. Try again shortly.');
-    return done(r.next);
-  }
-
   if (body.op === 'invite') {
     if (rec.invitedAt && body.again !== true) return bad(409, 'already_invited', 'The invitation for this submission has already been sent.');
     const r = inviteSubmission(rec, { now });
     if (!r.ok) return refuse(r);
     const listing = await readListing(kv, rec.listingId);
     if (!listing || listingState(listing) !== LISTING_STATE.prepared) return bad(409, 'no_listing', 'The prepared page for this submission is not waiting to be claimed. Check the Invitations tab.');
-    const failed = await letterTo(await addressOf(env, rec), invitationMail(rec, { link: claimLink(siteOf(env), listing.code) }));
+    if (listing.submissionId !== rec.id) return bad(409, 'page_taken', 'That page was written for another submission.');
+    const problem = await linkProblem(env, kv, listing, now);
+    if (problem) return problem;
+    const failed = await letterTo(await addressOf(env, rec), invitationMail(rec, { link: claimLink(siteOf(env), listing.code), reservedFor: listing.boundGithubId ? listing.boundLogin : null }));
     if (failed) return failed;
-    if (!(await write(r.next, true))) return bad(503, 'unavailable', 'The invitation was sent, but that could not be recorded. Do not send it again.');
+    if (!(await write(r.next))) return bad(503, 'unavailable', 'The invitation was sent, but that could not be recorded. Do not send it again.');
     // The Invitations tab reads "sent" from the listing. Best effort, from a fresh read: the maker already has the link.
     try {
       const m = listingMarkSent((await readListing(kv, rec.listingId)) || listing, { by: auth.githubId, now });
@@ -397,10 +466,10 @@ export async function membershipSubmissionsPost(request, env, { authorize = auth
     if (!r.ok) return refuse(r);
     const failed = await letterTo(await addressOf(env, rec), declinedMail(r.next));
     if (failed) return failed;
-    if (!(await write(r.next, true))) return bad(503, 'unavailable', 'The email was sent, but the answer could not be recorded. Do not send it again.');
+    if (!(await write(r.next))) return bad(503, 'unavailable', 'The email was sent, but the answer could not be recorded. Do not send it again.');
     return done(r.next);
   }
-  return bad(400, 'bad_request', "op must be 'accept', 'invite' or 'decline'.");
+  return bad(400, 'bad_request', "op must be 'invite' or 'decline'. A submission is accepted by saving the page written for it.");
 }
 
 export { SUBMISSION_STATE };

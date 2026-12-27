@@ -3,14 +3,14 @@
 // checks again on every call.
 //
 // ACCEPT IS A LINK, NOT A BUTTON. It opens the prepared editor filled in from the submission, and saving the page there
-// is what accepts it (preparedChanged in prepared-editor.mjs). A maker is told nothing until Send invitation is
+// is what accepts it, in the same request (saveListing in membership-prepared-admin.mjs). A maker is told nothing until Send invitation is
 // pressed here, so a page can be prepared, checked and changed first.
 //
 // EVERYTHING SHOWN WAS TYPED BY A STRANGER, so every value is escaped and a link is drawn only for a web address
 // (safeHref). Nothing here logs.
 
 import { GbtiElement, define, esc } from '../base.mjs';
-import { acceptHref, pageHref, submissionsLoadPlan, submissionLanes, submissionLane, submissionSummary, safeHref } from '../submissions-core.mjs';
+import { acceptHref, pageHref, submissionsLoadPlan, submissionLanes, submissionLane, submissionSummary, safeHref, makerCheckText, reservedText } from '../submissions-core.mjs';
 
 // Every button class names its OWN hover background: BASE_CSS gives a bare `button:hover` the brand green, which
 // outranks a single class. An anchor wearing a button class also needs text-decoration:none.
@@ -29,6 +29,7 @@ const CSS = `
   .sb-url { font-size:13px; color:var(--accent); overflow-wrap:anywhere; }
   .sb-p { margin:6px 0 0; font-size:14px; line-height:1.5; color:var(--fg); overflow-wrap:anywhere; white-space:pre-line; }
   .sb-meta { margin:8px 0 0; font-size:12.5px; color:var(--fg-mute); overflow-wrap:anywhere; }
+  .sb-meta.warn { color:var(--danger); font-weight:600; }
   .sb-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   .sb-btn { display:inline-flex; align-items:center; border:1px solid var(--line-2); background:var(--panel); color:var(--fg); border-radius:8px; font:inherit; font-size:12.5px; font-weight:500; padding:6px 12px; cursor:pointer; text-decoration:none; }
   .sb-btn:hover { background:var(--hover); border-color:var(--line-2); color:var(--fg); }
@@ -102,7 +103,7 @@ class GbtiSubmissions extends GbtiElement {
       <div class="sb-title">${esc(r.name)}</div>
       ${link ? `<a class="sb-url" href="${esc(link)}" target="_blank" rel="noopener nofollow noreferrer">${esc(link)}</a>` : `<span class="sb-meta">${esc(r.url)}</span>`}
       <p class="sb-p">${esc(r.description)}</p>${r.why ? `<p class="sb-p">${esc(r.why)}</p>` : ''}
-      <p class="sb-meta">${esc(from)}</p>${answered}
+      <p class="sb-meta">${esc(from)}</p>${where === 'answered' ? '' : [makerCheckText(r), reservedText(r)].filter(Boolean).map((t) => `<p class="sb-meta${t.warn ? ' warn' : ''}">${esc(t.text)}</p>`).join('')}${r.image && safeHref(r.image) && where !== 'answered' ? `<p class="sb-meta"><a href="${esc(safeHref(r.image))}" target="_blank" rel="noopener nofollow noreferrer">The image their page declares</a></p>` : ''}${answered}
       ${acts && !decline ? `<div class="sb-acts">${acts}</div>` : ''}${decline}
     </article>`;
   }
@@ -118,13 +119,14 @@ class GbtiSubmissions extends GbtiElement {
   async _decide(body, said) {
     if (this._busyId) return; // one letter per press, however fast the presses come
     this._busyId = body.id;
+    const had = this._rows.find((x) => x.id === body.id)?.page;
     this._msg = null;
     this.render();
     try {
       const r = await this.client.submissionDecide(body);
       if (r?.submission?.id) this._rows = this._rows.map((x) => (x.id === r.submission.id ? r.submission : x));
       this._declineId = null;
-      this._msg = said;
+      this._msg = body.op === 'decline' && had ? `${said} The page prepared for it is still in Invitations; delete it there if you do not need it.` : said;
       this._msgWarn = false;
     } catch (err) {
       this._msg = err?.message || 'That did not go through. Nothing was changed.';

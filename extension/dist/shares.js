@@ -9572,9 +9572,9 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/prepared-editor.mjs
   var esc10 = (v2) => String(v2 ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var PREP_KEYS = ["id", "recipientName", "message", "suggestedNote", "githubLogin", "campaign", "code", "link", "state", "inviteState"];
+  var PREP_KEYS = ["id", "recipientName", "message", "suggestedNote", "githubLogin", "campaign", "code", "link", "state", "inviteState", "submissionId"];
   function blankPrepared() {
-    return { id: null, recipientName: "", message: "", suggestedNote: "", githubLogin: "", campaign: "", code: null, link: null, state: null, inviteState: null };
+    return { id: null, recipientName: "", message: "", suggestedNote: "", githubLogin: "", campaign: "", code: null, link: null, state: null, inviteState: null, submissionId: null };
   }
   function preparedFromLoad(p) {
     if (!p || typeof p !== "object") return null;
@@ -9614,7 +9614,9 @@ ${listStyleProseCss(".doc-blocks")}
         code: l.code || null,
         link: typeof res.link === "string" ? res.link : null,
         state: l.state || null,
-        inviteState: l.inviteState || null
+        inviteState: l.inviteState || null,
+        submissionId: l.submissionId || null
+        // sow-510
       })
     };
   }
@@ -9642,13 +9644,13 @@ ${listStyleProseCss(".doc-blocks")}
       if (typeof ws.client?.submissionGet !== "function") throw new Error("Submissions open in the website WorkBench.");
       const res = await ws.client.submissionGet(id);
       if (!res?.draft?.frontmatter) throw new Error("That submission could not be read.");
+      if (res.submission?.page && isListingId(res.submission.listingId)) return openPreparedInto(ws, res.submission.listingId);
       ws._editing = {
         type: "project",
         frontmatter: { ...res.draft.frontmatter },
         body: String(res.draft.body || ""),
         path: "",
-        prepared: preparedFromLoad(res.draft.prepared) || {},
-        submissionId: id
+        prepared: { ...preparedFromLoad(res.draft.prepared || {}), submissionId: id }
       };
     } catch (err) {
       ws._editing = null;
@@ -9659,19 +9661,6 @@ ${listStyleProseCss(".doc-blocks")}
     }
     ws.render();
   }
-  async function tieSubmission(ws, listingId) {
-    const e = ws?._editing;
-    if (!e?.submissionId || !isListingId(listingId) || e.submissionTied === listingId) return null;
-    try {
-      await ws.client.submissionDecide({ op: "accept", id: e.submissionId, listingId });
-      e.submissionTied = listingId;
-      ws.$?.("gbti-content-editor")?.out?.('<span class="tag ok">saved</span> The page is saved and the submission is accepted. Send the invitation from <a href="/admin/#tab=submissions">Admin, Submissions</a>.');
-      return true;
-    } catch (err) {
-      ws.$?.("gbti-content-editor")?.out?.(`The page is saved, but the submission was not marked accepted: ${esc10(err?.message || "the network did not answer.")} Save again to retry.`, "danger");
-      return false;
-    }
-  }
   function preparedChanged(ws, detail = {}) {
     const e = ws?._editing;
     if (!e) return;
@@ -9680,10 +9669,7 @@ ${listStyleProseCss(".doc-blocks")}
       e.frontmatter = { ...detail.frontmatter };
       e.body = typeof detail.body === "string" ? detail.body : e.body;
     }
-    if (isListingId(detail?.prepared?.id)) {
-      ws._writeHash?.(`#prepare=${detail.prepared.id}`);
-      tieSubmission(ws, detail.prepared.id);
-    }
+    if (isListingId(detail?.prepared?.id)) ws._writeHash?.(`#prepare=${detail.prepared.id}`);
   }
   function activeCampaigns(coupons) {
     const seen = /* @__PURE__ */ new Set();
@@ -9808,7 +9794,9 @@ ${listStyleProseCss(".doc-blocks")}
       ...creating ? note.trim() ? { suggestedNote: note } : {} : { suggestedNote: note },
       ...creating ? login ? { githubLogin: login } : {} : { githubLogin: login },
       draft: { type: "project", slug, frontmatter: input, body: String(gathered?.body ?? "") },
-      stagedItem: `project:${slug}`
+      stagedItem: `project:${slug}`,
+      ...p.submissionId ? { submissionId: p.submissionId } : {}
+      // sow-510: the submission this page is for
     };
   }
   function preparedAfterSave(p, res) {
@@ -9864,7 +9852,9 @@ ${listStyleProseCss(".doc-blocks")}
       const res = await client2.preparedSave(payload);
       Object.assign(p, preparedAfterSave(p, res));
       editor._setChip?.("Saved", "ok");
-      editor.out(`<span class="tag ok">saved</span> ${esc10(res?.created ? "Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself." : "Saved. The invitation link has not changed.")}`);
+      if (res?.submission === "not-tied") editor.out("The page is saved, but the submission was not marked accepted. Save again to retry.", "danger");
+      else if (res?.submission) editor.out('<span class="tag ok">saved</span> The page is saved and the submission is accepted. Send the invitation from <a href="/admin/#tab=submissions">Admin, Submissions</a>.');
+      else editor.out(`<span class="tag ok">saved</span> ${esc10(res?.created ? "Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself." : "Saved. The invitation link has not changed.")}`);
       refreshPreparedCard(editor);
       editor.emit?.("gbti-prepared-change", { prepared: { ...p }, frontmatter: payload.draft.frontmatter, body: payload.draft.body });
       return res;
@@ -18502,6 +18492,56 @@ ${listStyleProseCss(".doc-blocks")}
   // client-ui/src/elements/gbti-submissions.mjs
   init_base();
 
+  // membership/sponsor-inquiry.mjs
+  var INQUIRY_TTL_SECONDS = 90 * 24 * 60 * 60;
+  var INQUIRY_LIMITS = Object.freeze({
+    name: 120,
+    email: 254,
+    organization: 160,
+    website: 300,
+    message: 2e3
+  });
+
+  // membership/project-submission.mjs
+  var DECIDED_TTL_SECONDS = 180 * 24 * 60 * 60;
+  var SUBMISSION_STATE = Object.freeze({ received: "received", accepted: "accepted", declined: "declined" });
+  var SUBMISSION_LIMITS = Object.freeze({
+    url: 300,
+    name: 100,
+    description: 300,
+    image: 600,
+    why: 1e3,
+    person: 100,
+    email: 254,
+    github: 39,
+    note: 1e3
+  });
+  var MAKER_STATUS = /* @__PURE__ */ new Set(["owner", "fork", "contributor", "none", "unchecked"]);
+  var normalizeMakerCheck = (v2) => MAKER_STATUS.has(v2?.status) ? { status: v2.status, ...v2.why ? { why: String(v2.why) } : {} } : { status: "unchecked", why: "failed" };
+  function makerCheckText(rec) {
+    const who = rec?.github || "The account";
+    const c = normalizeMakerCheck(rec?.makerCheck);
+    switch (c.status) {
+      case "owner":
+        return { warn: false, text: `${who} owns the linked repository.` };
+      case "contributor":
+        return { warn: false, text: `${who} has commits in the linked repository.` };
+      case "fork":
+        return { warn: true, text: `${who} owns the linked repository, but it is a fork of another one. Check who made the original.` };
+      case "none":
+        return { warn: true, text: `${who} does not own the linked repository and has no commits in it. Check who made it before accepting.` };
+      default:
+        return {
+          warn: false,
+          text: `Who made it was not checked: ${{
+            not_a_repository: "the link is not a GitHub repository.",
+            no_account: "no GitHub account was given.",
+            no_repository: "GitHub has no public repository at the link."
+          }[c.why] || "GitHub did not answer."}`
+        };
+    }
+  }
+
   // client-ui/src/submissions-core.mjs
   var isId = (id) => /^[0-9a-f]{24}$/.test(String(id || ""));
   var acceptHref = (row) => isId(row?.id) ? `/workbench/#new=project&prepare=1&submission=${row.id}` : null;
@@ -18512,9 +18552,17 @@ ${listStyleProseCss(".doc-blocks")}
     const reset = loadedFor !== client2;
     return { available, reset, load: (reset ? "idle" : status || "idle") === "idle" };
   }
+  function reservedText(row) {
+    if (!row?.page) return null;
+    const tied = row.page.boundLogin || "";
+    const typed = row.github || "";
+    if (!tied) return { warn: false, text: "The invitation is not reserved: whoever opens the link first can claim it." };
+    if (typed && typed.toLowerCase() !== tied.toLowerCase()) return { warn: true, text: `The invitation is reserved for ${tied}, but the maker gave ${typed}. Only ${tied} can claim it.` };
+    return { warn: false, text: `The invitation is reserved for ${tied}.` };
+  }
   function submissionLane(row) {
     if (row?.state === "declined" || row?.invitedAt) return "answered";
-    return row?.state === "accepted" && isListingId(row?.listingId) ? "ready" : "waiting";
+    return row?.state === "accepted" && isListingId(row?.listingId) && row.page !== null ? "ready" : "waiting";
   }
   function submissionLanes(rows) {
     const out = { waiting: [], ready: [], answered: [] };
@@ -18554,6 +18602,7 @@ ${listStyleProseCss(".doc-blocks")}
   .sb-url { font-size:13px; color:var(--accent); overflow-wrap:anywhere; }
   .sb-p { margin:6px 0 0; font-size:14px; line-height:1.5; color:var(--fg); overflow-wrap:anywhere; white-space:pre-line; }
   .sb-meta { margin:8px 0 0; font-size:12.5px; color:var(--fg-mute); overflow-wrap:anywhere; }
+  .sb-meta.warn { color:var(--danger); font-weight:600; }
   .sb-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   .sb-btn { display:inline-flex; align-items:center; border:1px solid var(--line-2); background:var(--panel); color:var(--fg); border-radius:8px; font:inherit; font-size:12.5px; font-weight:500; padding:6px 12px; cursor:pointer; text-decoration:none; }
   .sb-btn:hover { background:var(--hover); border-color:var(--line-2); color:var(--fg); }
@@ -18630,7 +18679,7 @@ ${listStyleProseCss(".doc-blocks")}
       <div class="sb-title">${esc2(r.name)}</div>
       ${link ? `<a class="sb-url" href="${esc2(link)}" target="_blank" rel="noopener nofollow noreferrer">${esc2(link)}</a>` : `<span class="sb-meta">${esc2(r.url)}</span>`}
       <p class="sb-p">${esc2(r.description)}</p>${r.why ? `<p class="sb-p">${esc2(r.why)}</p>` : ""}
-      <p class="sb-meta">${esc2(from)}</p>${answered}
+      <p class="sb-meta">${esc2(from)}</p>${where === "answered" ? "" : [makerCheckText(r), reservedText(r)].filter(Boolean).map((t) => `<p class="sb-meta${t.warn ? " warn" : ""}">${esc2(t.text)}</p>`).join("")}${r.image && safeHref2(r.image) && where !== "answered" ? `<p class="sb-meta"><a href="${esc2(safeHref2(r.image))}" target="_blank" rel="noopener nofollow noreferrer">The image their page declares</a></p>` : ""}${answered}
       ${acts && !decline ? `<div class="sb-acts">${acts}</div>` : ""}${decline}
     </article>`;
     }
@@ -18656,13 +18705,14 @@ ${listStyleProseCss(".doc-blocks")}
     async _decide(body, said) {
       if (this._busyId) return;
       this._busyId = body.id;
+      const had = this._rows.find((x) => x.id === body.id)?.page;
       this._msg = null;
       this.render();
       try {
         const r = await this.client.submissionDecide(body);
         if (r?.submission?.id) this._rows = this._rows.map((x) => x.id === r.submission.id ? r.submission : x);
         this._declineId = null;
-        this._msg = said;
+        this._msg = body.op === "decline" && had ? `${said} The page prepared for it is still in Invitations; delete it there if you do not need it.` : said;
         this._msgWarn = false;
       } catch (err) {
         this._msg = err?.message || "That did not go through. Nothing was changed.";

@@ -186,7 +186,7 @@ function boundFields(boundGithubId, boundLogin) {
 export function newListing({
   id, draft, recipientName, message, suggestedNote = '', campaign, code,
   boundGithubId = null, boundLogin = null, preparedBy, preparedByLogin = null, creditPreparer = false, recipientMember = null,
-  now = new Date(),
+  submissionId = null, now = new Date(),
 } = {}) {
   if (!isListingId(id)) throw new Error('prepared-listings: invalid listing id');
   if (!draft || !PREPARABLE_TYPES.includes(draft.type) || !isPlainObject(draft.frontmatter) || !SLUG_RE.test(String(draft.slug ?? ''))) {
@@ -226,6 +226,8 @@ export function newListing({
     // sow-480: whether the account this is tied to was ALREADY a member when it was saved (true, false, or null when
     // untied or not known). Decided by the admin route (workers/signup/prepared-recipient.mjs), never by a payload.
     recipientMember: memberAnswer(recipientMember),
+    // sow-510: the project submission this page was written for, or null. Set by the admin route after it checked it.
+    submissionId: submissionId ? String(submissionId) : null,
     createdAt: at,
     updatedAt: at,
     revokedAt: null,
@@ -532,6 +534,7 @@ export function listingAdminView(rec, invite = null, now = new Date()) {
   return {
     ...s,
     boundGithubId: rec.boundGithubId ?? null,
+    submissionId: rec.submissionId ?? null, // sow-510
     message: rec.message ?? '',
     suggestedNote: typeof rec.suggestedNote === 'string' ? rec.suggestedNote : '',
     frontmatter: rec.frontmatter ?? null,

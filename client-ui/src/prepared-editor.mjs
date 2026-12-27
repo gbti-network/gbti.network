@@ -36,11 +36,11 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // ---- the prepared state ----------------------------------------------------------------------------------------
 
-const PREP_KEYS = ['id', 'recipientName', 'message', 'suggestedNote', 'githubLogin', 'campaign', 'code', 'link', 'state', 'inviteState'];
+const PREP_KEYS = ['id', 'recipientName', 'message', 'suggestedNote', 'githubLogin', 'campaign', 'code', 'link', 'state', 'inviteState', 'submissionId'];
 
 /** The prepared state of a listing that has not been saved yet. */
 export function blankPrepared() {
-  return { id: null, recipientName: '', message: '', suggestedNote: '', githubLogin: '', campaign: '', code: null, link: null, state: null, inviteState: null };
+  return { id: null, recipientName: '', message: '', suggestedNote: '', githubLogin: '', campaign: '', code: null, link: null, state: null, inviteState: null, submissionId: null };
 }
 
 /** The `prepared` option handed to the editor's load(), as a fresh prepared state, or null when absent. */
@@ -86,7 +86,7 @@ export function preparedEditingFrom(res) {
       id: l.id, recipientName: l.recipientName || '', message: l.message || '', suggestedNote: l.suggestedNote || '',
       githubLogin: l.bound ? (l.boundLogin || '') : '',
       campaign: l.campaign || '', code: l.code || null, link: typeof res.link === 'string' ? res.link : null,
-      state: l.state || null, inviteState: l.inviteState || null,
+      state: l.state || null, inviteState: l.inviteState || null, submissionId: l.submissionId || null, // sow-510
     }),
   };
 }
@@ -119,16 +119,18 @@ export async function openPreparedInto(ws, id) {
 
 /**
  * sow-510: the workspace hook for `#new=project&prepare=1&submission=<id>`: a new prepared project filled in from what a
- * maker sent. `submissionId` rides on `_editing`, so the save below can tie the two; nothing is accepted before that.
+ * maker sent. The id rides in the prepared state, so it survives a repaint and goes out with the save, and the save is
+ * what accepts the submission. Opening one accepts nothing.
  */
 export async function openSubmissionInto(ws, id) {
   try {
     if (typeof ws.client?.submissionGet !== 'function') throw new Error('Submissions open in the website WorkBench.');
     const res = await ws.client.submissionGet(id);
     if (!res?.draft?.frontmatter) throw new Error('That submission could not be read.');
+    if (res.submission?.page && isListingId(res.submission.listingId)) return openPreparedInto(ws, res.submission.listingId); // it has a page already
     ws._editing = {
       type: 'project', frontmatter: { ...res.draft.frontmatter }, body: String(res.draft.body || ''), path: '',
-      prepared: preparedFromLoad(res.draft.prepared) || {}, submissionId: id,
+      prepared: { ...preparedFromLoad(res.draft.prepared || {}), submissionId: id },
     };
   } catch (err) {
     ws._editing = null;
@@ -138,24 +140,6 @@ export async function openSubmissionInto(ws, id) {
     ws._ensureTab?.('project');
   }
   ws.render();
-}
-
-/**
- * Tie a saved page to the submission it was written for, which is what accepts it. The page is already saved, so a
- * failure is said and changes nothing: the submission stays in the waiting lane, and saving again tries again.
- */
-export async function tieSubmission(ws, listingId) {
-  const e = ws?._editing;
-  if (!e?.submissionId || !isListingId(listingId) || e.submissionTied === listingId) return null;
-  try {
-    await ws.client.submissionDecide({ op: 'accept', id: e.submissionId, listingId });
-    e.submissionTied = listingId;
-    ws.$?.('gbti-content-editor')?.out?.('<span class="tag ok">saved</span> The page is saved and the submission is accepted. Send the invitation from <a href="/admin/#tab=submissions">Admin, Submissions</a>.');
-    return true;
-  } catch (err) {
-    ws.$?.('gbti-content-editor')?.out?.(`The page is saved, but the submission was not marked accepted: ${esc(err?.message || 'the network did not answer.')} Save again to retry.`, 'danger');
-    return false;
-  }
 }
 
 /**
@@ -171,10 +155,7 @@ export function preparedChanged(ws, detail = {}) {
     e.frontmatter = { ...detail.frontmatter };
     e.body = typeof detail.body === 'string' ? detail.body : e.body;
   }
-  if (isListingId(detail?.prepared?.id)) {
-    ws._writeHash?.(`#prepare=${detail.prepared.id}`);
-    tieSubmission(ws, detail.prepared.id); // sow-510; a no-op unless this page was opened from a submission
-  }
+  if (isListingId(detail?.prepared?.id)) ws._writeHash?.(`#prepare=${detail.prepared.id}`);
 }
 
 // ---- campaigns -------------------------------------------------------------------------------------------------
@@ -358,6 +339,7 @@ export function buildPreparedPayload({ prepared, gathered } = {}) {
     ...(creating ? (login ? { githubLogin: login } : {}) : { githubLogin: login }),
     draft: { type: 'project', slug, frontmatter: input, body: String(gathered?.body ?? '') },
     stagedItem: `project:${slug}`,
+    ...(p.submissionId ? { submissionId: p.submissionId } : {}), // sow-510: the submission this page is for
   };
 }
 
@@ -407,7 +389,9 @@ export async function savePrepared(editor, client = editor?.client) {
     const res = await client.preparedSave(payload);
     Object.assign(p, preparedAfterSave(p, res));
     editor._setChip?.('Saved', 'ok');
-    editor.out(`<span class="tag ok">saved</span> ${esc(res?.created
+    if (res?.submission === 'not-tied') editor.out('The page is saved, but the submission was not marked accepted. Save again to retry.', 'danger');
+    else if (res?.submission) editor.out('<span class="tag ok">saved</span> The page is saved and the submission is accepted. Send the invitation from <a href="/admin/#tab=submissions">Admin, Submissions</a>.');
+    else editor.out(`<span class="tag ok">saved</span> ${esc(res?.created
       ? 'Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself.'
       : 'Saved. The invitation link has not changed.')}`);
     refreshPreparedCard(editor);

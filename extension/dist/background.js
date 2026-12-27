@@ -19526,6 +19526,31 @@ function getReferral(ctx) {
   };
 }
 
+// membership/sponsor-inquiry.mjs
+var INQUIRY_TTL_SECONDS = 90 * 24 * 60 * 60;
+var INQUIRY_LIMITS = Object.freeze({
+  name: 120,
+  email: 254,
+  organization: 160,
+  website: 300,
+  message: 2e3
+});
+
+// membership/project-submission.mjs
+var DECIDED_TTL_SECONDS = 180 * 24 * 60 * 60;
+var SUBMISSION_STATE = Object.freeze({ received: "received", accepted: "accepted", declined: "declined" });
+var SUBMISSION_LIMITS = Object.freeze({
+  url: 300,
+  name: 100,
+  description: 300,
+  image: 600,
+  why: 1e3,
+  person: 100,
+  email: 254,
+  github: 39,
+  note: 1e3
+});
+
 // membership/invites.mjs
 var INVITE_STATE = Object.freeze({
   issued: "issued",

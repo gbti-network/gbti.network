@@ -132,12 +132,38 @@ export function buildSubmission(input = {}) {
     emailDomain: isEmailShape(email) ? email.slice(email.indexOf('@') + 1).toLowerCase() : '',
     emailHash: HEX64.test(str(input.emailHash)) ? input.emailHash : '',
     emailEnvelope: input.emailEnvelope && typeof input.emailEnvelope === 'object' ? input.emailEnvelope : null,
+    makerCheck: normalizeMakerCheck(input.makerCheck),
     listingId: null,
     invitedAt: null,
     decidedAt: null,
     decidedBy: null,
     note: '',
   };
+}
+
+const MAKER_STATUS = new Set(['owner', 'fork', 'contributor', 'none', 'unchecked']);
+const normalizeMakerCheck = (v) => (MAKER_STATUS.has(v?.status) ? { status: v.status, ...(v.why ? { why: String(v.why) } : {}) } : { status: 'unchecked', why: 'failed' });
+
+/**
+ * What the GitHub look-up found, for the reviewer (workers/signup/submission-maker.mjs): `{ warn, text }`. `warn` marks
+ * the two answers that need a second look. An unchecked one says why, so it is never read as a pass.
+ */
+export function makerCheckText(rec) {
+  const who = rec?.github || 'The account';
+  const c = normalizeMakerCheck(rec?.makerCheck);
+  switch (c.status) {
+    case 'owner': return { warn: false, text: `${who} owns the linked repository.` };
+    case 'contributor': return { warn: false, text: `${who} has commits in the linked repository.` };
+    case 'fork': return { warn: true, text: `${who} owns the linked repository, but it is a fork of another one. Check who made the original.` };
+    case 'none': return { warn: true, text: `${who} does not own the linked repository and has no commits in it. Check who made it before accepting.` };
+    default: return {
+      warn: false,
+      text: `Who made it was not checked: ${{
+        not_a_repository: 'the link is not a GitHub repository.', no_account: 'no GitHub account was given.',
+        no_repository: 'GitHub has no public repository at the link.',
+      }[c.why] || 'GitHub did not answer.'}`,
+    };
+  }
 }
 
 export const isSubmissionId = (id) => /^[0-9a-f]{24}$/.test(str(id));
@@ -173,7 +199,7 @@ export function acceptSubmission(rec, { listingId, by: who = null, now = new Dat
 /** Record that the invitation email went out. */
 export function inviteSubmission(rec, { now = new Date() } = {}) {
   const st = submissionState(rec);
-  if (st !== SUBMISSION_STATE.accepted || !rec.listingId) return no('not_accepted', 'Prepare a page for this submission first.');
+  if (st !== SUBMISSION_STATE.accepted || !rec.listingId) return no('not_accepted', 'Prepare a page for this submission first. If you saved one in the last minute, reload and try again.');
   return { ok: true, changed: true, next: { ...rec, invitedAt: iso(now) } };
 }
 
@@ -259,14 +285,17 @@ export function receivedMail(rec, { statusUrl }) {
   ], { label: 'See where it stands', url: statusUrl });
 }
 
-/** To the maker, once a superadmin sends the invitation. States no length and no price. */
-export function invitationMail(rec, { link }) {
+/**
+ * To the maker, once a superadmin sends the invitation. States no length and no price. `reservedFor` is the account the
+ * prepared PAGE is tied to, or null, never the name typed on the form: those can differ, and the claim follows the page.
+ */
+export function invitationMail(rec, { link, reservedFor = null }) {
   return letter(`${rec.name} is accepted on the GBTI Network`, [
     `Hi ${rec.person},`,
     `We would like ${rec.name} on the GBTI Network, and we have prepared its page from what you sent. Nothing is published until you claim it.`,
-    'On the page you sign in with GitHub, read what we wrote, add a note of your own, and publish it under your name. You can change anything on it afterwards.',
+    'On the page you sign in with GitHub, read what we wrote, add a note of your own if you like, and publish it under your name. You can change anything on it afterwards from your own AI tools, through our MCP server.',
     'Claiming it also makes you a member of the network, so you can publish more of your work, comment, and join our Discord.',
-    rec.github ? `The invitation is reserved for the GitHub account ${rec.github}.` : '',
+    reservedFor ? `The invitation is reserved for the GitHub account ${reservedFor}, so sign in with that one.` : '',
   ], { label: 'Open your invitation', url: link });
 }
 
@@ -285,6 +314,7 @@ export function submissionNotice(rec, { email = '', adminUrl }) {
     `${rec.name}: ${rec.description}`, rec.url, '',
     `From: ${rec.person} (${trim(email) || 'address not available'})`,
     `GitHub: ${rec.github || '(not given)'}`,
+    makerCheckText(rec).text,
   ];
   if (rec.why) lines.push('', 'What makes it interesting:', rec.why);
   lines.push('', `Accept or decline it: ${adminUrl}`, '', `Received ${rec.at}. Reference ${rec.id}.`);
