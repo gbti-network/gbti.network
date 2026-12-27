@@ -77,7 +77,8 @@ const PREPARER_CHECKED = new Set([
 const bad = (status, error, message, extra = {}) => ({ status, body: { ok: false, error, message, ...extra } });
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-// The sentence a claimant reads for each state the POST refuses with. No dashes, no contractions, "free year".
+// The sentence for each state the POST refuses with. The claim page words these itself (src/lib/claim-core.mjs) and
+// says the same; this is what any other caller reads. No dashes, no contractions, no length and nothing to buy.
 const STATE_MESSAGE = Object.freeze({
   inactive: 'This invitation link is not active.',
   claimed: 'You already claimed this project.',
@@ -85,9 +86,9 @@ const STATE_MESSAGE = Object.freeze({
   not_permitted: 'This account cannot claim listings.',
   preview_only: 'You prepared this listing, so you can preview it but not claim it.',
   publishing: 'Your project is already being published.',
-  redeem: 'Sign in with the invitation to start your free year, then claim the project.',
-  year_used: 'This account already used its free year. Choose a paid plan to claim the project.',
-  year_unavailable: 'The free year on this invitation is not available to this account right now. Choose a paid plan to claim the project.',
+  redeem: 'Sign in with the invitation first, then claim the project.',
+  year_used: 'This account has already used an invitation. Reply to whoever sent you the link, and they can sort it out.',
+  year_unavailable: 'This invitation cannot make this account a member right now. Reply to whoever sent you the link, and they can sort it out.',
   pending_grant: 'Your membership is still being set up. This usually takes a few minutes.',
   pending_folder: 'Your member space is still being set up. This usually takes a few minutes.',
 });

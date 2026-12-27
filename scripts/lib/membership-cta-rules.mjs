@@ -18,6 +18,8 @@ export const SELLING_PHRASES = Object.freeze([
   [/\brenew (?:your |the )?membership\b/i, 'asks the reader to renew'],
   [/\bupgrade (?:to a paid|at (?:https:\/\/)?gbti\.network|to publish)/i, 'asks the reader to upgrade'],
   [/\b(?:requires?|needs?|with) an? (?:active )?paid membership\b/i, 'says something needs a paid membership'],
+  // The instruction, not the words: articles and projects describe the paid plans of other products.
+  [/\bchoose a (?:paid )?plan\b/i, 'asks the reader to choose a plan'],
   [/\bnetwork supporter\b/i, 'names the retired plan'],
   [/\bearn up to \d/i, 'advertises the revenue share'],
   [/\bshare of the revenue\b/i, 'advertises the revenue share'],

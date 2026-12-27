@@ -23,6 +23,8 @@ const SOURCES = [
   ...fs.readdirSync(path.join(ROOT, 'extension')).filter((f) => f.endsWith('.html')).map((f) => `extension/${f}`),
   ...under('client/src', /\.mjs$/),
   ...fs.readdirSync(path.join(ROOT, 'membership')).filter((f) => /^(mail-|welcome-mail|digest-config)/.test(f)).map((f) => `membership/${f}`),
+  ...under('workers/signup', /\.mjs$/), // what the Worker answers: a claim refusal offered "a paid plan" until 2026-12-27
+  'membership/project-submission.mjs',
   'house/digest-config.yml',
   'scripts/pr-gate.mjs',
   'CONTRIBUTING.md',
@@ -55,12 +57,12 @@ test('the rules catch each kind of offer, and leave plain statements about membe
     'Become a member to unlock.', 'Become a paying member', 'See membership options', 'What membership includes',
     'What a membership includes', 'Renew your membership', 'Upgrade at gbti.network/membership.', 'Upgrade to publish',
     'Publishing requires a paid membership.', 'Network Supporter, $50 a year', 'earn up to 30% from members',
-    'a share of the revenue', '$150 per year',
+    'a share of the revenue', '$150 per year', 'Choose a paid plan to claim the project.',
   ]) assert.ok(sellingProblems(s).length > 0, `missed: ${s}`);
   for (const s of [
     'Comments are for members. Sign in if you are one.', 'Publishing is for members of the network.',
     'Your membership has ended.', 'Create a free account', 'The new licence costs $50 for each site.',
-    'We upgrade the server every year.',
+    'We upgrade the server every year.', 'The app is free, with paid plans for teams.',
   ]) assert.deepEqual(sellingProblems(s), [], s);
   assert.equal(SELLING_PHRASES.every(([re, why]) => re instanceof RegExp && !!why), true);
 });
