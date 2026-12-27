@@ -336,12 +336,12 @@ class GbtiContentEditor extends withEditorActions(withEditorMedia(withEditorRows
            ${isPub ? `<button class="ebtn" id="viewpub" type="button" title="Open the live public page in a new tab">${GLOBE} <span class="lbl">View Public Entry</span></button>` : ''}
            ${canStage ? `<button class="ebtn" id="draft" type="button">${SAVE} Save draft</button>` : ''}
            ${canStage ? `<button class="ebtn" id="preview" type="button" title="Save the draft, then open it in a new tab as the page it will become">${GLOBE} <span class="lbl">Preview</span></button>` : ''}
-           <button class="ebtn${blocked ? '' : ' ebtn-primary'}" id="publish" type="button"${isPub && !this.staged ? ' hidden' : ''}${blocked ? ' title="Publishing requires a paid membership"' : ''}>${blocked ? 'Membership required' : `${MERGE} Publish${isPrompt ? ` <span data-publish-kind>${kind}</span>` : ''}`}</button>
+           <button class="ebtn${blocked ? '' : ' ebtn-primary'}" id="publish" type="button"${isPub && !this.staged ? ' hidden' : ''}${blocked ? ' title="Publishing is for members of the network"' : ''}>${blocked ? 'For members' : `${MERGE} Publish${isPrompt ? ` <span data-publish-kind>${kind}</span>` : ''}`}</button>
            ${prep.toolbar}
          </div>
          <div class="edgrid">
            <article class="doc">
-             ${blocked ? `<div class="notice">Publishing requires a paid membership. Use <b>Save draft</b> to save your work privately; publish it once you upgrade. <a href="https://gbti.network/membership/" target="_blank" rel="noopener">Upgrade to publish</a>.</div>` : ''}
+             ${blocked ? `<div class="notice">Publishing is for members of the network. Use <b>Save draft</b> to save your work privately.</div>` : ''}
              <div class="doc-title" contenteditable="true" data-header="title" data-ph="Untitled">${esc(this.presetStr(p.title) || '')}</div>
              ${(() => {
                // SOW-106 QA fix: the slug IS the item identity (branch + path derive from it), so on an EXISTING

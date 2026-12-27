@@ -13,7 +13,7 @@ interface Props {
   label?: string;
   readerPath?: string; // SOW-112 QA: the parent item's index.md path; a signed-in PAID member gets an
   // open-in-the-extension CTA deep-linking the reader (newtab.html#tab=<type>&read=<path>) via the
-  // gbti:open relay instead of the become-a-member nudge. Presentation only (html.is-gbti-paid, untrusted).
+  // gbti:open relay instead of the sign-in line. Presentation only (html.is-gbti-paid, untrusted).
   readerType?: string;
 }
 const { encPath, kind = 'body', label, readerPath, readerType, targets = [] } = Astro.props;
@@ -29,7 +29,7 @@ const skill = kind === 'skillfile';
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#ico-lock" /></svg>
       <div>
         <p class="locked-title">{heading}</p>
-        <p class="locked-sub for-visitor">{skill ? 'The skill file and its install steps are for members. ' : `This ${noun} is for members. `}<a href="/membership/">Become a member</a> and {skill ? 'they unlock' : 'it unlocks'} here, or <button type="button" class="locked-signin" data-signin>sign in</button> if you already are.</p>
+        <p class="locked-sub for-visitor">{skill ? 'The skill file and its install steps are for members. ' : `This ${noun} is for members. `}<button type="button" class="locked-signin" data-signin>Sign in</button> if you are one.</p>
         <p class="locked-sub for-paid">
           You are signed in. {skill ? 'Unlocking the skill file now.' : `Unlocking this ${noun} now.`}
           {readerHash && <button type="button" class="open-ext" data-gbti-open-reader data-hash={readerHash}>Open in the extension</button>}

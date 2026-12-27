@@ -67,7 +67,7 @@ const authorName = (a) => (isHouse(a) ? 'GBTI Network' : a);
 
 const TYPE_LABEL = { post: 'Article', project: 'Project', prompt: 'Prompt', share: 'Share' };
 const dateStr = (ms) => { try { return ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : ''; } catch { return ''; } };
-const lockNotice = (what) => `<div class="locked">${esc(what)} is for members. <a href="${SITE}/membership/" target="_blank" rel="noopener">Become a member</a> to unlock.</div>`;
+const lockNotice = (what) => `<div class="locked">${esc(what)} is for members. <a href="${SITE}/login/" target="_blank" rel="noopener">Sign in</a> if you are one.</div>`;
 
 // SOW-129: humanize a role slug for the author card (mcp-developer -> "MCP Developer"). Short tokens uppercase.
 const prettyRole = (s) => String(s || '').split(/[-_]/).filter(Boolean).map((w) => (w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
@@ -557,7 +557,7 @@ class GbtiReader extends GbtiElement {
       ? `<a class="follow edit" href="${esc(editHref)}"${wsOut}>${it.type === 'share' ? (ws.newTab ? 'Edit on gbti.network' : 'Edit share') : 'Open in WorkBench'}</a>` // sow-508: articles, projects and prompts change through the agent
       : '';
     else if (a.canFollow) follow = `<button class="follow${a.following ? ' on' : ''}" data-follow type="button">${a.following ? 'Following' : 'Follow'}</button>`;
-    else follow = `<a class="follow muted" href="${SITE}/membership/" target="_blank" rel="noopener" title="Members can follow other members">Follow</a>`;
+    else follow = `<a class="follow muted" href="${SITE}/login/" target="_blank" rel="noopener" title="Sign in to follow members">Follow</a>`;
     // Social links (Discord shown as an inspectable handle chip).
     // SOW-067: per-platform brand ICONS (not spelled-out text). Each chip keeps an aria-label for screen readers
     // and reveals the platform name via the shared hover tooltip (.tip). Discord is not reliably linkable, so it

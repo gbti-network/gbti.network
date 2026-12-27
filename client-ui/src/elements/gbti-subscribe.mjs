@@ -9,16 +9,16 @@
 import { GbtiElement, define } from '../base.mjs';
 import { openNotifyModal } from './gbti-notify-modal.mjs'; // SOW-186 C3: the tune button opens the per-follow modal
 
-// SOW-143: route the "become a member" fallback safely from ANY host. On gbti.network keep the relative nav
-// (unchanged behavior). Inside an extension page (chrome-extension:// origin, this element's first non-site
-// mount via <gbti-member-view>), a relative '/membership/' resolves to a dead chrome-extension://<id>/membership/
-// that would replace the whole tab, so open the absolute URL in a new tab instead.
-const MEMBERSHIP_URL = 'https://gbti.network/membership/';
-function goMembership() {
+// SOW-143: route the signed-out fallback safely from ANY host. On gbti.network keep the relative nav. Inside an
+// extension page (chrome-extension:// origin, this element's first non-site mount via <gbti-member-view>), a relative
+// '/login/' resolves to a dead chrome-extension://<id>/login/ that would replace the whole tab, so open the absolute
+// URL in a new tab instead. Following is free, so sign-in is all a reader needs (sow-510).
+const SIGNIN_URL = 'https://gbti.network/login/';
+function goSignin() {
   try {
-    if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) { window.location.href = '/membership/'; return; }
+    if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) { window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`; return; }
   } catch { /* no location: fall through to the absolute open */ }
-  try { window.open(MEMBERSHIP_URL, '_blank', 'noopener'); } catch { /* nothing more we can do */ }
+  try { window.open(SIGNIN_URL, '_blank', 'noopener'); } catch { /* nothing more we can do */ }
 }
 
 // Megaphone inlined: a Shadow-DOM <use href="#ico-mega"> cannot reach the page sprite across the shadow boundary.
@@ -117,7 +117,7 @@ class GbtiSubscribe extends GbtiElement {
   _onClick() {
     const username = this._username;
     if (!username) return;
-    if (!this.client || this._canFollow === false) { goMembership(); return; }
+    if (!this.client || this._canFollow === false) { goSignin(); return; }
     this._toggle(username);
   }
 
@@ -134,7 +134,7 @@ class GbtiSubscribe extends GbtiElement {
       this._following = !next; // revert
       this.render();
       if (err?.code === 'not-authenticated' || err?.code === 'follows-failed' || /paid|sign in/i.test(err?.message || '')) {
-        goMembership();
+        goSignin();
       }
     }
   }

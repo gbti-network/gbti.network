@@ -52,7 +52,7 @@ test('each rule on its own keeps it closed, and names itself', () => {
     ['signed-in', { signedIn: true }],
     ['subscribed', { state: { n: 0, until: 0, done: true } }],
     ['shown-this-visit', { visit: { start: NOW - 5 * 60 * 1000, shown: true } }],
-    ['quiet-page', { path: '/membership/' }],
+    ['quiet-page', { path: '/sponsorship/' }],
     ['coupon', { search: '?coupon=HUDSINVITE' }],
     ['quiet-window', { state: { n: 0, until: NOW + HOUR, done: false } }],
   ];
@@ -66,20 +66,20 @@ test('signed in wins over everything, even a reader who has never been invited o
   assert.equal(inviteBlocker(base({ signedIn: true, path: '/', state: readInviteState(null) })), 'signed-in');
 });
 
-test('the sales, sign-in and account pages stay quiet, with or without the slash and below them', () => {
+test('the invitation, sponsorship, sign-in and account pages stay quiet, with or without the slash and below them', () => {
   for (const p of INVITE_QUIET_PATHS) {
     assert.equal(isQuietPath(p), true, p);
     assert.equal(isQuietPath(p.slice(0, -1)), true, `${p} without its slash`);
     assert.equal(isQuietPath(`${p}deeper/`), true, `${p} and below`);
   }
   assert.equal(isQuietPath('/account/notifications/'), true);
-  assert.equal(isQuietPath('/MEMBERSHIP/'), true, 'case');
-  for (const p of ['/', '/articles/x/', '/feeds/', '/privacy/', '/membershipx/', '/news/item/1/', '', null]) {
+  assert.equal(isQuietPath('/SPONSORSHIP/'), true, 'case');
+  for (const p of ['/', '/articles/x/', '/feeds/', '/privacy/', '/sponsorshipx/', '/news/item/1/', '', null]) {
     assert.equal(isQuietPath(p), false, String(p));
   }
   // The owner named the kinds of page; this is the list that answers it. Changing it is a decision, so it is pinned.
   assert.deepEqual([...INVITE_QUIET_PATHS], [
-    '/membership/', '/member-invite/', '/curator-invite/', '/codeable-invite/', '/claim/', '/sponsorship/',
+    '/member-invite/', '/curator-invite/', '/codeable-invite/', '/claim/', '/sponsorship/',
     '/login/', '/welcome/', '/account/', '/workbench/', '/admin/',
   ]);
 });

@@ -99,12 +99,12 @@ test('only a read that answered "not found" starts a new profile, named after th
 
 test('signed out, or no client: a host-neutral sign-in note', async () => {
   const el = await editor(website({ status: async () => ({ authenticated: false }) }));
-  assert.match(el.root.innerHTML, /Sign in to edit your profile\./);
+  assert.match(el.root.innerHTML, /Sign in<\/a> to edit your profile\.|Sign in to edit your profile\./);
   setClient(null);
   const bare = new GbtiProfileEditor();
   bare.root = fakeRoot();
   bare.render();
-  assert.match(bare.root.innerHTML, /Sign in to edit your profile\./);
+  assert.match(bare.root.innerHTML, /Sign in<\/a> to edit your profile\.|Sign in to edit your profile\./);
   assert.doesNotMatch(read('client-ui/src/elements/gbti-profile-editor.mjs'), /GBTI client or extension|Sign in with the GBTI client/);
 });
 

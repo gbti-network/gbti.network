@@ -295,8 +295,8 @@ export const withEditorActions = (Base) => class extends Base {
     } catch (err) {
       this._setChip('');
       if (err?.code === 'published-changed') { this._staleRefusal(); return; } // sow-482
-      const h = failHint(err); // SOW-072 P3: consistent failure copy + upgrade pointer across every composer
-      const msg = h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text;
+      const h = failHint(err); // SOW-072 P3: consistent failure copy across every composer
+      const msg = h.text;
       // SOW-112 QA: the failure must be unmissable — the banner slot goes danger (the bottom status line was
       // repeatedly below the fold, so a failed publish read as "nothing happened").
       this._banner(esc(msg), 'danger');
@@ -492,8 +492,8 @@ export const withEditorActions = (Base) => class extends Base {
       this.emit('gbti-draft-saved', res);
     } catch (err) {
       this._setChip('');
-      const h = failHint(err); // SOW-072 P3: consistent failure copy + upgrade pointer across every composer
-      this.out(esc(h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text), 'danger');
+      const h = failHint(err); // SOW-072 P3: consistent failure copy across every composer
+      this.out(esc(h.text), 'danger');
     } finally {
       restore();
     }

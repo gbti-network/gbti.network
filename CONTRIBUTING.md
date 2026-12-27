@@ -1,11 +1,9 @@
 # Contributing to gbti.network
 
-You author content as pull requests to this public repo. **Publishing is paid-only:** a pull request that
-merges into the canonical repo requires a paid membership. A pull request from anyone who is not a paid
-member (a visitor, a lapsed account, or a trial member) is auto-rejected and closed. Nothing is lost: a
-trial member can save drafts privately from the website, the extension or the agent server, and publish
-them after upgrading. Among paid members, your membership controls whether your own-folder content stays
-published.
+You author content as pull requests to this public repo. **Publishing is for members of the network.** A
+pull request from anyone who is not a member is closed automatically. Nothing is lost: closing it does not
+delete your branch. Members can also save drafts privately from the website, the extension or the agent
+server. [How publishing works](https://gbti.network/submit-content/) explains it for readers.
 
 **Code is not open for contributions.** This repository takes content from members, not code: a pull request
 that changes the site, the servers, the extension or the scripts is not accepted. The code is not licensed for reuse;
@@ -41,11 +39,9 @@ own or with any `house/` or `.github/` path, is rejected.
 
 ## What membership changes
 
-- Non-members (visitors and lapsed accounts) cannot publish: their pull requests are auto-rejected and closed.
-- Trial members write drafts, which are saved privately in their account. A trial content pull request is
-  auto-rejected and closed until they pay, so nothing reaches the canonical repo during the trial.
-- Paid members' own-folder content auto-merges and publishes.
-- If a paid membership lapses, published work stays published. A lapse changes community access, not content.
+- Accounts that are not members cannot publish: their pull requests are closed automatically.
+- Members' own-folder content auto-merges and publishes.
+- If a membership ends, published work stays published. It changes community access, not content.
 - Details: `.data/specs/membership-and-access.md` and `.data/specs/roles-and-capabilities.md`.
 
 ## Run the checks locally

@@ -4,8 +4,7 @@
 // projects, prompts, and PUBLIC member shares, newest first, revealed by the shared ladder pager),
 // and a sidebar (join card, the Shop Talk live card, members worth following, trending tags that
 // drill into /feeds/?tag=). The item builders + the feed list are shared with the sow-131 /feeds/
-// views (src/lib/feed-items.ts + src/components/feeds/FeedList.astro). The previous marketing
-// homepage is archived unindexed at /home/v1/.
+// views (src/lib/feed-items.ts + src/components/feeds/FeedList.astro).
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Avatar from '../components/Avatar.astro';
 import FavoriteButton from '../components/FavoriteButton.astro';
@@ -30,7 +29,7 @@ import { loadFeedItems, typeWord } from '../lib/feed-items';
 import { sortByNewest, rankNewAndPopular, aggregateTags, feedCounts, commitsHeatGrid } from '../lib/home-feed.mjs';
 import { commitsByDate, commitCount } from '../lib/git-history';
 import { loadShoptalk, shoptalkWhen, shoptalkTimeShort } from '../lib/shoptalk';
-import { FIRST_TOUCH_PCT, SIGNUP_BASE } from '../lib/membership';
+import { SIGNUP_BASE } from '../lib/membership';
 import { jsonForScript, siteJsonLd } from '../lib/json-ld.mjs'; // sow-462
 import { SOCIAL_LINKS } from '../lib/social';
 
@@ -254,7 +253,7 @@ const SHOPTALK = {
         <div class="lc-ttl">{SHOPTALK.name}</div>
         <div class="lc-when">{SHOPTALK.when}</div>
         <p class="lc-desc">{SHOPTALK.desc}</p>
-        <a href="/membership/" data-shoptalk-cta data-calendar-url={SHOPTALK.calendarUrl} class="btn btn-white">Add to calendar</a>
+        <a href="/login/" data-shoptalk-cta data-calendar-url={SHOPTALK.calendarUrl} class="btn btn-white">Sign in to join</a>
         <div class="evt">
           <div class="cal"><span class="m">Sat</span><span class="d" data-shoptalk-day></span></div>
           <div class="ei"><div class="n">{SHOPTALK.name}</div><div class="t2">{SHOPTALK.timeShort}</div></div>
@@ -287,12 +286,12 @@ const SHOPTALK = {
       <!-- join promo (sow-192: moved to the rail BOTTOM; the weekly digest now leads the rail). Signed-out;
            hidden for a signed-in member, who sees Your workbench at the top instead. -->
       <div class="card side-card join-card" id="join" data-home-joincard>
-        <div class="ttl"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-spark"/></svg> Join the co-op</div>
-        <p class="side-sub" style="margin-top:8px">Publish your work, build with peers, and earn from what you make.</p>
+        <div class="ttl"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-spark"/></svg> Join the network</div>
+        <p class="side-sub" style="margin-top:8px">A free account makes this feed yours.</p>
         <ul class="join-list">
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-pencil"/></svg> Publish articles, projects &amp; prompts</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-chat"/></svg> Private Discord &amp; weekly build calls</li>
-          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-coin"/></svg> Earn up to {FIRST_TOUCH_PCT} from members your work brings in</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-heart"/></svg> Save articles, projects &amp; prompts</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-mega"/></svg> Follow the members whose work you like</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-spark"/></svg> Choose the topics in your feed</li>
         </ul>
         <a href="/login/" class="btn btn-primary" style="width:100%;justify-content:center">Create a free account</a>
         <p class="note">Free to read · no card required</p>
@@ -401,24 +400,22 @@ const SHOPTALK = {
 </section>
 
 <!-- ============ JOIN THE NETWORK ============ -->
-<!-- The nine-offer card grid lives in src/components/JoinOffers.astro (lifted off the homepage per
-     owner QA, arrangement preserved for reuse); the homepage keeps the simple CTA band. -->
 <section class="band" id="join-network" data-home-joincard>
   <div class="wrap">
     <div class="sec-head center" style="margin-bottom:0">
       <h2 class="h2">Join the GBTI Network</h2>
-      <p class="lead">Publish your work, build with peers, and earn from what you make.</p>
+      <p class="lead">Follow the people whose work you like, save what you find, and make the feed your own.</p>
       <div class="mt24"><a href="/login/" class="btn btn-primary btn-lg">Create a free account <svg class="ar" viewBox="0 0 24 24" width="18" height="18"><use href="#ico-arrow"/></svg></a></div>
-      <p class="mono muted" style="font-size:13px;margin-top:14px">Free to read · membership adds comments, Discord, and publishing</p>
+      <p class="mono muted" style="font-size:13px;margin-top:14px">Free, with no card</p>
     </div>
   </div>
 </section>
 
 <script is:inline>
   // The Shop Talk live card: stamp the next Saturday's date chip, and make the calendar CTA
-  // membership-aware (owner directive): a visitor goes to the join page; a signed-in member (the
+  // membership-aware (owner directive): a signed-out visitor is offered sign-in; a signed-in member (the
   // SOW-030 extension identity signal, presentation-only, untrusted) gets the Google Calendar add
-  // link. The feed ladder pager lives in the shared FeedList component.
+  // link; a signed-in account that is not a member sees no button, because there is nothing to buy (sow-510). The feed ladder pager lives in the shared FeedList component.
   (function () {
     var d = new Date();
     d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
@@ -428,35 +425,39 @@ const SHOPTALK = {
     var cta = document.querySelector('[data-shoptalk-cta]');
     if (cta) {
       var calUrl = cta.getAttribute('data-calendar-url');
-      function applyCta(signedIn) {
-        if (signedIn && calUrl) {
+      function applyCta(active, signedIn) {
+        cta.hidden = !active && !!signedIn;
+        cta.style.display = cta.hidden ? 'none' : '';
+        if (active && calUrl) {
+          cta.textContent = 'Add to calendar';
           cta.setAttribute('href', calUrl);
           cta.setAttribute('target', '_blank');
           cta.setAttribute('rel', 'noopener');
         } else {
-          cta.setAttribute('href', '/membership/');
+          cta.textContent = 'Sign in to join';
+          cta.setAttribute('href', '/login/');
           cta.removeAttribute('target');
           cta.removeAttribute('rel');
         }
       }
       // sow-191: ACTIVE MEMBER (paid or trialing), not merely signed in. Owner decision 2026-08-31: the
-      // Saturday call's calendar is a membership perk, so the free signed-in tier goes to the join page like a
-      // visitor. This must stay identical to ACTIVE_MEMBERSHIPS in src/lib/member-signal-core.mjs and to the
+      // Saturday call's calendar is a membership perk, so the free signed-in tier does not get it. This must stay identical to ACTIVE_MEMBERSHIPS in src/lib/member-signal-core.mjs and to the
       // is-gbti-member-active class; a hand-written second copy is how two surfaces start disagreeing about who
       // is a member. The duplication is unavoidable here because an is:inline script cannot import, so a test
       // asserts this source keeps the same rule.
       function activeMember(sig) {
         return !!sig && (sig.membership === 'paid' || sig.membership === 'trialing');
       }
-      function signalPresent() {
+      function currentSignal() {
         try {
           var raw = document.documentElement.dataset.gbtiMember;
-          return !!raw && activeMember(JSON.parse(raw));
-        } catch (e) { return false; }
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
       }
-      applyCta(signalPresent());
+      var now = currentSignal();
+      applyCta(activeMember(now), !!now);
       document.addEventListener('gbti:identity', function (e) {
-        applyCta(activeMember(e.detail));
+        applyCta(activeMember(e.detail), !!e.detail);
       });
 
       // sow-302: an active member gets the chooser instead of an immediate download. PROGRESSIVE, not a
@@ -467,7 +468,7 @@ const SHOPTALK = {
       cta.addEventListener('click', function (e) {
         var dialog = document.querySelector('[data-shoptalk-cal]');
         if (!dialog || typeof dialog.showModal !== 'function') return;
-        // A visitor's CTA points at /membership/; only intercept the member path.
+        // A visitor's CTA points at /login/; only intercept the member path.
         if (cta.getAttribute('href') !== calUrl) return;
         e.preventDefault();
         dialog.showModal();

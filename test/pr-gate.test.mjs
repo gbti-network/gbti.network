@@ -316,18 +316,19 @@ test('shouldAutoMerge: a passing own-folder member PR auto-merges; a protected-p
   assert.equal(shouldAutoMerge({ check: 'fail', autoMerge: true, label: 'superadmin-automerge' }, ['house/quotes.yml']), false);
 });
 
-test('CLOSE_NUDGE distinguishes the non-member sign-up nudge from the trial upgrade nudge', () => {
+test('CLOSE_NUDGE says who publishes and that nothing is lost, and sells nothing', () => {
   for (const label of CLOSE_LABELS) assert.ok(CLOSE_NUDGE[label], `a nudge exists for ${label}`);
-  assert.match(CLOSE_NUDGE['rejected-not-a-member'], /sign up/i);
-  assert.match(CLOSE_NUDGE['rejected-not-paid'], /nothing is lost/i); // reassures the trial member
+  assert.match(CLOSE_NUDGE['rejected-not-a-member'], /nothing is lost/i);
+  assert.match(CLOSE_NUDGE['rejected-not-paid'], /nothing is lost/i);
+  assert.match(CLOSE_NUDGE['rejected-not-paid'], /privately/i, 'says where drafts are kept');
   // SOW-075: NEITHER nudge may tell the author to "reopen" the closed PR (after upgrading they publish afresh).
   // sow-274: and neither may send anyone to a fork. Drafts are saved privately in the member's account now, so a
   // nudge that still said "your draft stays on your own fork" would point a trial member at nothing.
   for (const label of ['rejected-not-a-member', 'rejected-not-paid']) {
     assert.doesNotMatch(CLOSE_NUDGE[label], /fork/i, `${label} still talks about a fork`);
-    assert.match(CLOSE_NUDGE[label], /privately/i, `${label} does not say where drafts are kept`);
     assert.doesNotMatch(CLOSE_NUDGE[label], /reopen/i, `${label} must not say "reopen"`);
-    assert.match(CLOSE_NUDGE[label], /paid member/i, `${label} states publishing is paid-only`);
+    assert.match(CLOSE_NUDGE[label], /for members of the network/i, `${label} states who publishes`);
+    assert.doesNotMatch(CLOSE_NUDGE[label], /trial|upgrade|paid|sign up/i, `${label} offers something to buy (sow-510)`);
   }
 });
 

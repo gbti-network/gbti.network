@@ -30,8 +30,9 @@ test('sow-266: {plan} is SUBSTITUTED, and never reaches an inbox as a literal', 
   // The trap this closes. The stored copy carries the token so a plan rename cannot leave a stale name in the
   // mail, and NOTHING in the repository substituted it: the only other reader measures its length. Wiring the
   // settings in without this step would have sent "A {plan} membership adds..." to every subscriber.
-  assert.match(DEFAULT_CTA.body, /\{plan\}/, 'the stored copy really does carry the token');
-  const r = render();
+  // sow-510: the shipped copy sells no plan, so it no longer carries the token. Copy a superadmin types still may.
+  assert.doesNotMatch(DEFAULT_CTA.body, /\{plan\}|membership/i);
+  const r = render({ digestConfig: resolveDigestConfig({ mirror: { cta: { body: 'A {plan} membership test line.', linkLabel: 'Read more', linkUrl: '/x/' } } }) });
   assert.doesNotMatch(r.html, /\{plan\}/, 'html');
   assert.doesNotMatch(r.text, /\{plan\}/, 'text');
   assert.ok(r.html.includes(`A ${tierLabel(TIER.member)} membership`), 'it becomes the plan name');
@@ -285,10 +286,10 @@ test('sow-266 WIRING: the owner copy in KV reaches the mail, and an unreadable s
     SIGNUP_KV: { get: async () => { throw new Error('kv down'); } },
   });
   const f = broken.renderIssue(ISSUE, {});
-  assert.ok(f.html.includes(`A ${tierLabel(TIER.member)} membership adds comments`), 'the shipped copy');
+  assert.ok(f.html.includes(DEFAULT_CTA.body), 'the shipped copy');
   assert.doesNotMatch(f.html, /sponsor/i, 'and the sponsor stays off, which is the opposite direction on purpose');
 
   // No store at all is the same: a fixture, a test harness, a fork before the mirror is written.
   const none = await mailDrainDeps({ SITE_URL: 'https://gbti.network', PUBLIC_BASE_URL: 'https://gbti.network' });
-  assert.ok(none.renderIssue(ISSUE, {}).html.includes(`A ${tierLabel(TIER.member)} membership adds comments`));
+  assert.ok(none.renderIssue(ISSUE, {}).html.includes(DEFAULT_CTA.body));
 });

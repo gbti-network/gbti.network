@@ -11,10 +11,8 @@
 // above the title and again at the end.
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { MCP_DOWNLOAD, claudeCodeAddCommand, agentConfigJson, mcpPrompt, mcpToolNames, mcpToolGroups } from '../../../lib/mcp-guide';
-import { tierDisplay } from '../../../lib/tiers'; // sow-323: the plan NAME comes from the registry, never spelled here
 const groups = mcpToolGroups(mcpToolNames());
 const toolCount = groups.reduce((n, g) => n + g.tools.length, 0);
-const paidLabel = tierDisplay('member')?.label ?? 'paid member'; // the fallback still reads as a sentence
 const icon = {
   back: '<path d="M15 6l-6 6 6 6"/>',
   down: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
@@ -37,9 +35,9 @@ const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="
 
       <div class="mcp-gate" data-mcp-gate>
         <p class="mcp-gate-k"><Fragment set:html={svg('lock')} />Members only</p>
-        <h2 class="mcp-h2">Publishing through your agent is part of membership</h2>
-        <p>The agent server publishes for members with an active plan. The steps appear here once you sign in as a {paidLabel}.</p>
-        <div class="mcp-acts"><a class="btn btn-primary" href="/membership/">See what membership includes</a><a class="btn btn-ghost" href="/workbench/"><Fragment set:html={svg('back')} />Back to the WorkBench</a></div>
+        <h2 class="mcp-h2">Publishing through your agent is for members</h2>
+        <p>The agent server publishes for members of the network. The steps appear here once you sign in as one.</p>
+        <div class="mcp-acts"><a class="btn btn-ghost" href="/workbench/"><Fragment set:html={svg('back')} />Back to the WorkBench</a></div>
       </div>
 
       <ol class="mcp-steps" data-mcp-steps hidden>
@@ -83,7 +81,7 @@ const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="
 
       <section class="mcp-tools" data-mcp-steps hidden>
         <h2 class="mcp-h2">What the server can do</h2>
-        <p>{toolCount} tools, read from the server itself when this page is built. Publishing needs an active paid membership.</p>
+        <p>{toolCount} tools, read from the server itself when this page is built. Publishing is for members of the network.</p>
         <div class="mcp-groups">
           {groups.map((g) => (
             <div class="mcp-group">

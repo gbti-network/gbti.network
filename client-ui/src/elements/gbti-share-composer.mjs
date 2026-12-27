@@ -152,7 +152,7 @@ class GbtiShareComposer extends GbtiElement {
   _renderLocked() {
     this.set(this.css(CSS) + this._noticeHtml(
       'Your access is locked',
-      'Your membership has lapsed, so Shares are locked. <a href="https://gbti.network/membership/">Renew your membership</a> to read and post in the community stream again.',
+      'The community stream is for current members of the network. Your published work is still live.',
       '🔒',
     ));
   }
@@ -163,8 +163,8 @@ class GbtiShareComposer extends GbtiElement {
 
   _renderTrial() {
     this.set(this.css(CSS) + this._noticeHtml(
-      'Reading only on the free trial',
-      'On the trial you can READ the community Shares stream. Posting Shares requires a paid membership. <a href="https://gbti.network/membership/">Upgrade to a paid membership</a> to post.',
+      'Reading only',
+      'You can read the community Shares stream. Posting Shares is for members of the network.',
       '👀',
     ));
   }
@@ -767,7 +767,7 @@ class GbtiShareComposer extends GbtiElement {
       this.emit('gbti-share-posted', { ...res, item });
     } catch (err) {
       const h = failHint(err); // SOW-072 P3: consistent failure copy + upgrade pointer across every composer
-      this._say(msg, h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text, 'err');
+      this._say(msg, h.text, 'err');
     } finally {
       card?.classList.remove('busy');
       // sow-304: after a successful edit the chrome is already reset to the create form, so the captured

@@ -20,41 +20,32 @@ front of the world.
 
 Three ideas hold it together:
 
-1. **The community is the product.** You join for the people, the sessions, and the shared momentum. A
-   90-day trial, with no card, exists so you can evaluate that before you pay.
-2. **Paid membership unlocks your public presence.** Once you are a paid member, your profile, blog
-   posts, products, and prompts go live on gbti.network under your own name.
+1. **The community is the product.** You join for the people, the sessions, and the shared momentum.
+2. **Members have a public presence.** A member's profile, articles, projects, and prompts go live on gbti.network
+   under their own name. Membership is not for sale: people become members by being accepted.
 3. **The repo is the database.** Every piece of content lives as a file in a public git repository.
    Members publish by opening a pull request. There is no traditional CMS and no server to run, so the
-   whole site costs close to nothing to operate, which is what lets the membership fund the co-op
-   instead of the hosting bill.
+   whole site costs close to nothing to operate, which is what keeps it independent.
 
 ## Who it is for
 
-Working developers who want a place to publish, a community to build with, and a share in the upside.
-The bar to read and browse is zero; the bar to publish is membership. Members range from people shipping
+Working developers who want a place to publish and a community to build with.
+Reading and browsing are open to everyone; publishing is for members. Members range from people shipping
 WordPress plugins and IDE extensions to people writing about AI, sharing prompts, and building Minecraft
 mods.
 
 ## How membership works
 
-| | Visitor | Trial (up to 90 days, no card) | Paid ($150 / year) |
+| | Visitor | Free account | Member |
 |---|---|---|---|
 | Browse the public site | yes | yes | yes |
-| Discord + weekly sessions | no | read-only trial access | full access |
-| Author content (write, edit, save drafts privately) | no | yes | yes |
-| Profile, blog, products, prompts go live | no | stage now, publish when you pay | yes |
+| Follow, save, and choose topics | no | yes | yes |
+| Comment, and read member-only content | no | no | yes |
+| Discord and weekly sessions | no | no | yes |
+| Publish a profile, articles, projects and prompts | no | no | yes |
 
-The trial is a real evaluation of the community. Paying turns on your public presence: your member
-profile, your blog posts, your products in the directory, and your prompts in the library all publish
-under your name. Membership is a single annual tier at $150 per year, billed through Stripe.
-
-Publishing is paid-only. A trial member authors freely, and their drafts are saved privately in their
-account until they pay; nothing reaches the canonical repo during the trial. A content pull request from
-anyone who is not a paid member (a visitor, a lapsed account, or a trial member) is rejected by the gate
-and closed with a sign-up or upgrade nudge that reassures a trial member nothing is lost. There is no
-trial publishing carve-out: paying is what turns on your public presence, and your saved drafts are
-there to publish the moment you upgrade.
+A free account needs only a GitHub sign-in and no card. A content pull request from anyone who is not a member is
+closed by the gate with a note saying why, and nothing is lost: closing it does not delete the branch.
 
 Every surface publishes the same way. The website, the extension and the agent server send your work to
 the network, which commits it through GBTI's own GitHub App. Signing in asks GitHub only who you are, never
@@ -193,11 +184,8 @@ membership and automation secrets safe. It runs on both pull-request and pull-re
 
 The gate enforces a few rules:
 
-- **Paid to publish.** A content pull request from anyone who is not a paid member (a visitor, a lapsed
-  account, or a trial member) is rejected and closed with a sign-up or upgrade nudge (and left open, not
-  destroyed, if the Stripe lookup was unhealthy at that moment, so a real member's work is never lost). A
-  trial member's drafts are saved privately until they pay; nothing reaches the canonical repo during
-  the trial.
+- **Members publish.** A content pull request from anyone who is not a member is closed with a note saying why
+  (and left open if the membership lookup was unhealthy at that moment, so a real member's work is never lost).
 - **Other members' folders are held.** A member publishes into their own folder only. A pull request
   that changes another member's folder is held, never merged automatically, and a superadmin decides
   whether it merges. Superadmins may edit any folder.

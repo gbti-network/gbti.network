@@ -22,7 +22,7 @@ function inOrder(text, needles, what) {
   }
 }
 
-test('the header button sits between the theme toggle and Sign in, and goes to the plans', () => {
+test('the header button sits between the theme toggle and Sign in, and goes to the Submit content page', () => {
   inOrder(HEADER, [
     'data-theme-toggle',
     '<a href="/submit-content/" class="head-submit" data-submit-cta>',
@@ -52,23 +52,22 @@ test('the phone menu carries it inside the signed-out set, before Sign in / Join
 
 test('the end of every article has its own Submit content line, hidden for any signed-in account', () => {
   inOrder(INVITE, [
-    'Become a member',
+    'Create a free account',
     '<p class="ci-submit">',
     '<span class="ci-submit-t">Publish your work on the network.</span>',
     '<a href="/submit-content/" class="ci-submit-a">Submit content ',
     '</section>',
   ], 'article invite');
   assert.match(INVITE, /html\.is-gbti-member \.community-invite \.ci-submit \{ display: none; \}/);
-  // it is its own line, not a second button beside "Become a member"
+  // it is its own line, not a second button beside "Create a free account"
   const buttons = INVITE.match(/class="btn /g) || [];
   assert.equal(buttons.length, 1, 'the invite keeps exactly one button');
 });
 
-test('the explainer shows the plans first to anyone who cannot publish, and the WorkBench to paid members', () => {
+test('the explainer offers sign-in to a signed-out reader, and the WorkBench to members', () => {
   inOrder(PAGE, [
     '<div class="sc-cta sc-cta-out">',
-    '<a class="btn btn-primary" href="/membership/">See membership',
-    '<a class="btn btn-ghost sc-signin" href="/login/?return_to=%2Fsubmit-content%2F">',
+    '<a class="btn btn-primary sc-signin" href="/login/?return_to=%2Fsubmit-content%2F">',
     '<div class="sc-cta sc-cta-paid">',
     '<a class="btn btn-primary" href="/workbench/">Open the WorkBench</a>',
   ], 'explainer');

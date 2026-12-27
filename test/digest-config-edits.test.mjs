@@ -16,7 +16,7 @@ import yaml from 'js-yaml';
 import {
   setDigestCta, setDigestSponsor, setDigestOptin, readDigestConfig, DigestConfigEditError, DIGEST_LIMITS,
 } from '../membership/digest-config-edits.mjs';
-import { buildDigestConfigMirror, resolveDigestConfig } from '../membership/digest-config.mjs';
+import { buildDigestConfigMirror, resolveDigestConfig, DEFAULT_CTA } from '../membership/digest-config.mjs';
 import { ADMIN_ACTIONS_SERVED } from '../workers/signup/membership-admin-author.mjs';
 import { workerSource } from './lib/worker-source.mjs';
 
@@ -89,7 +89,7 @@ test('an empty string is a real value and means "use the shipped wording"', () =
   const r = setDigestCta(DOC(), { body: '' });
   assert.equal(r.changed, true);
   assert.equal(r.next.cta.body, '');
-  assert.equal(resolveDigestConfig({ mirror: buildDigestConfigMirror(r.next) }).cta.body.startsWith('A {plan} membership'), true);
+  assert.equal(resolveDigestConfig({ mirror: buildDigestConfigMirror(r.next) }).cta.body, DEFAULT_CTA.body);
 });
 
 test('the file keys stay snake_case whatever the wire says', () => {
@@ -252,7 +252,7 @@ test('the shipped file parses, carries both blocks, and its pitch raises no warn
   const doc = yaml.load(read('../house/digest-config.yml'));
   const back = readDigestConfig(doc);
   assert.equal(typeof back.cta.body, 'string');
-  assert.equal(back.cta.body.includes('{plan}'), true, 'the shipped copy binds the plan name rather than spelling it');
+  assert.doesNotMatch(`${back.cta.body} ${back.cta.linkLabel} ${back.cta.linkUrl}`, /\{plan\}|membership/i, 'sow-510: the shipped copy sells no plan');
   assert.equal(back.sponsor.enabled, false, 'the sponsor slot ships OFF');
 });
 

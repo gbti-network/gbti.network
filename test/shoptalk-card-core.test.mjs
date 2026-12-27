@@ -6,11 +6,11 @@ import { shoptalkCardState, shoptalkAfterAction, shoptalkAddressLine } from '../
 
 const NEXT = '2026-09-12T16:00:00Z';
 
-test('not eligible: says who the call is for, links to membership, offers no action', () => {
+test('not eligible: says who the call is for, offers no action and nothing to buy', () => {
   const st = shoptalkCardState({ eligible: false, status: 'none', enrolled: null, address: null, optedOut: false });
-  assert.match(st.body, /paid and trial membership/);
+  assert.match(st.body, /for members of the network/);
   assert.equal(st.action, null);
-  assert.equal(st.href, '/membership/');
+  assert.equal(st.href, null);
 });
 
 test('enrolled: names the address the invitation went to and offers Leave', () => {
@@ -60,7 +60,7 @@ test('after an action: the Worker message wins; otherwise applied-now versus nex
 test('junk in, a safe card out', () => {
   const st = shoptalkCardState(null);
   assert.equal(st.action, null);
-  assert.equal(st.href, '/membership/');
+  assert.equal(st.href, null);
 });
 
 // 2026-09-10: the member decides. Two states in which the sweep will never mail them again on its own.

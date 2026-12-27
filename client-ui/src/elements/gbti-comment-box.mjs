@@ -82,9 +82,9 @@ class GbtiCommentBox extends GbtiElement {
 
   // ---- COMPOSE mode ----
   _renderCompose() {
-    if (LOCKED.has(this._membership)) { this.set(this.css(CSS) + `<div class="nudge">Your membership has lapsed. <a href="https://gbti.network/membership/">Renew</a> to comment.</div>`); return; }
-    if (this._membership === 'trialing') { this.set(this.css(CSS) + `<div class="nudge">Commenting requires a paid membership. <a href="https://gbti.network/membership/">Upgrade</a> to join the conversation.</div>`); return; }
-    if (!this._identity) { this.set(this.css(CSS) + `<div class="nudge">Sign in with the GBTI client to comment. <a href="https://gbti.network/membership/">Become a member</a>.</div>`); return; }
+    if (LOCKED.has(this._membership)) { this.set(this.css(CSS) + `<div class="nudge">Commenting is for members of the network.</div>`); return; }
+    if (this._membership === 'trialing') { this.set(this.css(CSS) + `<div class="nudge">Commenting is for members of the network.</div>`); return; }
+    if (!this._identity) { this.set(this.css(CSS) + `<div class="nudge">Comments are for members. <a href="https://gbti.network/login/">Sign in</a> if you are one.</div>`); return; }
     this._fullRow(false);
     this.set(this.css(CSS) + `<button class="open" type="button">Write a comment</button>`);
     this.on('.open', 'click', () => this._form({ body: '', edit: false }));
@@ -177,7 +177,7 @@ class GbtiCommentBox extends GbtiElement {
   }
   _fail(msg, err) {
     const h = failHint(err); // SOW-072 P3: consistent failure copy + upgrade pointer across every composer
-    this._say(msg, h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text, 'err');
+    this._say(msg, h.text, 'err');
   }
   _say(el, text, kind) { if (el) { el.textContent = text; el.className = `msg ${kind || ''}`; } }
 }

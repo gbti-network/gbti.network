@@ -127,15 +127,14 @@ const n = commits.length; // commits shown as history
         {n === 0 && (
           <div class="ch-empty">
             <Avatar item={houseItem} size={34} class="rounded-full" />
-            <span>No tracked contributions yet. A member who improves this article through an accepted pull request earns a <a class="rev-link" href="/revenue-model/"><b>share of the revenue</b></a> it generates.</span>
+            <span>No tracked contributions yet.</span>
           </div>
         )}
 
-        {/* Revenue language belongs ONLY to accepted member contributions (contributors[]). */}
         {n > 0 && hasAccepted && acceptedCount === 1 && (
           <div class="cl-note">
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-coin"/></svg>
-            <span>This article has <b>1 accepted contribution</b>. Its author earns a <a class="rev-link" href="/revenue-model/"><b>share of the revenue</b></a> it generates.</span>
+            <span>This article has <b>1 accepted contribution</b>.</span>
           </div>
         )}
 
@@ -147,17 +146,13 @@ const n = commits.length; // commits shown as history
             <div class="cl-sum-txt">
               <b>{plur(memberCount, 'member')}</b>{' '}{memberCount === 1 ? 'has' : 'have'} shaped this article across <b>{plur(acceptedCount, 'accepted contribution')}</b>.{recent ? ` The most recent landed ${recent}.` : ''}
             </div>
-            <div class="cl-reward">
-              <svg class="cl-reward-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-coin"/></svg>
-              <span>Every accepted contribution earns its author a <a class="rev-link" href="/revenue-model/"><b>share of the revenue</b></a> this article generates.</span>
-            </div>
           </div>
         )}
 
         {n > 0 && !hasAccepted && (
           <div class="cl-note cl-note--neutral">
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-coin"/></svg>
-            <span>The changes below are the change history of this article. A member who improves it through an accepted pull request earns a <a class="rev-link" href="/revenue-model/"><b>share of the revenue</b></a> it generates.</span>
+            <span>The changes below are the change history of this article.</span>
           </div>
         )}
 
@@ -209,7 +204,6 @@ const n = commits.length; // commits shown as history
             Full history on GitHub
             <span class="ar"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-arrow"/></svg></span>
           </a>
-          <span class="contrib-cta">Spotted something? <a href="/membership/">Become a member</a> to contribute.</span>
         </div>
       </div>
     </details>

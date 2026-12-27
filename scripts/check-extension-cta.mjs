@@ -27,7 +27,6 @@ export const CTA_MARKERS = [
   ['the homepage Add-to-Chrome banner', 'class="xbn"'],
   ['the sign-in modal "Get the extension" footnote', 'Get the extension</a> to edit'],
   ['the header "Get the extension to continue" download nudge', 'class="hm-item hm-download"'],
-  ['the archived v1 homepage extension band', 'id="newtab"'],
 ];
 
 // sow-435 (owner, 2026-09-30): surfaces that were REMOVED, not switched. They must render on no page in either
@@ -35,6 +34,7 @@ export const CTA_MARKERS = [
 // somewhere, so the list would demand the very thing that was taken out.
 export const RETIRED_SURFACES = [
   ['the header "Get Extension" nav item (removed, sow-435)', '>Get Extension<'],
+  ['the archived v1 homepage extension band (page deleted, sow-510)', 'id="newtab"'],
 ];
 
 // sow-271 Phase 3 INVERTED THIS ASSERTION, and the reason matters more than the change.

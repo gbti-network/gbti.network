@@ -34,7 +34,7 @@ export async function publishShare(ctx, { input = {}, body = '', removeEnc = nul
   const owner = typeof authorTarget === 'string' && /^[a-z0-9][a-z0-9-]*$/i.test(authorTarget) ? authorTarget.toLowerCase() : id.username;
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError('membership-required', 'Posting Shares on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to post your Share.', { membership });
+    throw new OperationError('membership-required', 'Posting Shares on gbti.network is for members of the network.', { membership });
   }
   // INVARIANT (SOW-018): a Share's id ENCODES its createdAt (makeShareId derives the timestamp-slug from it),
   // and Shares are append-only — never re-timestamped after publish. So the id-filename order always tracks the
@@ -56,7 +56,7 @@ export async function publishShare(ctx, { input = {}, body = '', removeEnc = nul
     plan = await planMemberFiles({ built, body, encrypt }); // members Share -> encrypts the whole body to .enc
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError('membership-required', 'Publishing a members-only Share requires a paid membership. Upgrade at https://gbti.network.', { membership });
+      throw new OperationError('membership-required', 'Publishing a members-only Share is for members of the network.', { membership });
     }
     throw err;
   }
@@ -90,7 +90,7 @@ export async function planAndPublishComment(ctx, built, body, { title, removeEnc
     plan = await planMemberFiles({ built, body, encrypt }); // members comment -> encrypt the body to .enc
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError('membership-required', 'Posting a members-only comment requires a paid membership. Upgrade at https://gbti.network.');
+      throw new OperationError('membership-required', 'Posting a members-only comment is for members of the network.');
     }
     throw err;
   }
@@ -110,7 +110,7 @@ export async function publishComment(ctx, { targetType, targetSlug, body, author
   const id = requireIdentity(ctx);
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError('membership-required', 'Commenting on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to join the conversation.', { membership });
+    throw new OperationError('membership-required', 'Commenting on gbti.network is for members of the network.', { membership });
   }
   const createdAt = ctx.now?.() ?? new Date().toISOString();
   const cid = makeCommentId(createdAt, commentSuffix());
@@ -169,7 +169,7 @@ export async function deleteComment(ctx, { id } = {}) {
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(cid)) throw new OperationError('bad-request', 'a comment id is required');
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError('membership-required', 'Managing comments on the network requires a paid membership.', { membership });
+    throw new OperationError('membership-required', 'Managing comments is for members of the network.', { membership });
   }
   const rel = `members/${identity.username}/comments/${cid}.md`;
   const text = await ctx.reader?.readFile?.(rel);
@@ -202,7 +202,7 @@ export async function editComment(ctx, { id, body, authorNote, visibility } = {}
   if (!id || typeof id !== 'string') throw new OperationError('bad-request', 'a comment id is required');
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError('membership-required', 'Editing a comment on gbti.network requires a paid membership. Upgrade at https://gbti.network.', { membership });
+    throw new OperationError('membership-required', 'Editing a comment on gbti.network is for members of the network.', { membership });
   }
   const existing = await ctx.reader.get(idn.username, `members/${idn.username}/comments/${id}.md`);
   if (!existing) throw new OperationError('not-found', 'no such comment in your folder');

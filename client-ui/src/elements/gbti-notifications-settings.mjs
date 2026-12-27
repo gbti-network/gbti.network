@@ -119,7 +119,7 @@ class GbtiNotificationsSettings extends GbtiElement {
 
   render() {
     this._maybeLoad();
-    if (!this.client) { this.set(this.css(CSS) + `<div class="nudge">Open this in the GBTI client or extension to manage notifications. <a href="${SITE}/membership/">Become a member</a>.</div>`); return; }
+    if (!this.client) { this.set(this.css(CSS) + `<div class="nudge"><a href="${SITE}/login/">Sign in</a> to manage your notifications.</div>`); return; }
     if (!this._loaded) { this.set(this.css(CSS) + `<section class="sec"><div class="sec-h"><p style="margin:0">Loading your notifications…</p></div></section>`); return; }
 
     const matrix = this._matrix || defaultMatrix(this._global, { paid: this._paid });

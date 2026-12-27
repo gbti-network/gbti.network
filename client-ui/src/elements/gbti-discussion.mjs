@@ -189,7 +189,7 @@ class GbtiDiscussion extends GbtiElement {
       const collapsed = this._collapsed?.has(foldKey);
       const clamp = collapsed ? ' clamp' : '';
       const bodyHtml = (html && html.locked)
-        ? `<div class="clocked${clamp}">This reply is for members. <a href="https://gbti.network/membership/">Become a member</a> to unlock.</div>`
+        ? `<div class="clocked${clamp}">This reply is for members. <a href="https://gbti.network/login/">Sign in</a> if you are one.</div>`
         : (typeof html === 'string' && html) ? `<div class="cbody${clamp}">${html}</div>` : '';
       const foldBtn = `<button class="cfold${collapsed ? ' collapsed' : ''}" type="button" data-fold="${esc(foldKey)}" aria-label="${collapsed ? 'Expand' : 'Collapse'} comment" aria-expanded="${collapsed ? 'false' : 'true'}">${CHEV}</button>`;
       // SOW-071: a moderator+ can Hide a comment (deplatform its file -> draft, so it drops from the thread). Never a

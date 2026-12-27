@@ -27,10 +27,6 @@ import { WELCOME_CSS as CSS } from './welcome-css.mjs'; // sow-349: the styleshe
 import { avatarLayers } from '../member-avatars.mjs'; // sow-428: account-number photo over a blobatar
 
 const SITE = 'https://gbti.network';
-// The paid plan's name as the reader meets it. house/membership-tiers.yml owns this label and the site builds its
-// copy from there; the extension has no build step that can read the registry, so this is the client-ui copy of
-// it. One constant rather than a string per surface, so a rename is one edit and cannot half-land.
-const MEMBER_PLAN = 'Network Supporter';
 const PAGE_SIZE = 12;
 // sow-345: these are key BASES. Every read and write goes through _lsGet/_lsSet, which scope them by the signed-in
 // account (accountKey), because a bare key leaks between the accounts that share one browser. The bare keys are
@@ -423,7 +419,7 @@ class GbtiWelcome extends GbtiElement {
   render() {
     if (!this._loaded) { this.set(this.css(CSS) + `<div class="splashwrap"><p class="loading">Setting up your welcome...</p></div>`); return; }
     const ph = phaseLabel(this._membership, { couponUntil: this._couponUntil });
-    const phase = ph.phase === 'coupon' ? 'Free membership period' : ph.phase === 'paid' ? 'Paid membership' : ph.phase === 'trial' ? 'Trial phase' : '';
+    const phase = ph.phase === 'coupon' || ph.phase === 'paid' ? 'Member' : '';
     this._step = Math.min(Math.max(this._step, 0), this._steps.length - 1);
     const step = this._steps[this._step].key;
     const heading = this._headingText();
@@ -535,17 +531,13 @@ class GbtiWelcome extends GbtiElement {
     const unread = this._membership === 'unknown';
     const note = unread
       ? 'We could not check your membership just now. Reload to try again.'
-      : `The Discord community is part of the ${MEMBER_PLAN} membership.`;
-    const link = unread
-      ? ''
-      : `<a class="dbtn" href="${SITE}/membership/" target="_blank" rel="noopener">See what membership includes</a>`;
+      : 'It opens once your account is a member of the network.';
     return `
       <div class="dhead">
         <span class="ico-tile">${discordIco}</span>
-        <p class="dlede">Our Discord community is for paying members.</p>
+        <p class="dlede">Our Discord community is for members.</p>
       </div>
-      <p class="intro" style="max-width:58ch">Announcements and agile discussions happen in the server, and it is the best place to network in real time with network members. ${esc(note)}</p>
-      ${link}`;
+      <p class="intro" style="max-width:58ch">Announcements and agile discussions happen in the server, and it is the best place to network in real time with network members. ${esc(note)}</p>`;
   }
 
   _discordCard() {
@@ -706,12 +698,6 @@ class GbtiWelcome extends GbtiElement {
       ${stats}
       <a class="pbtn" href="${SITE}/" target="_blank" rel="noopener">Go to my feed</a>
       <p class="note">The GBTI new tab shows the same feed every time you open a browser tab.</p>
-      <div class="offer">
-        <b>Ready for more?</b>
-        <p>A ${esc(MEMBER_PLAN)} membership adds comments across the network, our Discord community, publishing your
-        own articles, projects and prompts, and a share of what the network earns from work that brings members in.</p>
-        <a href="${SITE}/membership/" target="_blank" rel="noopener">See what membership includes</a>
-      </div>
     </div>`;
   }
 

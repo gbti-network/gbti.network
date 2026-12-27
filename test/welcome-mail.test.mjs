@@ -63,9 +63,10 @@ test('a free account gets no receipt, no Discord block and three steps, and is n
   assert.match(html, /Complete Onboarding/, 'the same label works for both tiers');
   for (const n of ['1', '2', '3']) assert.match(html, new RegExp(`>${n}</td>`));
   assert.doesNotMatch(html, />4</, 'three steps, not five');
-  // The membership case is made ONCE, at the foot, as a statement rather than a step.
-  assert.match(html, /come with a paid membership/);
-  assert.match(text, /come with a paid membership/);
+  // What is for members is said ONCE, at the foot, as a statement rather than a step, with nothing to buy (sow-510).
+  assert.match(html, /are for members of the network/);
+  assert.match(text, /are for members of the network/);
+  for (const s of [html, text]) assert.doesNotMatch(s, /\/membership\/|What it costs|See what it costs/);
 });
 
 test('the step list comes from onboardingStepsFor, and follows it when it changes', async () => {

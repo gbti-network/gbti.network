@@ -93,7 +93,7 @@ export const withEditorMedia = (Base) => class extends Base {
         // HELD, not written: the next file's "Uploading 3 of 5..." would overwrite it a moment later, and the
         // final line used to be written only when nothing failed, so a batch whose LAST file succeeded ended
         // on a frozen progress message and never showed the failure at all.
-        problems.push(h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text);
+        problems.push(h.text);
       }
     }
     this._serializeGallery();
@@ -276,7 +276,7 @@ export const withEditorMedia = (Base) => class extends Base {
       }
     } catch (err) {
       const h = failHint(err); // SOW-072 P3: consistent failure copy + upgrade pointer across every composer
-      this.out(esc(h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text), 'danger');
+      this.out(esc(h.text), 'danger');
     }
   }
 
@@ -376,7 +376,7 @@ export const withEditorMedia = (Base) => class extends Base {
       return '';
     } catch (err) {
       const h = failHint(err); // SOW-072 P3: consistent failure copy + upgrade pointer across every composer
-      const reason = h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text;
+      const reason = h.text;
       this._restoreCover(control, before);
       this._coverStatus(control, notUploadedNote(reason), true);
       this.out(esc(reason), 'danger');

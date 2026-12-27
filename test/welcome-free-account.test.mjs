@@ -157,14 +157,12 @@ test('sow-357: it sends a free account to the feed it just built, not to a locke
   assert.match(html, /new tab shows the same feed/);
 });
 
-test('sow-357: the membership case is made once, at the end, and names what it adds', () => {
+test('sow-510: the free finish card sells nothing', () => {
+  // sow-357 closed this card with one offer: the plan by name, what it adds, and a link to the plans. GBTI sells no
+  // memberships since 2026-12-16, so the card ends on what a free account has.
   const html = finish('none');
-  assert.match(html, /class="offer"/);
-  assert.match(html, /Network Supporter membership/, 'the plan by the name the plans page uses');
-  for (const adds of ['comments', 'Discord community', 'publishing', 'share of what the network earns']) {
-    assert.ok(html.includes(adds), `the offer names ${adds}`);
-  }
-  assert.match(html, /href="https:\/\/gbti\.network\/membership\/"/);
+  assert.ok(html.includes('Go to my feed'), 'control: this is the free finish card');
+  assert.doesNotMatch(html, /class="offer"|Network Supporter|\/membership\/|share of what the network earns/);
 });
 
 test('sow-357: the finish footer does not send a free account somewhere it cannot go', () => {
@@ -176,14 +174,13 @@ test('sow-357: the finish footer does not send a free account somewhere it canno
   assert.match(src, /<button class="gbtn" data-review type="button">Review steps<\/button>/, 'the way back to the steps stays for everyone');
 });
 
-test('sow-357: a paying member\'s finish card is untouched', () => {
+test('sow-357: a member\'s finish card is untouched', () => {
   const html = finish('paid');
   assert.match(html, /Welcome to the co-op\. Your channels are followed, your handles are saved, and your feed is tuned\. Time to publish\./);
-  assert.ok(!html.includes('class="offer"'), 'no upgrade offer for someone who already pays');
   assert.ok(!html.includes('Go to my feed'), 'their primary stays the host-routed button');
   // A lapsed member gets the free version, because what they can do is what a free account can do.
-  assert.ok(finish('expired').includes('class="offer"'));
-  assert.ok(finish('unknown').includes('class="offer"'), 'and so does an unread membership, which cannot publish');
+  assert.ok(finish('expired').includes('Go to my feed'));
+  assert.ok(finish('unknown').includes('Go to my feed'), 'and so does an unread membership, which cannot publish');
 });
 
 // ---------------------------------------------------------------------------
@@ -196,5 +193,5 @@ test('sow-357: nothing in the wizard or the sign-in screen still sells the retir
   const wizard = fs.readFileSync(new URL('../client-ui/src/elements/gbti-welcome.mjs', import.meta.url), 'utf8');
   const splash = fs.readFileSync(new URL('../client-ui/src/elements/gbti-signin-splash.mjs', import.meta.url), 'utf8');
   for (const src of [wizard, splash]) assert.ok(!src.includes('The trial is free'), 'no screen promises a free trial');
-  assert.match(splash, /Reading is free, and an account costs nothing/);
+  assert.match(splash, /Signing in creates your account\. It is free, with no card\./);
 });

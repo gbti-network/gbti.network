@@ -188,7 +188,7 @@ export async function saveDraft(ctx, { type, input, body, path, scope, skillFile
   if (house) await requireSuperadminForHouse(ctx);
   const membership = await membershipOf(ctx);
   if (membership !== 'unknown' && !canStageDrafts(membership)) {
-    throw new OperationError('forbidden', 'Saving drafts requires an active trial or paid membership.', { membership });
+    throw new OperationError('forbidden', 'Saving drafts is for members of the network.', { membership });
   }
   let built;
   try {
@@ -382,7 +382,7 @@ export async function publishDraft(ctx, { type, slug, title, store, path, review
   }
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError('membership-required', 'Publishing on gbti.network requires a paid membership. Your draft is saved privately. Upgrade to a paid membership at https://gbti.network, then publish it.', { membership });
+    throw new OperationError('membership-required', 'Publishing on gbti.network is for members of the network. Your draft is saved privately.', { membership });
   }
   const opts = { token: ctx.store?.get?.('githubToken'), signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch };
   const { drafts: recs } = await workerListDrafts(opts);
@@ -436,7 +436,7 @@ export async function decryptMemberAsset(ctx, { encPath } = {}) {
     return { text };
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError('membership-required', 'This content is for paid members. Upgrade at https://gbti.network to unlock.');
+      throw new OperationError('membership-required', 'This content is for members of the network.');
     }
     throw new OperationError('decrypt-failed', err?.message || 'could not decrypt the asset');
   }

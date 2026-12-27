@@ -15,8 +15,8 @@ export function phaseLabel(membership, { couponUntil = null, now = Date.now() } 
       const end = until.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
       return {
         phase: 'coupon',
-        title: 'Your free membership period is active',
-        body: `Your coupon covers full membership through ${end}: your profile, posts, projects, and prompts publish under your name. No card is on file and nothing bills automatically.`,
+        title: 'You are a member',
+        body: `Your access is open through ${end}: your profile, posts, projects, and prompts publish under your name. No card is on file and nothing bills automatically.`,
         upgrade: false,
         until: until.toISOString(),
       };
@@ -24,9 +24,9 @@ export function phaseLabel(membership, { couponUntil = null, now = Date.now() } 
   }
   switch (membership) {
     case 'paid':
-      return { phase: 'paid', title: 'You are a paid member', body: 'Your profile, posts, projects, and prompts publish under your name. Welcome to the co-op.', upgrade: false };
+      return { phase: 'paid', title: 'You are a member', body: 'Your profile, posts, projects, and prompts publish under your name. Welcome to the network.', upgrade: false };
     case 'trialing':
-      return { phase: 'trial', title: 'You are in your 90-day trial', body: 'Explore the community and save drafts privately now. Upgrade to a paid membership any time to publish under your name.', upgrade: true };
+      return { phase: 'trial', title: 'Welcome to GBTI Network', body: 'Explore the community and save drafts privately. Publishing is for members of the network.', upgrade: false };
     default:
       // unknown / unreachable oracle, or a status that should not reach this view: a neutral welcome, no claim.
       return { phase: 'neutral', title: 'Welcome to GBTI Network', body: 'You are set up to author and publish through the co-op.', upgrade: false };

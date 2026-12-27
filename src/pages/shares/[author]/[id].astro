@@ -145,7 +145,7 @@ if (cover && cover.author === d.author && cover.id === d.id) {
           where the link opens); without one, a plain notice. Neither carries the link. */}
       {locked && (d.encryptedBody
         ? <div class="share-locked-wrap"><LockedBody encPath={d.encryptedBody} kind="share" label="Members-only link" readerPath={slug} readerType="share" /></div>
-        : <div class="share-locked"><p class="sl-title">Members-only link</p><p class="sl-sub">This link was shared with GBTI Network members. <a href="/membership/">Become a member</a> to open it.</p></div>)}
+        : <div class="share-locked"><p class="sl-title">Members-only link</p><p class="sl-sub">This link was shared with GBTI Network members. <button type="button" class="link" data-signin>Sign in</button> if you are one.</p></div>)}
 
       {body && (
         <article class:list={['card', 'share-member-note', isNetworkAuthor(d.author) && 'share-member-note--house']} style="padding:24px;margin-top:26px">
@@ -177,7 +177,7 @@ if (cover && cover.author === d.author && cover.id === d.id) {
     </article>
 
     {/* The member discussion: share comments are members-only + encrypted (SOW-044), so the thread
-        renders locked placeholders for visitors with the become-a-member nudge, and upgrades in the
+        renders locked placeholders for visitors with a sign-in link, and upgrades in the
         extension for members. */}
     {!locked && <Comments targetType="share" targetSlug={slug} author={d.author} wide={true} />}
     {/* sow-435 (owner, 2026-09-30): the homepage's extension banner, right under the discussion. Inline, so it sits in

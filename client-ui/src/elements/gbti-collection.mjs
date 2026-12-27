@@ -69,7 +69,7 @@ class GbtiCollection extends GbtiElement {
   }
 
   async _toggleOpen() {
-    if (!this.client) { window.location.href = '/membership/'; return; }
+    if (!this.client) { window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`; return; }
     this._open = !this._open;
     if (this._open) {
       this.render();
@@ -99,7 +99,7 @@ class GbtiCollection extends GbtiElement {
       noteActivity(this.client, a); // sow-316: the freshest snapshot for every other control on the page
       this._collections = a?.collections || [];
     } catch (err) {
-      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') { window.location.href = '/membership/'; return; }
+      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') { window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`; return; }
       this._collections = [];
     }
     this.render();
@@ -133,7 +133,7 @@ class GbtiCollection extends GbtiElement {
       this._collections = res?.activity?.collections || this._collections;
       if (res?.activity) noteActivity(this.client, res.activity); // sow-316
     } catch (err) {
-      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') { window.location.href = '/membership/'; return; }
+      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') { window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`; return; }
     }
     this._busy = false; this.render();
   }
@@ -153,7 +153,7 @@ class GbtiCollection extends GbtiElement {
       if (res?.activity) noteActivity(this.client, res.activity); // sow-316
       }
     } catch (err) {
-      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') { window.location.href = '/membership/'; return; }
+      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') { window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`; return; }
     }
     this._busy = false; this.render();
   }

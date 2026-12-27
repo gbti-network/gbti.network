@@ -48,7 +48,7 @@ const isExtensionHost = () => typeof chrome !== 'undefined' && Boolean(chrome.ru
 
 // SOW-052: the overview tiles — each is a section of the WorkBench. `count` is filled from the loaded data;
 // `href` deep-links (the workbench rail + the element both honor #tab=). Settings/Admin are separate pages.
-const MEMBERSHIP_LABEL = { paid: 'Paid member', trial: 'Trial', trialing: 'Trial', expired: 'Expired', cancelled: 'Cancelled', none: 'Not a member', banned: 'Suspended', unknown: 'Not signed in' };
+const MEMBERSHIP_LABEL = { paid: 'Member', trial: 'Free account', trialing: 'Free account', expired: 'Ended', cancelled: 'Ended', none: 'Free account', banned: 'Suspended', unknown: 'Not signed in' };
 
 class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
   connectedCallback() {
@@ -520,7 +520,7 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
     const tb = trialBanner(ov.membership, this._authoring()); // the copy decisions live in workspace-core
     const trialHtml = !tb ? ''
       : `<div class="ov-trial"><div><b>${esc(tb.headline)}</b><br/><span>${esc(tb.body)}</span></div>`
-        + `<a class="ov-up" href="${esc(tb.ctaHref)}" target="_blank" rel="noopener">${esc(tb.ctaLabel)}</a></div>`;
+        + (tb.ctaHref ? `<a class="ov-up" href="${esc(tb.ctaHref)}" target="_blank" rel="noopener">${esc(tb.ctaLabel)}</a>` : '') + '</div>';
     const att = this._role() !== 'superadmin' ? '' : '<h3 class="ov-h3">Pull requests</h3>' + (ov.attention.length // sow-404: a superadmin's alone
       ? `<ul class="ov-att">${ov.attention.map((a) => `<li><span class="tag ${esc(a.tone)}">${esc(a.label)}</span> <a href="${esc(a.url || '#')}" target="_blank" rel="noopener">${esc(a.title)}</a></li>`).join('')}</ul>`
       : `<p class="muted">No pull requests need your attention.</p>`);
@@ -548,7 +548,7 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
     const pub = label === 'Published' ? ''
       : paid
         ? `<button class="btn" data-drow-publish="${i}" type="button">Publish</button>`
-        : `<a class="btn" href="https://gbti.network/membership/" target="_blank" rel="noopener" title="Publishing requires a paid membership">Upgrade to publish</a>`;
+        : '<span class="muted">Publishing is for members</span>';
     // sow-194: a repo draft is committed to the network; discarding it is a delete request, not a from-here
     // action, so omit the Discard control rather than surface one that always fails.
     const discard = isRepo ? '' : `<button class="btn" data-drow-discard="${i}" type="button">Discard</button>`;

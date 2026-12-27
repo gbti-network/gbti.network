@@ -62,6 +62,10 @@
 /membership/ / 301
 /revenue-model / 301
 /revenue-model/ / 301
+/home/v1 / 301
+/home/v1/ / 301
+/codeable-invite/v1 /codeable-invite/ 301
+/codeable-invite/v1/ /codeable-invite/ 301
 /hire/ /contact/ 301
 /hire/wordpress-developers/ /contact/ 301
 /hire/minecraft-developers/ /contact/ 301

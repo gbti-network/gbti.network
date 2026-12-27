@@ -108,7 +108,7 @@ export async function whoami(ctx) {
     ...s,
     canPublish: null,
     canStageDrafts: null,
-    note: 'Your membership could not be read just now. Go ahead and try the action: the server checks it and refuses clearly if a paid membership is needed.',
+    note: 'Your membership could not be read just now. Go ahead and try the action: the server checks it and refuses clearly if the action is for members only.',
   };
 }
 

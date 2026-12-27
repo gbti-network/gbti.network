@@ -21,8 +21,8 @@ import { browserStorage } from '../storage.mjs'; // sow-347
 const SITE = 'https://gbti.network';
 
 const STATUS_LABEL = {
-  paid: 'Paid member', trialing: 'Free trial', trial: 'Free trial', expired: 'Trial expired',
-  cancelled: 'Cancelled', none: 'Not a member', banned: 'Suspended', unknown: 'Unknown',
+  paid: 'Member', trialing: 'Free account', trial: 'Free account', expired: 'Ended',
+  cancelled: 'Ended', none: 'Free account', banned: 'Suspended', unknown: 'Unknown',
 };
 
 // Turn a free-typed role into the slug convention the schema + public render use (mcp-developer). Skills stay free.
@@ -201,7 +201,7 @@ class GbtiProfileEditor extends GbtiElement {
     this._maybeLoad();
     if (!this.client) { this.set(this.css(CSS) + `<div class="nudge">Sign in to edit your profile.</div>`); return; }
     if (!this._loaded) { this.set(this.css(CSS) + `<section class="sec"><div class="sec-h"><p style="margin:0">Loading your profile…</p></div></section>`); return; }
-    if (!this._signedIn) { this.set(this.css(CSS) + `<div class="nudge">Sign in to edit your profile. <a href="${SITE}/membership/">Become a member</a>.</div>`); return; }
+    if (!this._signedIn) { this.set(this.css(CSS) + `<div class="nudge"><a href="${SITE}/login/">Sign in</a> to edit your profile.</div>`); return; }
     if (this._readState === 'failed') {
       this.set(this.css(CSS) + `<section class="sec" data-read-failed><div class="sec-h"><h3>Profile</h3><p>Your profile could not be read just now, so it cannot be edited safely. Reload the page to try again.</p></div></section>`);
       return;
@@ -317,7 +317,7 @@ class GbtiProfileEditor extends GbtiElement {
     const label = this._saving ? 'Saving…' : (this._paid ? 'Publish profile' : 'Save privately');
     const note = this._paid
       ? 'Publishing updates your public profile on gbti.network within a couple of minutes.'
-      : 'Publishing your profile needs a paid membership. Your changes save privately and publish when you upgrade.';
+      : 'Publishing a profile is for members of the network. Your changes save privately.';
     return `<div class="savebar">
       <button class="save" type="button" data-save ${this._saving ? 'disabled' : ''}>${label}</button>
       <span class="note">${esc(note)}</span>
@@ -419,7 +419,7 @@ class GbtiProfileEditor extends GbtiElement {
         published = true;
       } else {
         await this.client.saveDraft({ type: 'profile', input, body, path });
-        this._msg = 'Saved privately. Upgrade to a paid membership to publish it.'; this._msgKind = 'ok';
+        this._msg = 'Saved privately. Publishing a profile is for members of the network.'; this._msgKind = 'ok';
       }
       // Optimistic: treat the saved model as the current profile (the app reflects it now; the site rebuilds later).
       this._fm = { ...input };

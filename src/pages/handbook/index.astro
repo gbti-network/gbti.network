@@ -1,27 +1,15 @@
 ---
 // The Member Handbook: one canonical, searchable reference for how the network works, with a sticky
 // section sidebar (scrollspy) and client-side search (the ProjectDirectory filter idiom: vanilla JS,
-// substring match over block text, show/hide + per-section counts). Site-owned copy, hand-authored like
-// membership.astro / revenue-model.astro; every number imports from src/lib/membership.ts so the page
-// can never drift from the real config. Honest-status rules apply: only live capabilities are stated as
+// substring match over block text, show/hide + per-section counts). Site-owned copy, hand-authored. sow-510: GBTI
+// sells no memberships and the revenue share is off, so no section states a plan, a price or an earning. Honest-status rules apply: only live capabilities are stated as
 // live (Discord syndication live, socials building, Substack manual; member-only content is obfuscation
 // for perks, not secrecy).
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { tierDisplay } from '../../lib/tiers'; // sow-316
-import {
-  TRIAL_DAYS_SITE,
-  FIRST_TOUCH_PCT,
-  LAST_TOUCH_PCT,
-  COLLAB_POOL_PCT,
-  INVITE_PCT,
-  PLATFORM_RETAINED_PCT,
-  HOLD_DAYS,
-} from '../../lib/membership';
 
 const sections = [
   { id: 'onboarding', label: 'Onboarding' },
   { id: 'syndication', label: 'Syndication Model' },
-  { id: 'revenue', label: 'Revenue Model' },
   { id: 'publishing', label: 'Publishing & Workbench' },
   { id: 'framework', label: 'The Technical Framework' },
   { id: 'data', label: 'Where Your Data Lives' },
@@ -33,7 +21,7 @@ const sections = [
 
 <BaseLayout
   title="Member Handbook"
-  description="The canonical reference for GBTI Network members: onboarding, syndication, the revenue model, publishing and the workbench, the technical framework, Discord, and your member profile."
+  description="The canonical reference for GBTI Network members: onboarding, syndication, publishing and the workbench, the technical framework, Discord, and your member profile."
 >
   <main class="hb-wrap">
     <header class="hb-head">
@@ -68,26 +56,22 @@ const sections = [
             the page, nothing is installed, and you do not fork anything.</p></div>
           <div class="blk" data-blk><p>A free account is enough to read the network and to keep track of
             what you find. No card is requested and nothing is billed.</p></div>
-          {/* sow-323: ONE paid plan since 2026-09-12, so this is three levels rather than four, and
-              publishing sits inside the paid membership instead of a second tier above it. The label resolves
-              from the tier registry, so a rename lands here without an edit. */}
           <div class="blk" data-blk><p>Access comes in three levels. Signed out, you can browse the public
             site. <strong>Free</strong> (signed in with any GitHub account, no card) adds the reading
             perks: follow the news feed, save favorites, build collections, follow members and topics.
-            <strong>{tierDisplay('member')?.label ?? 'Network Supporter'}</strong> adds commenting across the
-            network, the full Discord community, member-only content, the member Shares stream, and
-            publishing your own articles, projects, and prompts. Published work is live when you publish it,
-            public by default or for members only if you choose. The
-            <a href="/membership/">membership page</a> has pricing and the complete comparison.</p></div>
+            <strong>Members</strong> also comment across the
+            network, join the Discord community, read member-only content and the member Shares stream, and
+            publish their own articles, projects, and prompts. Published work is live when it is published,
+            public by default or for members only if the author chooses.</p></div>
           <div class="blk" data-blk><p>The <a href="/extension/">browser extension</a> is optional. It
             adds a new tab feed, a reader that keeps you inside the extension while you browse, and a quick way
             to post a share. Add it if you want those. Skip it and the website does
             everything, including editing and publishing your own work.</p></div>
-          {/* sow-356: the Discord server is for paying members (owner, 2026-09-17). Telling every reader to
+          {/* sow-356: the Discord server is for members (owner, 2026-09-17). Telling every reader to
               join it first sent free accounts to a connect button that now refuses them. */}
           <div class="blk" data-blk><p>Start by following a few members. Following is what builds your feed,
-            because the feed is assembled from what the members you follow publish. Once your membership is
-            paid, connect Discord as well: your server invite is minted on demand.</p></div>
+            because the feed is assembled from what the members you follow publish. If you are a
+            member, connect Discord as well: your server invite is minted on demand.</p></div>
         </section>
 
         <!-- 2. SYNDICATION MODEL -->
@@ -112,32 +96,6 @@ const sections = [
             structurally incapable of carrying a gated body.</p></div>
         </section>
 
-        <!-- 3. REVENUE MODEL -->
-        <section class="hb-sec" id="revenue" data-sec>
-          <h2>Revenue Model</h2>
-          <div class="blk" data-blk><p>When a
-            visitor becomes a paid member, the content that brought them in shares the revenue:</p>
-            <ul>
-              <li><strong>{FIRST_TOUCH_PCT} first touch</strong>: the author of the earliest member item
-                in the visitor's journey.</li>
-              <li><strong>{LAST_TOUCH_PCT} last touch</strong>: the author of the final item before they
-                joined.</li>
-              <li><strong>{COLLAB_POOL_PCT} collaboration pool</strong>: shared equally by members whose
-                comments or accepted contributions live on those two items.</li>
-              <li><strong>{PLATFORM_RETAINED_PCT} platform</strong>: keeps the network running.</li>
-            </ul></div>
-          <div class="blk" data-blk><p>A separate invite lane pays a flat {INVITE_PCT} lifetime commission
-            on anyone who joins through your personal invite link, funded from the platform share so
-            content earnings are never diluted. No double dip: if you already earn a content share on a
-            conversion, you take the larger of the two, not both.</p></div>
-          <div class="blk" data-blk><p>Attribution uses a 90 day window, splits freeze at conversion, and
-            payouts settle after a {HOLD_DAYS} day hold (refunds and chargebacks come out first). Your
-            profile page counts as an entry point too: a visitor who lands on your profile and later joins
-            credits you without any special link. Payouts arrive via Stripe Connect.</p></div>
-          <div class="blk" data-blk><p>The full explainer, with the worked example, every rule, and the
-            FAQ, lives on the <a href="/revenue-model/">revenue model page</a>.</p></div>
-        </section>
-
         <!-- 4. PUBLISHING & WORKBENCH -->
         <section class="hb-sec" id="publishing" data-sec>
           <h2>Publishing &amp; Workbench</h2>
@@ -156,14 +114,13 @@ const sections = [
             tells GBTI who you are. Your drafts are held in your account, and publishing commits to a branch on
             the canonical repository through GBTI's own GitHub App. The website, the extension and the agent
             server all publish this way.</p></div>
-          {/* sow-323: publishing is no longer a tier above the membership. Every paid member publishes, and
+          {/* sow-323: every member publishes, and
               editorial review is retired (owner, 2026-10-16): what a member publishes is live when they publish it. */}
-          <div class="blk" data-blk><p>Publishing is included in the paid membership. On a free account you can
-            write and keep drafts, and nothing you stage reaches the public repository until you join. When
-            you do, your staged drafts are there waiting to publish.</p></div>
+          <div class="blk" data-blk><p>Publishing is for members. Drafts are private to your account, and nothing you
+            stage reaches the public repository until you publish it.</p></div>
           <div class="blk" data-blk><p>What you publish goes live once the site rebuilds, about 2 to 3 minutes
             after you publish. Public is the default, and you can keep any piece for members only instead.
-            The full explanation of how the content platform works, the revenue program included, is at
+            The full explanation of how the content platform works is at
             <a href="/submit-content/">/submit-content/</a>.</p></div>
           <div class="blk" data-blk><p>Each member edits only their own work. A change to someone else's
             folder is held, and a superadmin decides whether it goes live.</p></div>
@@ -181,10 +138,9 @@ const sections = [
             repository is the database</strong>; the static site is its published read view; your
             workbench is your own authoring node. Content syncs through membership-gated pull requests.
             There is no separate application database.</p></div>
-          <div class="blk" data-blk><p><strong>Stripe is the only registry.</strong> Your GitHub id keys a
-            Stripe customer; membership status is derived from it (an active subscription means paid, a
-            card-less customer inside {TRIAL_DAYS_SITE} days means trial). Every membership check fails
-            closed: on any doubt, the system treats an account as not paid rather than guessing.</p></div>
+          <div class="blk" data-blk><p><strong>Membership is checked on the server.</strong> Your GitHub id
+            identifies your account, and every membership check fails closed: on any doubt, the system treats an
+            account as not a member rather than guessing.</p></div>
           <div class="blk" data-blk><p>The site builds with Astro and deploys to Cloudflare Pages; one
             Cloudflare Worker handles signup, membership checks, and member-content encryption. The
             merge gate and the daily reconcile run as GitHub Actions. Nothing is always-on, and hosting
@@ -233,11 +189,11 @@ const sections = [
             with AES-256-GCM into an envelope file, and only that ciphertext is committed to the public
             repository. The encryption key never leaves the membership service: your client sends ciphertext
             up to decrypt (reading) or plaintext up to encrypt (publishing), and the service answers only a
-            caller whose membership checks out as paid. The key is never in the page, the extension, or the
+            caller who is a member. The key is never in the page, the extension, or the
             repository.</p></div>
           <div class="blk" data-blk><p>Three gating modes cover the shapes member-only content takes: a
             whole item with no public page, a whole item with a public teaser stub (a locked card with a
-            join prompt), or a public item with one members-only section. The page ships a locked placeholder
+            sign-in link), or a public item with one members-only section. The page ships a locked placeholder
             either way, and it unlocks in place once you are signed in as a member. The website does this
             itself, and so does the extension.</p></div>
           <div class="blk" data-blk><p>Two guarantees hold at build time: gated plaintext never reaches the
@@ -255,10 +211,9 @@ const sections = [
         <!-- 8. DISCORD COMMUNITY -->
         <section class="hb-sec" id="discord" data-sec>
           <h2>Discord Community</h2>
-          <div class="blk" data-blk><p>The community is the project. The Discord guild runs on three
-            roles, exactly one per member, swapped automatically as your status changes: <strong>Member</strong>
-            (paid, full access), <strong>Trial</strong> (read along while you evaluate), and
-            <strong>Locked</strong> (lapsed or banned; you stay in the guild but the gated channels close).
+          <div class="blk" data-blk><p>The community is the project. The Discord guild sets
+            your role automatically as your status changes: <strong>Member</strong> (full access) or
+            <strong>Locked</strong> (you stay in the guild but the gated channels close).
             Nobody is ever kicked by the system.</p></div>
           <div class="blk" data-blk><p>The weekly two hour shop-talk session anchors the community: project
             development, publishing, business progress, technical decisions, and member coaching.</p></div>
@@ -279,17 +234,14 @@ const sections = [
             <a href="/workbench/#tab=profile">WorkBench</a>, or use the Edit profile link on your own profile
             page, which opens that tab. Your <a href="/account/">account page</a> reaches the WorkBench through
             My Workbench, and in the extension Edit profile opens the same tab on the website. It
-            publishes through the same pull request flow, and publishing a profile is included in the paid
-            membership; during a trial your changes are saved privately until you upgrade. A profile is public
+            publishes through the same pull request flow, and publishing a profile is for members. Without
+            a membership, your changes are saved privately. A profile is public
             as soon as the pull request merges.</p></div>
           <div class="blk" data-blk><p>Fields you control: display name, headline, avatar (defaults to
             your GitHub avatar), a bio, specialties and skills, social links, a for-hire flag, and
             <code>directory: true</code> to opt in to the <a href="/members/">member directory</a>.
             Fields the system controls: your tier, your join date, and the author identity, which is
             always forced to the signed-in account.</p></div>
-          <div class="blk" data-blk><p>Your profile page at <code>/members/&lt;username&gt;/</code> also
-            works as a revenue attribution entry point. A visitor who lands on your profile and later
-            becomes a member credits you in the revenue split, no special link required.</p></div>
         </section>
       </div>
     </div>

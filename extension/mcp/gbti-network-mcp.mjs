@@ -18703,7 +18703,7 @@ async function whoami(ctx2) {
     ...s,
     canPublish: null,
     canStageDrafts: null,
-    note: "Your membership could not be read just now. Go ahead and try the action: the server checks it and refuses clearly if a paid membership is needed."
+    note: "Your membership could not be read just now. Go ahead and try the action: the server checks it and refuses clearly if the action is for members only."
   };
 }
 async function membershipOf(ctx2) {
@@ -20586,7 +20586,7 @@ async function setOwnContentStatus(ctx2, { path: rel, status, acceptance } = {})
   }
   const membership = await membershipOf(ctx2);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Changing a published item requires a paid membership.", { membership });
+    throw new OperationError("membership-required", "Changing a published item is for members of the network.", { membership });
   }
   const text = await ctx2.reader?.readFile?.(rel);
   if (text == null) throw new OperationError("not-found", `no such file: ${rel}`);
@@ -20606,7 +20606,7 @@ async function publish(ctx2, { type, input, body, title, authorNote, path: path5
   if (isBlockedFromPublishing(membership)) {
     throw new OperationError(
       "membership-required",
-      "Publishing on gbti.network requires a paid membership. Save it as a draft to keep it privately, then upgrade at https://gbti.network and publish it.",
+      "Publishing on gbti.network is for members of the network. Save it as a draft to keep it privately.",
       { membership }
     );
   }
@@ -20682,7 +20682,7 @@ async function publish(ctx2, { type, input, body, title, authorNote, path: path5
   }
   const token = ctx2.store?.get?.("githubToken");
   const encrypt = (plaintext, assetId) => encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch });
-  const lockedNudge = (err) => err instanceof MemberContentLockedError ? new OperationError("membership-required", "Publishing member-only content requires a paid membership. Your draft is saved; upgrade at https://gbti.network and publish.", { membership }) : err;
+  const lockedNudge = (err) => err instanceof MemberContentLockedError ? new OperationError("membership-required", "Publishing member-only content is for members of the network. Your draft is saved.", { membership }) : err;
   let skillPlan;
   try {
     skillPlan = await skillFilesForPublish({
@@ -20989,7 +20989,7 @@ async function saveDraft(ctx2, { type, input, body, path: path5, scope, skillFil
   if (house) await requireSuperadminForHouse(ctx2);
   const membership = await membershipOf(ctx2);
   if (membership !== "unknown" && !canStageDrafts(membership)) {
-    throw new OperationError("forbidden", "Saving drafts requires an active trial or paid membership.", { membership });
+    throw new OperationError("forbidden", "Saving drafts is for members of the network.", { membership });
   }
   let built;
   try {
@@ -21194,7 +21194,7 @@ async function publishDraft(ctx2, { type, slug, title, store, path: path5, revie
   }
   const membership = await membershipOf(ctx2);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Publishing on gbti.network requires a paid membership. Your draft is saved privately. Upgrade to a paid membership at https://gbti.network, then publish it.", { membership });
+    throw new OperationError("membership-required", "Publishing on gbti.network is for members of the network. Your draft is saved privately.", { membership });
   }
   const opts = { token: ctx2.store?.get?.("githubToken"), signupBase: SIGNUP_BASE, fetch: ctx2.fetch ?? globalThis.fetch };
   const { drafts: recs } = await workerListDrafts(opts);
@@ -21244,7 +21244,7 @@ async function decryptMemberAsset(ctx2, { encPath } = {}) {
     return { text };
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "This content is for paid members. Upgrade at https://gbti.network to unlock.");
+      throw new OperationError("membership-required", "This content is for members of the network.");
     }
     throw new OperationError("decrypt-failed", err?.message || "could not decrypt the asset");
   }
@@ -21423,7 +21423,7 @@ async function publishShare(ctx2, { input = {}, body = "", removeEnc = null, tit
   const owner = typeof authorTarget === "string" && /^[a-z0-9][a-z0-9-]*$/i.test(authorTarget) ? authorTarget.toLowerCase() : id.username;
   const membership = await membershipOf(ctx2);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Posting Shares on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to post your Share.", { membership });
+    throw new OperationError("membership-required", "Posting Shares on gbti.network is for members of the network.", { membership });
   }
   const createdAt = input.createdAt ?? (ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString());
   const id_ = input.id ?? shareId(createdAt, input.title);
@@ -21441,7 +21441,7 @@ async function publishShare(ctx2, { input = {}, body = "", removeEnc = null, tit
     plan = await planMemberFiles({ built, body, encrypt });
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "Publishing a members-only Share requires a paid membership. Upgrade at https://gbti.network.", { membership });
+      throw new OperationError("membership-required", "Publishing a members-only Share is for members of the network.", { membership });
     }
     throw err;
   }
@@ -21461,7 +21461,7 @@ async function planAndPublishComment(ctx2, built, body, { title, removeEnc = nul
     plan = await planMemberFiles({ built, body, encrypt });
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "Posting a members-only comment requires a paid membership. Upgrade at https://gbti.network.");
+      throw new OperationError("membership-required", "Posting a members-only comment is for members of the network.");
     }
     throw err;
   }
@@ -21474,7 +21474,7 @@ async function publishComment(ctx2, { targetType, targetSlug, body, authorNote, 
   const id = requireIdentity(ctx2);
   const membership = await membershipOf(ctx2);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Commenting on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to join the conversation.", { membership });
+    throw new OperationError("membership-required", "Commenting on gbti.network is for members of the network.", { membership });
   }
   const createdAt = ctx2.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
   const cid = commentId(createdAt, commentSuffix());
@@ -21517,7 +21517,7 @@ async function editComment(ctx2, { id, body, authorNote, visibility } = {}) {
   if (!id || typeof id !== "string") throw new OperationError("bad-request", "a comment id is required");
   const membership = await membershipOf(ctx2);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Editing a comment on gbti.network requires a paid membership. Upgrade at https://gbti.network.", { membership });
+    throw new OperationError("membership-required", "Editing a comment on gbti.network is for members of the network.", { membership });
   }
   const existing = await ctx2.reader.get(idn.username, `members/${idn.username}/comments/${id}.md`);
   if (!existing) throw new OperationError("not-found", "no such comment in your folder");
@@ -21686,7 +21686,7 @@ function communityOpError(e) {
   if (!(e instanceof CommunityClientError)) return e;
   const s = e.status;
   if (s === 401) return new OperationError("not-authenticated", "Sign in first (call login).");
-  if (s === 403 && /paid membership/i.test(e.message)) return new OperationError("membership-required", "Community is for paid members.");
+  if (s === 403 && /paid membership/i.test(e.message)) return new OperationError("membership-required", "Community is for members of the network.");
   if (s === 403) return new OperationError("forbidden", e.message);
   if (s === 404) return new OperationError("not-found", "That entry or post was not found, or it is not shared with you.");
   if (s === 409) return new OperationError("conflict", e.message);
@@ -22415,7 +22415,7 @@ var RAW_HTML_TAGS = Object.freeze(["details", "summary", "kbd", "sub", "sup", "d
 var WRITING_RULES = Object.freeze([
   {
     name: "members-only section",
-    rule: `A line holding only ${MEMBER_MARKER} splits the body. On a public item, everything after it is for paid members: the published page shows a locked panel in its place, and the section never reaches the repository or a cross-post as readable text. On an item whose visibility is "members", the part before it stays public as a teaser and the rest is locked. Use it once per body. Without it, a public item is entirely public and a members item is entirely locked. Everything after the marker, headings included, is locked and left out of the list of contents, so put a ## heading above the marker when readers should see what the locked part is about. Keep footnote lines in the same part as their citations. visibility is an input of add_post, add_product and add_prompt, public when left out.`
+    rule: `A line holding only ${MEMBER_MARKER} splits the body. On a public item, everything after it is for members: the published page shows a locked panel in its place, and the section never reaches the repository or a cross-post as readable text. On an item whose visibility is "members", the part before it stays public as a teaser and the rest is locked. Use it once per body. Without it, a public item is entirely public and a members item is entirely locked. Everything after the marker, headings included, is locked and left out of the list of contents, so put a ## heading above the marker when readers should see what the locked part is about. Keep footnote lines in the same part as their citations. visibility is an input of add_post, add_product and add_prompt, public when left out.`
   },
   {
     name: "headings",
@@ -22574,7 +22574,7 @@ var IMAGES_PARAM = {
   items: { type: "object", properties: { name: { type: "string" }, path: { type: "string" }, dataBase64: { type: "string" } }, required: ["name"], additionalProperties: false }
 };
 var fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
-var MEMBERS_SECTION_SENTENCE = ` To lock only part of a public body for paid members, put ${MEMBER_MARKER} on its own line before that part (list_components, rules).`;
+var MEMBERS_SECTION_SENTENCE = ` To lock only part of a public body for members, put ${MEMBER_MARKER} on its own line before that part (list_components, rules).`;
 var AUTHOR_NOTE_SENTENCE = " Optional `authorNote` (markdown): your from-the-author note, published as your public intro comment in the same pull request, and kept with a draft until it is published.";
 var COMMENT_TARGET = { type: "string", enum: ["post", "project", "prompt", "share", "news"] };
 var PATH_PARAM = { type: "string", description: "The repo path of the EXISTING item you are editing (members/<you>/<type>s/<slug>/index.md). Pass it whenever the item already exists: it preserves publishedAt, carries redirectFrom, and makes a changed slug a rename rather than a duplicate." };
@@ -22893,7 +22893,7 @@ var TOOLS = [
   },
   {
     name: "set_community_access",
-    description: 'SUPERADMIN ONLY. Decide who can see a Community entry: mode "all" (every paid member) or "chosen" with members (GBTI names or GitHub ids). Someone removed stops seeing the entry at once; what they posted stays for the others.',
+    description: 'SUPERADMIN ONLY. Decide who can see a Community entry: mode "all" (every member) or "chosen" with members (GBTI names or GitHub ids). Someone removed stops seeing the entry at once; what they posted stays for the others.',
     inputSchema: obj({ id: { type: "string" }, mode: { type: "string", enum: ["all", "chosen"] }, members: { type: "array", items: { type: "string" } } }, ["id", "mode"]),
     handler: (ctx2, args) => setCommunityAccessOp(ctx2, args ?? {})
   },
@@ -22993,7 +22993,7 @@ var SERVER_INSTRUCTIONS = [
   "GBTI Network: draft, check and publish your articles, projects and prompts on gbti.network.",
   "Before you write or edit a body, call list_components (every block and markdown feature the site renders, with its exact syntax, an example, and the writing rules) and list_fields (the fields of each content type). Use those blocks by name; a fence with any other name shows as plain code.",
   `Send images in the images argument of add_post, add_product or add_prompt. Articles, projects and prompts publish in four steps: run validate_content and save a draft (status "draft" or "published"), give the author the previewUrl it returns, wait for them to review it and press Accept on that page while signed in on gbti.network, then call publish_draft. check_draft lists the conditions still to meet and whether the author has accepted; any change after acceptance needs a new acceptance. You cannot accept on the author's behalf.`,
-  "Publishing needs an active paid membership: check whoami first. After publish_draft, check pr_status before saying an item is live."
+  "Publishing is for members of the network: check whoami first. After publish_draft, check pr_status before saying an item is live."
 ].join("\n");
 async function dispatch(message, ctx2) {
   const { id, method, params } = message ?? {};

@@ -240,7 +240,7 @@ test('sow-360: a free account is not told a membership it never had has lapsed',
   const c = lockedAccountCopy('none');
   assert.equal(c.kind, 'join');
   assert.doesNotMatch(c.heading + ' ' + c.body, /lapsed|ended|renew/i, 'nothing to renew and nothing lost');
-  assert.equal(c.cta.label, 'See what membership includes');
+  assert.equal(c.cta, null, 'sow-510: there is nothing to sell');
 });
 
 test('sow-360: a lapsed member is told their published work is still live', () => {
@@ -249,7 +249,8 @@ test('sow-360: a lapsed member is told their published work is still live', () =
     const c = lockedAccountCopy(m);
     assert.equal(c.kind, 'renew', m);
     assert.match(c.body, /still live/i, m);
-    assert.equal(c.cta.label, 'Renew membership', m);
+    assert.equal(c.cta, null, m);
+    assert.doesNotMatch(`${c.heading} ${c.body} ${c.short}`, /renew/i, `${m}: nothing can be renewed (sow-510)`);
   }
 });
 
@@ -266,7 +267,7 @@ test('sow-360: the copy NEVER sells a free perk as something joining unlocks', (
   // anyway ("Join GBTI to save, follow, unlock member-only content, and publish"), which is what this catches.
   assert.ok(canFollow('none') && canSave('none'), 'a free account really does get these, or this guard is moot');
   const join = lockedAccountCopy('none');
-  const sold = `${join.heading} ${join.short} ${join.cta.label}`;
+  const sold = `${join.heading} ${join.short}`;
   for (const perk of ['save', 'saving', 'follow', 'following', 'collect']) {
     assert.doesNotMatch(sold, new RegExp(perk, 'i'), `the join pitch must not offer "${perk}", which is already free`);
   }

@@ -22,16 +22,17 @@ export const DIGEST_CONFIG_KV_KEY = 'digest:config';
 /**
  * The pitch copy that ships in the renderer today, reproduced here as the fail-safe.
  *
- * `{plan}` IS A BINDING, NOT A WORD. sow-323 collapsed the two paid plans and the copy names the plan by
- * binding to the tier table rather than spelling it, so a rename cannot leave a stale name in the mail. The
- * renderer substitutes it. A superadmin who deletes the token gets a warning (see ctaWarnings) rather than a
- * refusal, because the owner ruled on 2026-09-19 that these limits warn and do not block.
+ * sow-510 (owner, 2026-12-27): it sells nothing. The old text pitched a plan and what a membership includes; GBTI
+ * sells no memberships, so the block now points at submitting work.
+ *
+ * `{plan}` IS A BINDING, NOT A WORD. Copy a superadmin types may still name the tier through it, and the renderer
+ * substitutes it. The shipped text does not use it.
  */
 export const DEFAULT_CTA = Object.freeze({
   enabled: true,
-  body: 'A {plan} membership adds comments on any item, the members Discord, and publishing your own articles, projects and prompts, live on the site when you publish them.',
-  linkLabel: 'What membership includes',
-  linkUrl: '/membership/',
+  body: 'Made something other builders should see? The GBTI Network publishes projects, articles and prompts under the name of the person who made them.',
+  linkLabel: 'How to submit your work',
+  linkUrl: '/submit-content/',
 });
 
 /** Absent means OFF. Rendering an advertisement by accident is not a recoverable mistake. */

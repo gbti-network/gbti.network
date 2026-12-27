@@ -221,13 +221,14 @@ test('sow-204: with authoring OFF the banner stops claiming this host can author
 
   const on = trialBanner('trialing', true);
   assert.match(on.body, /save drafts privately now/, 'the website and npm hosts tell a trial member they can write here');
-  assert.equal(on.ctaHref, 'https://gbti.network/membership/');
+  assert.equal(on.ctaHref, null, 'sow-510: there is nothing to upgrade to');
+  assert.equal(on.ctaLabel, null);
 
   // The membership FACT is the same on both hosts; only the instruction differs. A banner that dropped the
-  // paid-only rule would be a friendlier lie.
+  // members-only rule would be a friendlier lie.
   for (const b of [on, off]) {
-    assert.match(b.body, /paid membership/, 'both variants must still say publishing requires a paid membership');
-    assert.equal(b.headline, 'You are on the free trial');
+    assert.match(b.body, /for members of the network/, 'both variants must still say who publishes');
+    assert.equal(b.headline, 'You can save drafts');
     // sow-274 Part 4: drafts are private records, so no variant may send a member to a fork.
     assert.doesNotMatch(b.body, /fork/i, `the banner still mentions a fork: ${b.body}`);
   }
@@ -235,7 +236,7 @@ test('sow-204: with authoring OFF the banner stops claiming this host can author
 
 test('sow-204: banner copy follows the writing conventions (no dashes, no contractions)', () => {
   for (const b of [trialBanner('trialing', true), trialBanner('trialing', false)]) {
-    for (const s of [b.headline, b.body, b.ctaLabel]) {
+    for (const s of [b.headline, b.body, b.ctaLabel].filter(Boolean)) {
       assert.doesNotMatch(s, /[–—]/, `em or en dash in user-facing copy: ${s}`);
       assert.doesNotMatch(s, /\b\w+'(t|s|re|ve|ll|d|m)\b/, `contraction in user-facing copy: ${s}`);
     }

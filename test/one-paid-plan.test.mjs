@@ -138,17 +138,13 @@ test('the audience control: every author chooses, a new item starts Public, and 
   assert.match(contentEditorSource(), /<div class="tt">Leave a public stub<\/div>/);
 });
 
-test('the Submit content page exists, is linked from the footer, and binds its numbers', () => {
+test('the Submit content page exists, is linked from the footer, and states no plan, price or earning', () => {
   const page = read('src/pages/submit-content/index.astro');
   assert.match(read('src/components/Footer.astro'), /\['Submit content', '\/submit-content\/'\]/);
-  assert.match(page, /\/revenue-model\//, 'it must link the full revenue breakdown, which the owner asked for');
-  // A page about money must not hardcode a rate: the member dashboard states the same numbers and disagreeing
-  // with it in public is worse than saying nothing.
-  for (const sym of ['FIRST_TOUCH_PCT', 'LAST_TOUCH_PCT', 'COLLAB_POOL_PCT', 'INVITE_PCT', 'HOLD_DAYS']) {
-    assert.match(page, new RegExp(`\\{${sym}\\}`), `${sym} must be bound, not written`);
-  }
-  assert.doesNotMatch(page, /\b(30|10|5|55|90)\s?%/, 'no percentage may be spelled out on this page');
-  assert.match(page, /tierDisplay\('member'\)/, 'the plan name comes from the registry');
+  // sow-510: it used to bind the plan name and the revenue splits, because a page about money must not hardcode
+  // them. GBTI sells no memberships and the revenue share is off, so the page is not about money any more.
+  assert.doesNotMatch(page, /\/revenue-model\/|\/membership\/|tierDisplay|_PCT\b|HOLD_DAYS/);
+  assert.doesNotMatch(page, /\$\d|\b(30|10|5|55|90)\s?%/, 'no price and no percentage');
 });
 
 test('CENSUS: the retired plan is not offered anywhere a visitor or ordinary member reads', () => {

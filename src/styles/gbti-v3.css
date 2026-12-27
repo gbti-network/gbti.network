@@ -369,13 +369,8 @@ section { position: relative; }
 .act-card { padding: 28px; display: flex; flex-direction: column; min-width: 0; }
 /* minmax(0,1fr) (not 1fr = minmax(auto,1fr)) lets the 18 heat tracks shrink below their min-content, so the
    card collapses to the viewport on mobile instead of flooring the grid track at ~766px (horizontal overflow). */
-.heat { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 5px; margin-top: 4px; }
-.heat span { aspect-ratio: 1/1; border-radius: 3px; background: var(--tint); }
-.heat .l1, .heat-legend .l1 { background: #bfe6d0; } .heat .l2, .heat-legend .l2 { background: #7fd0a3; } .heat .l3, .heat-legend .l3 { background: #44b378; } .heat .l4, .heat-legend .l4 { background: var(--green-600); }
-.heat-legend { display: flex; align-items: center; gap: 6px; margin-top: 14px; font-family: var(--f-mono); font-size: 11px; color: var(--fg-mute); }
-.heat-legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
 /* sow-206: the labeled, accurate GitHub-style commit contribution graph that replaced the bar chart on the
-   homepage (the .heat rules above stay for the archived /home/v1/ page). Real day cells, weeks as columns
+   homepage. Real day cells, weeks as columns
    (grid-auto-flow:column is the column-major fix), month + weekday labels, quartile colors. It FILLS the card
    width: the cells wrapper is width:100% with an inline aspect-ratio (weeks/7) + repeat(weeks,1fr) columns, so
    the 53-week year spans the container and every cell stays square and responsive. */

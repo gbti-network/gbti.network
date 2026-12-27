@@ -85,11 +85,11 @@ class GbtiSigninSplash extends GbtiElement {
       <div class="head">
         <span class="ic">${check}</span>
         <h2>Sign in to GBTI Network</h2>
-        <p>The developer co-op. Sign in with your GitHub account to publish articles, projects, and prompts, follow members, read the members-only news, and join the community.</p>
+        <p>Sign in with your GitHub account to follow members and topics, read the news, and save what you find.</p>
       </div>
       <div class="card">
         ${expired}${this._note ? `<p class="problem" role="alert">${esc(this._note)}</p>` : ''}${action}
-        <p class="note" style="margin-top:14px">New here? <a href="${SITE}/membership/" target="_blank" rel="noopener">Become a member</a>. Reading is free, and an account costs nothing.</p>
+        <p class="note" style="margin-top:14px">New here? Signing in creates your account. It is free, with no card.</p>
       </div></div>`);
     this.on('[data-auth-signin]', 'click', () => this.emit('gbti:signin-start', { method: 'web' }));
   }

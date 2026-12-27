@@ -33,14 +33,14 @@ const members = (await getCollection('profile'))
       <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt40">
         {members.map((p) => <MemberCard profile={p} />)}
         <a
-          href="/membership/"
+          href="/login/"
           class="card card-hover group grid place-items-center p-8 text-center"
           style="background:var(--ink);color:#fff;border-color:var(--ink)"
         >
           <div>
             <h2 class="h3" style="color:#fff">Join the Network</h2>
-            <p class="body-sm mt12" style="color:var(--on-dark-soft)">Become a member and get your profile, blog, projects, and prompts published.</p>
-            <span class="btn btn-primary mt16">Become a Member <svg class="ar" viewBox="0 0 24 24" width="18" height="18"><use href="#ico-arrow"/></svg></span>
+            <p class="body-sm mt12" style="color:var(--on-dark-soft)">A free account lets you follow the people here and keep their work in your feed.</p>
+            <span class="btn btn-primary mt16" style="font-size:14px;padding:11px 16px">Create a free account</span>
           </div>
         </a>
       </div>

@@ -10,7 +10,7 @@ import FeedList from './FeedList.astro';
 import { matchesNarrow, sortByNewest } from '../../lib/home-feed.mjs';
 import type { FeedItem } from '../../lib/feed-items';
 import type { AvatarIndex } from '../../lib/avatars';
-import { FIRST_TOUCH_PCT, SIGNUP_BASE } from '../../lib/membership';
+import { SIGNUP_BASE } from '../../lib/membership';
 import { FEED_NAV } from '../../lib/site-nav'; // sow-187: the one consolidated feed-nav source
 import FeedChrome from './FeedChrome.astro'; // sow-205: the shared lab + tab nav (was inline here)
 import FeedFold from './FeedFold.astro'; // sow-389: the phone fold under the header
@@ -92,12 +92,12 @@ for (const it of narrowed) {
     <aside class="feed-locked-shares" data-locked-shares aria-label="Member-only shares">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#ico-lock"/></svg>
       <span><b>{membersShareCount} member-only share{membersShareCount === 1 ? '' : 's'}</b> {membersShareCount === 1 ? 'is' : 'are'} in the member stream.</span>
-      <a href="/membership/" class="link">Join to see {membersShareCount === 1 ? 'it' : 'them'}</a>
+      <button type="button" class="link" data-signin>Sign in</button>
     </aside>
   )}
 
   {/* sow-312: the LIVE member stream, for a paid or trialing member reading the shares feed.
-      The card above is a build-time COUNT and a "Join to see them" link, and it was being shown to people
+      The card above is a build-time COUNT and a sign-in link, and it was being shown to people
       who had already joined: it is correct for a signed-out or free reader and wrong for a member. It also
       cannot show anything newer than the last deploy.
 
@@ -148,12 +148,12 @@ for (const it of narrowed) {
     <aside class="feed-cta feed-join-foot" aria-label="Join the GBTI Network">
       <div class="feed-cta-inner">
         <div>
-          <div class="fc-t">Join the co-op</div>
-          <p class="fc-d">Publish articles, projects &amp; prompts, build with peers in a private Discord, and earn up to {FIRST_TOUCH_PCT} from members your work brings in.</p>
+          <div class="fc-t">Join the network</div>
+          <p class="fc-d">Follow the people whose work you like, save what you find, and choose the topics in your feed.</p>
         </div>
         <div class="fc-a">
-          <a href="/membership/" class="btn btn-primary">Become a member</a>
-          <span class="fc-n">Reading is free · membership unlocks the rest</span>
+          <a href="/login/" class="btn btn-primary">Create a free account</a>
+          <span class="fc-n">Free, with no card</span>
         </div>
       </div>
     </aside>

@@ -145,6 +145,13 @@ const EXTRA = [
   ['/revenue-model', '/'],
   ['/revenue-model/', '/'],
 
+  // Owner, 2026-12-27 (sow-510): two unlisted archive pages still sold a trial, a plan and the revenue share. Both are
+  // deleted and forward, the old homepage to the homepage and the old Codeable lander to the live one.
+  ['/home/v1', '/'],
+  ['/home/v1/', '/'],
+  ['/codeable-invite/v1', '/codeable-invite/'],
+  ['/codeable-invite/v1/', '/codeable-invite/'],
+
   // sow-462 (the sow-461 decision, owner 2026-10-16): old addresses that answered 404 after the 2026-06-16 launch and
   // that Google still sent people to, or that a live article still links to. The hire pages offered to arrange
   // developers, and both articles that link them say "let us know", so they land on the contact page and no article

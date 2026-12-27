@@ -16,7 +16,6 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
 const PAGES = [
   'src/components/invite/InviteLander.astro',
-  'src/pages/codeable-invite/v1.astro',
   'src/pages/login.astro',
 ];
 

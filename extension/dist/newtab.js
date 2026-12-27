@@ -7777,19 +7777,19 @@ a:hover { color: var(--green); }
     if (kind2 === "join") {
       return {
         kind: kind2,
-        heading: "Publishing is part of membership",
-        body: "Your account keeps everything it has: the feed, the news, following and saving. Publishing your own work, and the member-only stream, come with membership.",
-        short: "Publishing your own work and the member-only stream come with membership.",
-        cta: { label: "See what membership includes", href: MEMBERSHIP_URL }
+        heading: "Publishing is for members",
+        body: "Your account keeps everything it has: the feed, the news, following and saving. Publishing your own work and the member-only stream are for members of the network.",
+        short: "Publishing your own work and the member-only stream are for members of the network.",
+        cta: null
       };
     }
     if (kind2 === "renew") {
       return {
         kind: kind2,
         heading: "Your membership has ended",
-        body: "Your published work is still live, and your saves and follows are untouched. Renew to publish again and to read the member-only stream.",
-        short: "Your membership has ended. Renew to publish again and to read the member-only stream.",
-        cta: { label: "Renew membership", href: MEMBERSHIP_URL }
+        body: "Your published work is still live, and your saves and follows are untouched. Publishing again and the member-only stream are for current members.",
+        short: "Your membership has ended. Your published work is still live.",
+        cta: null
       };
     }
     return {
@@ -7800,7 +7800,6 @@ a:hover { color: var(--green); }
       cta: null
     };
   }
-  var MEMBERSHIP_URL = "https://gbti.network/membership/";
 
   // membership/devlog-core.mjs
   var SECRET_KEY = /token|secret|authorization|bearer|password|refresh|api[_-]?key|cookie|credential|client[_-]?secret/i;
@@ -8583,10 +8582,10 @@ ${link}` : ""}`;
   function failHint(err) {
     const code = err?.code || "";
     const msg = err?.message || "";
-    if (code === "membership-required") return { text: msg || "Publishing to the network requires a paid membership.", upgrade: true, retryable: false };
-    if (code === "not-authenticated" || code === "no-identity") return { text: "Sign in with the GBTI client first.", upgrade: false, retryable: false };
-    if (code === "invalid-content") return { text: msg || "Some fields need fixing before this can publish.", upgrade: false, retryable: true };
-    return { text: msg || "Could not save right now. Please try again.", upgrade: false, retryable: true };
+    if (code === "membership-required") return { text: msg || "Publishing is for members of the network.", retryable: false };
+    if (code === "not-authenticated" || code === "no-identity") return { text: "Sign in with the GBTI client first.", retryable: false };
+    if (code === "invalid-content") return { text: msg || "Some fields need fixing before this can publish.", retryable: true };
+    return { text: msg || "Could not save right now. Please try again.", retryable: true };
   }
   function shouldPollPr(lifecycle) {
     return lifecycle?.phase === "pending";
@@ -8733,21 +8732,21 @@ ${link}` : ""}`;
   function audienceTag(item) {
     if (!item || item.status !== "published") return null;
     if (item.visibility === "members") {
-      return { label: "members only", title: "Only signed-in paying members read this. Switch it to Public in the editor to put it on the public site." };
+      return { label: "members only", title: "Only signed-in members read this. Switch it to Public in the editor to put it on the public site." };
     }
     return { label: "public", title: "This is on the public site. It keeps its original date when you edit it." };
   }
   function trialBanner(membership, authoring) {
     if (membership !== "trialing") return null;
-    const headline = "You are on the free trial";
+    const headline = "You can save drafts";
     return authoring ? {
       headline,
-      body: "Write and save drafts privately now. Publishing to gbti.network requires a paid membership.",
-      ctaLabel: "Upgrade to publish",
-      ctaHref: "https://gbti.network/membership/"
+      body: "Write and save drafts privately now. Publishing to gbti.network is for members of the network.",
+      ctaLabel: null,
+      ctaHref: null
     } : {
       headline,
-      body: "Writing happens in the WorkBench on gbti.network. You can author and stage drafts there now, and publishing requires a paid membership.",
+      body: "Writing happens in the WorkBench on gbti.network. You can author and stage drafts there now, and publishing is for members of the network.",
       ctaLabel: "Open the WorkBench",
       ctaHref: "https://gbti.network/workbench/"
     };
@@ -9597,7 +9596,7 @@ ${link}` : ""}`;
     _renderLocked() {
       this.set(this.css(SHARE_COMPOSER_CSS) + this._noticeHtml(
         "Your access is locked",
-        'Your membership has lapsed, so Shares are locked. <a href="https://gbti.network/membership/">Renew your membership</a> to read and post in the community stream again.',
+        "The community stream is for current members of the network. Your published work is still live.",
         "🔒"
       ));
     }
@@ -9606,8 +9605,8 @@ ${link}` : ""}`;
     // exists to prevent.
     _renderTrial() {
       this.set(this.css(SHARE_COMPOSER_CSS) + this._noticeHtml(
-        "Reading only on the free trial",
-        'On the trial you can READ the community Shares stream. Posting Shares requires a paid membership. <a href="https://gbti.network/membership/">Upgrade to a paid membership</a> to post.',
+        "Reading only",
+        "You can read the community Shares stream. Posting Shares is for members of the network.",
         "👀"
       ));
     }
@@ -10278,7 +10277,7 @@ ${link}` : ""}`;
         this.emit("gbti-share-posted", { ...res, item });
       } catch (err) {
         const h = failHint(err);
-        this._say(msg, h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text, "err");
+        this._say(msg, h.text, "err");
       } finally {
         card?.classList.remove("busy");
         if (btn) {
@@ -12094,7 +12093,6 @@ ${link}` : ""}`;
 
   // client-ui/src/elements/gbti-signin-splash.mjs
   init_base();
-  var SITE6 = "https://gbti.network";
   var check = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--brand)"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   var githubIco = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49l-.01-1.7c-2.78.62-3.37-1.37-3.37-1.37-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.34 9.34 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9l-.01 2.81c0 .27.18.6.69.49A10.02 10.02 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/></svg>`;
   var CSS6 = `
@@ -12149,11 +12147,11 @@ ${link}` : ""}`;
       <div class="head">
         <span class="ic">${check}</span>
         <h2>Sign in to GBTI Network</h2>
-        <p>The developer co-op. Sign in with your GitHub account to publish articles, projects, and prompts, follow members, read the members-only news, and join the community.</p>
+        <p>Sign in with your GitHub account to follow members and topics, read the news, and save what you find.</p>
       </div>
       <div class="card">
         ${expired}${this._note ? `<p class="problem" role="alert">${esc2(this._note)}</p>` : ""}${action}
-        <p class="note" style="margin-top:14px">New here? <a href="${SITE6}/membership/" target="_blank" rel="noopener">Become a member</a>. Reading is free, and an account costs nothing.</p>
+        <p class="note" style="margin-top:14px">New here? Signing in creates your account. It is free, with no card.</p>
       </div></div>`);
       this.on("[data-auth-signin]", "click", () => this.emit("gbti:signin-start", { method: "web" }));
     }
@@ -13215,14 +13213,14 @@ ${link}` : ""}`;
   };
 
   // extension/src/submit-content.mjs
-  var SITE7 = "https://gbti.network";
-  var HOW_PUBLISHING_URL = `${SITE7}/submit-content/`;
+  var SITE6 = "https://gbti.network";
+  var HOW_PUBLISHING_URL = `${SITE6}/submit-content/`;
   var SUBMIT_CHOICES = Object.freeze([
     // sow-508 (owner, 2026-12-15): articles, projects and prompts are published through the member's AI agent, so these
     // three open the WorkBench handbook's setup section instead of an editor.
-    Object.freeze({ key: "post", title: "Article", desc: "A tutorial, a write-up or an opinion for the network.", href: `${SITE7}/workbench/#start`, icon: "pencil" }),
-    Object.freeze({ key: "project", title: "Project", desc: "Something you built: a plugin, an app, a tool.", href: `${SITE7}/workbench/#start`, icon: "box" }),
-    Object.freeze({ key: "prompt", title: "Prompt & Skill", desc: "A prompt or an agent skill others can reuse.", href: `${SITE7}/workbench/#start`, icon: "bot" }),
+    Object.freeze({ key: "post", title: "Article", desc: "A tutorial, a write-up or an opinion for the network.", href: `${SITE6}/workbench/#start`, icon: "pencil" }),
+    Object.freeze({ key: "project", title: "Project", desc: "Something you built: a plugin, an app, a tool.", href: `${SITE6}/workbench/#start`, icon: "box" }),
+    Object.freeze({ key: "prompt", title: "Prompt & Skill", desc: "A prompt or an agent skill others can reuse.", href: `${SITE6}/workbench/#start`, icon: "bot" }),
     Object.freeze({ key: "share", title: "Share", desc: "A link worth reading, with a note on why.", href: null, icon: "link" })
   ]);
   function submitDialogKind(status) {
@@ -13334,7 +13332,7 @@ ${link}` : ""}`;
   }
 
   // extension/src/shell.mjs
-  var SITE8 = "https://gbti.network";
+  var SITE7 = "https://gbti.network";
   var RANK2 = { member: 0, moderator: 1, admin: 2, superadmin: 3 };
   var esc12 = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var SVG2 = {
@@ -13388,12 +13386,12 @@ ${link}` : ""}`;
       <div class="me-menu" data-me-menu role="menu" hidden>
         <div class="me-head" data-me-head></div>
         <div class="me-sep" role="separator"></div>
-        <a class="mi" role="menuitem" href="${SITE8}/workbench/" target="_blank" rel="noopener">Workbench</a>
+        <a class="mi" role="menuitem" href="${SITE7}/workbench/" target="_blank" rel="noopener">Workbench</a>
         <a class="mi" role="menuitem" href="saved.html#favorites" data-me-saved="favorites">Favorites</a>
         <a class="mi" role="menuitem" href="saved.html#collections" data-me-saved="collections">Collections</a>
-        <a class="mi" role="menuitem" href="${SITE8}/workbench/#tab=subs" target="_blank" rel="noopener">Following</a>
-        <a class="mi" role="menuitem" href="${SITE8}/workbench/#tab=earnings" target="_blank" rel="noopener">Earnings</a>
-        <a class="mi" role="menuitem" href="${SITE8}/members/" data-me-profile target="_blank" rel="noopener">Profile</a>
+        <a class="mi" role="menuitem" href="${SITE7}/workbench/#tab=subs" target="_blank" rel="noopener">Following</a>
+        <a class="mi" role="menuitem" href="${SITE7}/workbench/#tab=earnings" target="_blank" rel="noopener">Earnings</a>
+        <a class="mi" role="menuitem" href="${SITE7}/members/" data-me-profile target="_blank" rel="noopener">Profile</a>
         <a class="mi" role="menuitem" href="account.html">Settings</a>
         <a class="mi" role="menuitem" href="admin.html" data-admin-only hidden>Admin tools</a>
         <button class="mi" role="menuitem" type="button" data-social-queue data-super-only hidden>Social Queue</button>
@@ -13431,7 +13429,7 @@ ${link}` : ""}`;
       });
       const folder2 = status.identity.username || String(login).toLowerCase();
       root.querySelectorAll("[data-me-profile]").forEach((a) => {
-        a.href = `${SITE8}/members/${encodeURIComponent(folder2)}/`;
+        a.href = `${SITE7}/members/${encodeURIComponent(folder2)}/`;
       });
       const head = root.querySelector("[data-me-head]");
       if (head) head.innerHTML = `Signed in as <b>@${esc12(login)}</b>`;
@@ -13741,10 +13739,8 @@ ${link}` : ""}`;
       <div class="expiry-count">${count2}</div>
       <h2>${headline}</h2>
       ${dateLabel ? `<p class="expiry-date">Your complimentary year runs through <b>${dateLabel}</b>.</p>` : ""}
-      <p class="expiry-note">Becoming a paying member keeps your Discord access open and your revenue share
-        active, and lets you keep publishing. Nothing bills automatically. If you do nothing, your published
-        work stays live, and you can join again whenever you like.</p>
-      <a class="expiry-cta" href="https://gbti.network/membership/" target="_blank" rel="noopener">Become a paying member</a>
+      <p class="expiry-note">Nothing bills automatically. Your published work stays live, and your saves and follows
+        are untouched.</p>
       <button class="expiry-later" type="button">Remind me later</button>
     </div>
   </div>`;
@@ -16146,15 +16142,15 @@ ${listStyleProseCss(".doc-blocks")}
     // ---- COMPOSE mode ----
     _renderCompose() {
       if (LOCKED.has(this._membership)) {
-        this.set(this.css(CSS8) + `<div class="nudge">Your membership has lapsed. <a href="https://gbti.network/membership/">Renew</a> to comment.</div>`);
+        this.set(this.css(CSS8) + `<div class="nudge">Commenting is for members of the network.</div>`);
         return;
       }
       if (this._membership === "trialing") {
-        this.set(this.css(CSS8) + `<div class="nudge">Commenting requires a paid membership. <a href="https://gbti.network/membership/">Upgrade</a> to join the conversation.</div>`);
+        this.set(this.css(CSS8) + `<div class="nudge">Commenting is for members of the network.</div>`);
         return;
       }
       if (!this._identity) {
-        this.set(this.css(CSS8) + `<div class="nudge">Sign in with the GBTI client to comment. <a href="https://gbti.network/membership/">Become a member</a>.</div>`);
+        this.set(this.css(CSS8) + `<div class="nudge">Comments are for members. <a href="https://gbti.network/login/">Sign in</a> if you are one.</div>`);
         return;
       }
       this._fullRow(false);
@@ -16269,7 +16265,7 @@ ${listStyleProseCss(".doc-blocks")}
     }
     _fail(msg, err) {
       const h = failHint(err);
-      this._say(msg, h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text, "err");
+      this._say(msg, h.text, "err");
     }
     _say(el, text2, kind2) {
       if (el) {
@@ -16532,7 +16528,7 @@ ${listStyleProseCss(".doc-blocks")}
         const foldKey = String(c.id ?? c.path ?? `i${i}`);
         const collapsed = this._collapsed?.has(foldKey);
         const clamp2 = collapsed ? " clamp" : "";
-        const bodyHtml = html && html.locked ? `<div class="clocked${clamp2}">This reply is for members. <a href="https://gbti.network/membership/">Become a member</a> to unlock.</div>` : typeof html === "string" && html ? `<div class="cbody${clamp2}">${html}</div>` : "";
+        const bodyHtml = html && html.locked ? `<div class="clocked${clamp2}">This reply is for members. <a href="https://gbti.network/login/">Sign in</a> if you are one.</div>` : typeof html === "string" && html ? `<div class="cbody${clamp2}">${html}</div>` : "";
         const foldBtn = `<button class="cfold${collapsed ? " collapsed" : ""}" type="button" data-fold="${esc2(foldKey)}" aria-label="${collapsed ? "Expand" : "Collapse"} comment" aria-expanded="${collapsed ? "false" : "true"}">${CHEV3}</button>`;
         const houseComment = c.author === "gbti" || c.author === "house";
         const modPath = !houseComment && c.author && c.id ? c.path || `members/${c.author}/comments/${c.id}.md` : "";
@@ -16626,8 +16622,8 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-cta-assignment.mjs
   init_base();
-  var SITE9 = "https://gbti.network";
-  var ADMIN = `${SITE9}/admin/`;
+  var SITE8 = "https://gbti.network";
+  var ADMIN = `${SITE8}/admin/`;
   var CSS10 = `
   :host { display:block; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); font-size:12.5px; color:var(--muted); line-height:1.5; }
   b { color:var(--fg); font-weight:600; }
@@ -16652,7 +16648,7 @@ ${listStyleProseCss(".doc-blocks")}
       this._loading = true;
       this._failed = false;
       try {
-        const r = await fetch(`${SITE9}/ctas.json`, { cache: "no-cache" });
+        const r = await fetch(`${SITE8}/ctas.json`, { cache: "no-cache" });
         if (!r.ok) throw new Error(`ctas.json ${r.status}`);
         const j2 = await r.json();
         this._ctas = Array.isArray(j2?.ctas) ? j2.ctas : [];
@@ -18891,7 +18887,7 @@ ${listStyleProseCss(".doc-blocks")}
         } catch (err) {
           failed += 1;
           const h = failHint(err);
-          problems.push(h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text);
+          problems.push(h.text);
         }
       }
       this._serializeGallery();
@@ -19076,7 +19072,7 @@ ${listStyleProseCss(".doc-blocks")}
         }
       } catch (err) {
         const h = failHint(err);
-        this.out(esc2(h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text), "danger");
+        this.out(esc2(h.text), "danger");
       }
     }
     // SOW-062 P6: the inner of the reframable cover preview -- the image (object-fit:cover) when set, else the
@@ -19162,7 +19158,7 @@ ${listStyleProseCss(".doc-blocks")}
         return "";
       } catch (err) {
         const h = failHint(err);
-        const reason = h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text;
+        const reason = h.text;
         this._restoreCover(control, before);
         this._coverStatus(control, notUploadedNote(reason), true);
         this.out(esc2(reason), "danger");
@@ -19847,7 +19843,7 @@ ${listStyleProseCss(".doc-blocks")}
           return;
         }
         const h = failHint(err);
-        const msg = h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text;
+        const msg = h.text;
         this._banner(esc2(msg), "danger");
         this.out(esc2(msg), "danger");
       } finally {
@@ -20022,7 +20018,7 @@ ${listStyleProseCss(".doc-blocks")}
       } catch (err) {
         this._setChip("");
         const h = failHint(err);
-        this.out(esc2(h.upgrade ? `${h.text} Upgrade at gbti.network/membership.` : h.text), "danger");
+        this.out(esc2(h.text), "danger");
       } finally {
         restore();
       }
@@ -20253,12 +20249,12 @@ ${listStyleProseCss(".doc-blocks")}
            ${isPub ? `<button class="ebtn" id="viewpub" type="button" title="Open the live public page in a new tab">${GLOBE} <span class="lbl">View Public Entry</span></button>` : ""}
            ${canStage ? `<button class="ebtn" id="draft" type="button">${SAVE} Save draft</button>` : ""}
            ${canStage ? `<button class="ebtn" id="preview" type="button" title="Save the draft, then open it in a new tab as the page it will become">${GLOBE} <span class="lbl">Preview</span></button>` : ""}
-           <button class="ebtn${blocked ? "" : " ebtn-primary"}" id="publish" type="button"${isPub && !this.staged ? " hidden" : ""}${blocked ? ' title="Publishing requires a paid membership"' : ""}>${blocked ? "Membership required" : `${MERGE} Publish${isPrompt ? ` <span data-publish-kind>${kind2}</span>` : ""}`}</button>
+           <button class="ebtn${blocked ? "" : " ebtn-primary"}" id="publish" type="button"${isPub && !this.staged ? " hidden" : ""}${blocked ? ' title="Publishing is for members of the network"' : ""}>${blocked ? "For members" : `${MERGE} Publish${isPrompt ? ` <span data-publish-kind>${kind2}</span>` : ""}`}</button>
            ${prep.toolbar}
          </div>
          <div class="edgrid">
            <article class="doc">
-             ${blocked ? `<div class="notice">Publishing requires a paid membership. Use <b>Save draft</b> to save your work privately; publish it once you upgrade. <a href="https://gbti.network/membership/" target="_blank" rel="noopener">Upgrade to publish</a>.</div>` : ""}
+             ${blocked ? `<div class="notice">Publishing is for members of the network. Use <b>Save draft</b> to save your work privately.</div>` : ""}
              <div class="doc-title" contenteditable="true" data-header="title" data-ph="Untitled">${esc2(this.presetStr(p.title) || "")}</div>
              ${(() => {
           const slugVal = `<span class="slug-val locked">${esc2(this.presetStr(p.slug) || "")}</span>`;
@@ -20806,15 +20802,15 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-account.mjs
   init_member_avatars();
-  var SITE10 = "https://gbti.network";
+  var SITE9 = "https://gbti.network";
   var LOCKED2 = /* @__PURE__ */ new Set(["expired", "cancelled", "none", "banned"]);
   var WELCOME_PREFIX = "gbti-welcome";
   var STATUS_LABEL = {
-    paid: "Paid member",
-    trialing: "Free trial",
-    expired: "Trial expired",
-    cancelled: "Cancelled",
-    none: "Not a member",
+    paid: "Member",
+    trialing: "Free account",
+    expired: "Ended",
+    cancelled: "Ended",
+    none: "Free account",
     banned: "Suspended",
     unknown: "Unknown"
   };
@@ -20944,7 +20940,7 @@ ${listStyleProseCss(".doc-blocks")}
         return;
       }
       if (!this._signedIn) {
-        this.set(this.css(CSS11) + appearance + `<div class="nudge">Sign in with the GBTI client to manage your account. <a href="${SITE10}/membership/">Become a member</a>.</div><slot></slot>`);
+        this.set(this.css(CSS11) + appearance + `<div class="nudge"><a href="${SITE9}/login/">Sign in</a> to manage your account.</div><slot></slot>`);
         this._wire();
         return;
       }
@@ -21037,7 +21033,7 @@ ${listStyleProseCss(".doc-blocks")}
     }
     _referrals() {
       const r = this._referral || {};
-      const canonical = r.link || (r.code ? `${SITE10}/membership/?ref=${r.code}` : null);
+      const canonical = r.link || (r.code ? `${SITE9}/membership/?ref=${r.code}` : null);
       const invite = discordJoinAllowed(this._membership) && this._invite?.url || null;
       const copyRow = (id, value, label, desc) => `<div class="row"><div class="rl"><div class="t">${esc2(label)}</div>${desc ? `<div class="d">${esc2(desc)}</div>` : ""}</div><div class="rc"><div class="copyrow"><input id="${id}" type="text" readonly value="${esc2(value)}" /><button data-copy="${id}" type="button">Copy</button></div></div></div>`;
       const rows = `${canonical ? copyRow("ref-canonical", canonical, "Your invite link", "Your personal referral link to share anywhere.") : ""}${invite ? copyRow("discord-invite", invite, "Discord invite", "The members-only GBTI community on Discord. Joining needs an active membership.") : ""}`;
@@ -21133,7 +21129,7 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-mod-actions.mjs
   init_base();
-  var SITE11 = "https://gbti.network";
+  var SITE10 = "https://gbti.network";
   var ACTION_LABEL = { hide: "Hide", unhide: "Unhide", remove: "Remove", stale: "Mark stale", unstale: "Unmark stale", unindex: "Unindex", reindex: "Reindex" };
   var ACTION_API = { hide: "deplatform", unhide: "republish", remove: "remove", stale: "stale", unstale: "unstale", unindex: "unindex", reindex: "reindex" };
   var ACTION_DONE = { hide: "Hidden", unhide: "Republished", remove: "Removed", stale: "Marked stale", unstale: "Stale cleared", unindex: "Unindexed", reindex: "Reindexed" };
@@ -21150,7 +21146,7 @@ ${listStyleProseCss(".doc-blocks")}
   var FLAGS = null;
   function loadFlags() {
     if (!FLAGS) {
-      FLAGS = fetch(`${SITE11}/content-flags.json`, { cache: "no-cache" }).then((r) => r.ok ? r.json() : Promise.reject(new Error(`http-${r.status}`))).then((d) => d && typeof d.flags === "object" && d.flags ? d.flags : {}).catch(() => {
+      FLAGS = fetch(`${SITE10}/content-flags.json`, { cache: "no-cache" }).then((r) => r.ok ? r.json() : Promise.reject(new Error(`http-${r.status}`))).then((d) => d && typeof d.flags === "object" && d.flags ? d.flags : {}).catch(() => {
         FLAGS = null;
         return null;
       });
@@ -21530,7 +21526,7 @@ ${listStyleProseCss(".doc-blocks")}
   // client-ui/src/elements/gbti-superadmin-dashboard.mjs
   init_member_avatars();
   init_member_avatar();
-  var SITE12 = "https://gbti.network";
+  var SITE11 = "https://gbti.network";
   var CSS14 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
@@ -21613,7 +21609,7 @@ ${listStyleProseCss(".doc-blocks")}
       const counts = {};
       await Promise.all(SAVED_TYPES.map(async (t) => {
         try {
-          const res = await fetch(`${SITE12}/${indexFileFor(t)}`, { cache: "no-cache" });
+          const res = await fetch(`${SITE11}/${indexFileFor(t)}`, { cache: "no-cache" });
           const items = res.ok ? (await res.json()).items || [] : [];
           for (const it2 of items) {
             const a = String(it2?.author || "").toLowerCase();
@@ -22000,7 +21996,7 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-categories-workspace.mjs
   init_base();
-  var SITE13 = "https://gbti.network";
+  var SITE12 = "https://gbti.network";
   var INDEXES = { post: "blog-index.json", prompt: "prompts-index.json", project: "projects-index.json" };
   var TYPE_LABEL3 = { post: "Articles", prompt: "Prompts", project: "Projects" };
   var CB_PER = 6;
@@ -22200,7 +22196,7 @@ ${listStyleProseCss(".doc-blocks")}
       const items = {};
       await Promise.all(Object.entries(INDEXES).map(async ([type, file]) => {
         try {
-          const res = await fetch(`${SITE13}/${file}`, { cache: "no-cache" });
+          const res = await fetch(`${SITE12}/${file}`, { cache: "no-cache" });
           const data = await res.json();
           items[type] = Array.isArray(data) ? data : data?.items || [];
         } catch {
@@ -22419,7 +22415,7 @@ ${listStyleProseCss(".doc-blocks")}
         return `<button class="cbtab${t === this._cbType ? " on" : ""}" type="button" data-cbtab="${t}">${TYPE_LABEL3[t]}<span class="n">${n}</span></button>`;
       }).join("");
       const rows = pg.items.map((it2) => `<div class="cbrow">
-        <div style="min-width:0"><a href="${SITE13}${esc2(it2.url || "")}" target="_blank" rel="noopener">${esc2(it2.title || it2.slug || "")}</a>
+        <div style="min-width:0"><a href="${SITE12}${esc2(it2.url || "")}" target="_blank" rel="noopener">${esc2(it2.title || it2.slug || "")}</a>
         <div class="sub">@${esc2(it2.author || "")}${it2.publishedAt ? ` · ${esc2(relAge(Number(it2.publishedAt), now))}` : ""}</div></div>
       </div>`).join("");
       const pager = pg.pages > 1 ? `<div class="cbfoot"><span class="rng">${pg.from} to ${pg.to} of ${pg.total}</span>
@@ -22655,7 +22651,7 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-tag-explorer.mjs
   init_base();
-  var SITE14 = "https://gbti.network";
+  var SITE13 = "https://gbti.network";
   var INDEXES2 = { post: "blog-index.json", prompt: "prompts-index.json", project: "projects-index.json" };
   var SEG = [["all", "All"], ["post", "Articles"], ["prompt", "Prompts"], ["project", "Projects"]];
   var SEARCH_ICO = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path></svg>';
@@ -22833,7 +22829,7 @@ ${listStyleProseCss(".doc-blocks")}
       const byTag = /* @__PURE__ */ new Map();
       await Promise.all(Object.entries(INDEXES2).map(async ([type, file]) => {
         try {
-          const res = await fetch(`${SITE14}/${file}`, { cache: "no-cache" });
+          const res = await fetch(`${SITE13}/${file}`, { cache: "no-cache" });
           const data = await res.json();
           for (const it2 of Array.isArray(data) ? data : data?.items || []) {
             for (const raw of it2.tags || []) {
@@ -22926,7 +22922,7 @@ ${listStyleProseCss(".doc-blocks")}
           <button type="button" class="danger" id="act-retire" title="Remove this tag everywhere">${icon2("archive")} Retire</button>
         </div>
         ${this._actionUi(sel)}
-        <div class="ditems">${sel.items.map((i) => `<a class="item" href="${SITE14}${esc2(i.url || "")}" target="_blank" rel="noopener">
+        <div class="ditems">${sel.items.map((i) => `<a class="item" href="${SITE13}${esc2(i.url || "")}" target="_blank" rel="noopener">
           <div class="ititle">${esc2(i.title)}</div>
           <div class="isub"><span class="badge ${esc2(i.type)}">${esc2(i.type)}</span><span class="iauth">@${esc2(i.author || "")}</span></div>
         </a>`).join("")}</div>
@@ -24153,9 +24149,9 @@ ${listStyleProseCss(".doc-blocks")}
   // membership/digest-config.mjs
   var DEFAULT_CTA = Object.freeze({
     enabled: true,
-    body: "A {plan} membership adds comments on any item, the members Discord, and publishing your own articles, projects and prompts, live on the site when you publish them.",
-    linkLabel: "What membership includes",
-    linkUrl: "/membership/"
+    body: "Made something other builders should see? The GBTI Network publishes projects, articles and prompts under the name of the person who made them.",
+    linkLabel: "How to submit your work",
+    linkUrl: "/submit-content/"
   });
   var DEFAULT_SPONSOR = Object.freeze({ enabled: false, html: "" });
   var DEFAULT_OPTIN = Object.freeze({ double: false });
@@ -25381,7 +25377,7 @@ ${SKILL_BOX_CSS}`;
   }
 
   // client-ui/src/elements/gbti-outbound-link-manager.mjs
-  var SITE15 = "https://gbti.network";
+  var SITE14 = "https://gbti.network";
   var GbtiOutboundLinkManager = class extends GbtiElement {
     connectedCallback() {
       super.connectedCallback?.();
@@ -25394,11 +25390,11 @@ ${SKILL_BOX_CSS}`;
       this.render();
       try {
         const [links, clicks] = await Promise.all([
-          fetch(`${SITE15}/outbound-links.json`, { cache: "no-cache" }).then((r) => {
+          fetch(`${SITE14}/outbound-links.json`, { cache: "no-cache" }).then((r) => {
             if (!r.ok) throw new Error(`links ${r.status}`);
             return r.json();
           }),
-          fetch(`${SITE15}/outbound-clicks.json`, { cache: "no-cache" }).then((r) => {
+          fetch(`${SITE14}/outbound-clicks.json`, { cache: "no-cache" }).then((r) => {
             if (!r.ok) throw new Error(`clicks ${r.status}`);
             return r.json();
           })
@@ -26717,7 +26713,7 @@ ${SKILL_BOX_CSS}`;
 `;
 
   // client-ui/src/elements/gbti-cta-manager.mjs
-  var SITE16 = "https://gbti.network";
+  var SITE15 = "https://gbti.network";
   var SUBMITTED = "Submitted. It merges automatically and appears shortly. Track it in your WorkBench.";
   var FIELD_KEYS = ["id", "label", "partner", "line", "button", "destination", "image", "html"];
   var GbtiCtaManager = class extends GbtiElement {
@@ -26737,7 +26733,7 @@ ${SKILL_BOX_CSS}`;
     get site() {
       const o = this.dataset?.siteOrigin;
       if (o === "page" && typeof location !== "undefined") return location.origin;
-      return SITE16;
+      return SITE15;
     }
     get icons() {
       if (!this._icons) this._icons = createIconLibrary({ base: this.site });
@@ -28352,7 +28348,7 @@ ${SKILL_BOX_CSS}`;
         ({ text: text2 } = await this.client.decrypt({ encPath }));
       } catch (err) {
         const locked = err?.code === "membership-required" || err?.code === "not-authenticated";
-        this.set(this.css(PROSE) + `<div class="locked">${locked ? 'This content is for members. <a href="/membership/">Become a member</a> to unlock.' : "This content could not be unlocked right now."}</div>`);
+        this.set(this.css(PROSE) + `<div class="locked">${locked ? 'This content is for members. <a href="/login/">Sign in</a> if you are one.' : "This content could not be unlocked right now."}</div>`);
         return;
       }
       let html = "";
@@ -28405,7 +28401,7 @@ ${SKILL_BOX_CSS}`;
         });
       } catch (err) {
         const locked = err?.code === "membership-required" || err?.code === "not-authenticated";
-        this.set(css + `<div class="locked">${locked ? 'The skill file and its install steps are for members. <a href="/membership/">Become a member</a> to unlock them.' : "The skill file could not be unlocked right now."}</div>`);
+        this.set(css + `<div class="locked">${locked ? 'The skill file and its install steps are for members. <a href="/login/">Sign in</a> if you are one.' : "The skill file could not be unlocked right now."}</div>`);
         return;
       }
       if (!box?.html) {
@@ -28560,7 +28556,7 @@ ${SKILL_BOX_CSS}`;
     }
     _onClick(targetType, targetSlug) {
       if (!this.client) {
-        window.location.href = "/membership/";
+        window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
         return;
       }
       this._toggle(targetType, targetSlug);
@@ -28583,7 +28579,7 @@ ${SKILL_BOX_CSS}`;
         this._faved = !next;
         this._count = Math.max(0, this._count + (next ? -1 : 1));
         this.render();
-        if (err?.code === "not-authenticated" || err?.code === "membership-required") window.location.href = "/membership/";
+        if (err?.code === "not-authenticated" || err?.code === "membership-required") window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
       }
     }
   };
@@ -28652,7 +28648,7 @@ ${SKILL_BOX_CSS}`;
     }
     async _toggleOpen() {
       if (!this.client) {
-        window.location.href = "/membership/";
+        window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
         return;
       }
       this._open = !this._open;
@@ -28684,7 +28680,7 @@ ${SKILL_BOX_CSS}`;
         this._collections = a?.collections || [];
       } catch (err) {
         if (err?.code === "not-authenticated" || err?.code === "membership-required") {
-          window.location.href = "/membership/";
+          window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
           return;
         }
         this._collections = [];
@@ -28721,7 +28717,7 @@ ${SKILL_BOX_CSS}`;
         if (res?.activity) noteActivity(this.client, res.activity);
       } catch (err) {
         if (err?.code === "not-authenticated" || err?.code === "membership-required") {
-          window.location.href = "/membership/";
+          window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
           return;
         }
       }
@@ -28745,7 +28741,7 @@ ${SKILL_BOX_CSS}`;
         }
       } catch (err) {
         if (err?.code === "not-authenticated" || err?.code === "membership-required") {
-          window.location.href = "/membership/";
+          window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
           return;
         }
       }
@@ -29102,17 +29098,17 @@ ${BLOCKED_PILL_CSS}
   }
 
   // client-ui/src/elements/gbti-subscribe.mjs
-  var MEMBERSHIP_URL2 = "https://gbti.network/membership/";
-  function goMembership() {
+  var SIGNIN_URL = "https://gbti.network/login/";
+  function goSignin() {
     try {
       if (typeof location !== "undefined" && /^https?:$/.test(location.protocol)) {
-        window.location.href = "/membership/";
+        window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
         return;
       }
     } catch {
     }
     try {
-      window.open(MEMBERSHIP_URL2, "_blank", "noopener");
+      window.open(SIGNIN_URL, "_blank", "noopener");
     } catch {
     }
   }
@@ -29204,7 +29200,7 @@ ${BLOCKED_PILL_CSS}
       const username = this._username;
       if (!username) return;
       if (!this.client || this._canFollow === false) {
-        goMembership();
+        goSignin();
         return;
       }
       this._toggle(username);
@@ -29222,7 +29218,7 @@ ${BLOCKED_PILL_CSS}
         this._following = !next;
         this.render();
         if (err?.code === "not-authenticated" || err?.code === "follows-failed" || /paid|sign in/i.test(err?.message || "")) {
-          goMembership();
+          goSignin();
         }
       }
     }
@@ -30056,7 +30052,7 @@ ${BLOCKED_PILL_CSS}
       const html = await this._resolveBody(share);
       const el = this.$("[data-body]");
       if (!el) return;
-      if (html && html.locked) el.innerHTML = `<div class="locked">This Share is for members. <a href="https://gbti.network/membership/">Become a member</a> to unlock.</div>`;
+      if (html && html.locked) el.innerHTML = `<div class="locked">This Share is for members. <a href="https://gbti.network/login/">Sign in</a> if you are one.</div>`;
       else el.innerHTML = typeof html === "string" && html ? html : `<p class="muted">No note.</p>`;
     }
     async _resolveBody(it2) {
@@ -30074,8 +30070,8 @@ ${BLOCKED_PILL_CSS}
       }
     }
     _splash() {
-      this.set(this.css(CSS34) + `<div class="splash"><div class="lock">🔒</div><h3>Your access is locked</h3>
-      <p class="muted">Your membership has lapsed. <a href="https://gbti.network/membership/">Renew</a> to read the community Shares stream again.</p></div>`);
+      this.set(this.css(CSS34) + `<div class="splash"><div class="lock">🔒</div><h3>The community stream is for members</h3>
+      <p class="muted">It is open to current members of the network. Your published work is still live.</p></div>`);
     }
   };
   define("gbti-shares-feed", GbtiSharesFeed);
@@ -30425,7 +30421,7 @@ ${BLOCKED_PILL_CSS}
 
   // client-ui/src/elements/gbti-saved.mjs
   init_base();
-  var SITE17 = "https://gbti.network";
+  var SITE16 = "https://gbti.network";
   var CSS38 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .sec { margin:0 0 26px; }
@@ -30490,7 +30486,7 @@ ${BLOCKED_PILL_CSS}
         await Promise.all(SAVED_TYPES.map(async (t) => {
           const file = indexFileFor(t);
           if (!file) return;
-          const res = await fetch(`${SITE17}/${file}`, { cache: "no-cache" });
+          const res = await fetch(`${SITE16}/${file}`, { cache: "no-cache" });
           perType[t] = res.ok ? (await res.json()).items || [] : [];
         }));
         this._index = buildItemIndex(perType);
@@ -30557,7 +30553,7 @@ ${BLOCKED_PILL_CSS}
     }
     _itemRow(item, { fav, cid } = {}) {
       const title = esc2(item.title);
-      const t = item.url ? `<a class="t" href="${SITE17}${esc2(item.url)}" target="_blank" rel="noopener">${title}</a>` : `<span class="t">${title}</span>`;
+      const t = item.url ? `<a class="t" href="${SITE16}${esc2(item.url)}" target="_blank" rel="noopener">${title}</a>` : `<span class="t">${title}</span>`;
       const rm = fav ? `<button class="lk danger" data-unfav data-type="${esc2(item.type)}" data-slug="${esc2(item.slug)}" type="button">Remove</button>` : `<button class="lk danger" data-rmitem data-cid="${esc2(cid)}" data-type="${esc2(item.type)}" data-slug="${esc2(item.slug)}" type="button">Remove</button>`;
       return `<li class="row"><span class="badge">${esc2(rowLabel(item))}</span>${t}${rm}</li>`;
     }
@@ -30606,7 +30602,7 @@ ${BLOCKED_PILL_CSS}
 
   // client-ui/src/elements/gbti-topic-picker.mjs
   init_base();
-  var SITE18 = "https://gbti.network";
+  var SITE17 = "https://gbti.network";
   var MAX_TOPICS = 200;
   var SEEDED_KEY = "gbti-welcome-topics-seeded";
   var MONO2 = `'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace`;
@@ -30646,7 +30642,7 @@ ${BLOCKED_PILL_CSS}
     }
     async _load() {
       try {
-        const data = await (await fetch(`${SITE18}/topics.json`, { cache: "no-cache" })).json();
+        const data = await (await fetch(`${SITE17}/topics.json`, { cache: "no-cache" })).json();
         this._topics = topicsFromJson(data);
         this._groupOrder = groupOrderFromJson(data);
       } catch {
@@ -30771,7 +30767,7 @@ ${BLOCKED_PILL_CSS}
 
   // client-ui/src/elements/gbti-subscriptions.mjs
   init_member_avatars();
-  var SITE19 = "https://gbti.network";
+  var SITE18 = "https://gbti.network";
   var lc4 = (s) => String(s || "").toLowerCase();
   var followList = (r) => Array.isArray(r) ? r : r?.following ?? [];
   var CSS40 = `
@@ -30879,20 +30875,20 @@ ${BLOCKED_PILL_CSS}
     }
     _membersHtml() {
       if (this._follows === null) {
-        return `<p class="muted">We could not load your follows right now. You can follow members any time from a member profile.</p><div class="find"><a href="${SITE19}/members/" target="_blank" rel="noopener">Find members to follow &rarr;</a></div>`;
+        return `<p class="muted">We could not load your follows right now. You can follow members any time from a member profile.</p><div class="find"><a href="${SITE18}/members/" target="_blank" rel="noopener">Find members to follow &rarr;</a></div>`;
       }
       if (!this._follows.length) {
-        return `<p class="muted">You are not following any members yet.</p><div class="find"><a href="${SITE19}/members/" target="_blank" rel="noopener">Find members to follow &rarr;</a></div>`;
+        return `<p class="muted">You are not following any members yet.</p><div class="find"><a href="${SITE18}/members/" target="_blank" rel="noopener">Find members to follow &rarr;</a></div>`;
       }
       const rows = this._follows.map((f) => {
         const u = esc2(f.username);
         return `<li class="row">
         <span class="av">${avatarLayers(f.username)}</span>
-        <a class="nm" href="${SITE19}/members/${u}/" target="_blank" rel="noopener">@${u}</a>
+        <a class="nm" href="${SITE18}/members/${u}/" target="_blank" rel="noopener">@${u}</a>
         <button class="lk" data-unfollow="${u}" type="button">Unfollow</button>
       </li>`;
       }).join("");
-      return `<ul class="rows">${rows}</ul><div class="find"><a href="${SITE19}/members/" target="_blank" rel="noopener">Find members to follow &rarr;</a></div>`;
+      return `<ul class="rows">${rows}</ul><div class="find"><a href="${SITE18}/members/" target="_blank" rel="noopener">Find members to follow &rarr;</a></div>`;
     }
     // SOW-080: followed-topic management moved here from the extension Settings page. The shared <gbti-topic-picker>
     // self-loads /topics.json + self-persists prefs.categories via the global client (base.mjs get client()), so this
@@ -31217,14 +31213,14 @@ ${BLOCKED_PILL_CSS}
   }
 
   // client-ui/src/elements/gbti-profile-editor.mjs
-  var SITE20 = "https://gbti.network";
+  var SITE19 = "https://gbti.network";
   var STATUS_LABEL3 = {
-    paid: "Paid member",
-    trialing: "Free trial",
-    trial: "Free trial",
-    expired: "Trial expired",
-    cancelled: "Cancelled",
-    none: "Not a member",
+    paid: "Member",
+    trialing: "Free account",
+    trial: "Free account",
+    expired: "Ended",
+    cancelled: "Ended",
+    none: "Free account",
     banned: "Suspended",
     unknown: "Unknown"
   };
@@ -31422,7 +31418,7 @@ ${BLOCKED_PILL_CSS}
         return;
       }
       if (!this._signedIn) {
-        this.set(this.css(CSS42) + `<div class="nudge">Sign in to edit your profile. <a href="${SITE20}/membership/">Become a member</a>.</div>`);
+        this.set(this.css(CSS42) + `<div class="nudge"><a href="${SITE19}/login/">Sign in</a> to edit your profile.</div>`);
         return;
       }
       if (this._readState === "failed") {
@@ -31527,7 +31523,7 @@ ${BLOCKED_PILL_CSS}
     }
     _saveBar() {
       const label = this._saving ? "Saving…" : this._paid ? "Publish profile" : "Save privately";
-      const note = this._paid ? "Publishing updates your public profile on gbti.network within a couple of minutes." : "Publishing your profile needs a paid membership. Your changes save privately and publish when you upgrade.";
+      const note = this._paid ? "Publishing updates your public profile on gbti.network within a couple of minutes." : "Publishing a profile is for members of the network. Your changes save privately.";
       return `<div class="savebar">
       <button class="save" type="button" data-save ${this._saving ? "disabled" : ""}>${label}</button>
       <span class="note">${esc2(note)}</span>
@@ -31655,7 +31651,7 @@ ${BLOCKED_PILL_CSS}
           published = true;
         } else {
           await this.client.saveDraft({ type: "profile", input, body, path });
-          this._msg = "Saved privately. Upgrade to a paid membership to publish it.";
+          this._msg = "Saved privately. Publishing a profile is for members of the network.";
           this._msgKind = "ok";
         }
         this._fm = { ...input };
@@ -32144,7 +32140,7 @@ ${BLOCKED_PILL_CSS}
   }
 
   // client-ui/src/elements/gbti-workspace.mjs
-  var SITE21 = "https://gbti.network";
+  var SITE20 = "https://gbti.network";
   var TABS = [
     { id: "overview", label: "Overview" },
     // SOW-052: the WorkBench hub (tiles + counts; PRs needing attention for a superadmin, sow-404)
@@ -32167,7 +32163,7 @@ ${BLOCKED_PILL_CSS}
     // SOW-052: placeholder for referrals + rewards (SOW-007/008)
   ];
   var isExtensionHost = () => typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
-  var MEMBERSHIP_LABEL = { paid: "Paid member", trial: "Trial", trialing: "Trial", expired: "Expired", cancelled: "Cancelled", none: "Not a member", banned: "Suspended", unknown: "Not signed in" };
+  var MEMBERSHIP_LABEL = { paid: "Member", trial: "Free account", trialing: "Free account", expired: "Ended", cancelled: "Ended", none: "Free account", banned: "Suspended", unknown: "Not signed in" };
   var GbtiWorkspace = class extends withWorkspaceData(GbtiElement) {
     connectedCallback() {
       this._tab = typeof location !== "undefined" && parseWorkspaceTab(location.hash) || "overview";
@@ -32458,7 +32454,7 @@ ${BLOCKED_PILL_CSS}
       const { page, pages, start, end } = pageWindow(view.length, this._page, WORKSPACE_PAGE_SIZE);
       const rows = view.slice(start, end).map((it2, j2) => {
         const i = start + j2;
-        if (this._viewOnly()) return viewRowHtml(it2, i, { drafts: this._drafts || [], publicPath: it2.status === "published" && !it2.unlisted ? publicPathFor({ type: it2.type, path: it2.path }) : null, isExt: typeof location !== "undefined" && location.protocol === "chrome-extension:", site: SITE21 });
+        if (this._viewOnly()) return viewRowHtml(it2, i, { drafts: this._drafts || [], publicPath: it2.status === "published" && !it2.unlisted ? publicPathFor({ type: it2.type, path: it2.path }) : null, isExt: typeof location !== "undefined" && location.protocol === "chrome-extension:", site: SITE20 });
         return it2.isDraft ? this._draftRow(it2, i, paid) : this._contentRow(it2, i);
       }).join("");
       const pager = pages > 1 ? `<div class="pager"><button class="btn" data-page="${page - 1}" type="button"${page === 0 ? " disabled" : ""}>&larr; Prev</button><span class="pager-n">Page ${page + 1} of ${pages}</span><button class="btn" data-page="${page + 1}" type="button"${page >= pages - 1 ? " disabled" : ""}>Next &rarr;</button></div>` : "";
@@ -32534,7 +32530,7 @@ ${BLOCKED_PILL_CSS}
       const flip = it2.status === "published" ? `<button class="btn" data-status="${i}" data-to="draft" type="button">Unpublish</button>` : it2.status === "draft" ? `<button class="btn" data-status="${i}" data-to="published" type="button">Republish</button>` : "";
       const pub = it2.status === "published" && !bt2 ? publicPathFor({ type: it2.type, path: it2.path }) : null;
       const isExt = typeof location !== "undefined" && location.protocol === "chrome-extension:";
-      const view = pub ? `<a class="btn" href="${esc2(isExt ? SITE21 + pub : pub)}"${isExt ? ' target="_blank" rel="noopener"' : ""} title="View the live page">View</a>` : "";
+      const view = pub ? `<a class="btn" href="${esc2(isExt ? SITE20 + pub : pub)}"${isExt ? ' target="_blank" rel="noopener"' : ""} title="View the live page">View</a>` : "";
       const who = this._scopeNow() === "house" && authorOf(it2) ? `<span class="tag who">@${esc2(authorOf(it2))}</span>` : "";
       return `<li class="row"><span class="gl" style="--ka:${esc2(g.accent)}"><svg viewBox="0 0 24 24" aria-hidden="true">${g.svg}</svg></span><span class="t"><b>${esc2(it2.title)}</b><span class="meta">${esc2(it2.type || "")}</span>${dp.line}</span><span class="right">${who}${status} ${bt2 ? `<span class="tag" title="${esc2(bt2.title)}">${esc2(bt2.label)}</span>` : ""}${stagedTag} ${vis}${view}<button class="btn" data-edit="${i}" type="button">Manage</button>${flip}</span></li>`;
     }
@@ -32569,7 +32565,7 @@ ${BLOCKED_PILL_CSS}
       const tileHtml = visibleTiles(tiles, TABS, this._authoring(), this._role()).map((t) => `<a class="ov-tile" href="${esc2(t.href)}"><span class="ov-n">${t.n == null ? "" : esc2(t.n)}</span><span class="ov-nm">${esc2(t.nm)}</span></a>`).join("");
       const draft = c.drafts ? `<span class="ov-draft">${esc2(c.drafts)} draft${c.drafts === 1 ? "" : "s"} in progress</span>` : "";
       const tb = trialBanner(ov.membership, this._authoring());
-      const trialHtml = !tb ? "" : `<div class="ov-trial"><div><b>${esc2(tb.headline)}</b><br/><span>${esc2(tb.body)}</span></div><a class="ov-up" href="${esc2(tb.ctaHref)}" target="_blank" rel="noopener">${esc2(tb.ctaLabel)}</a></div>`;
+      const trialHtml = !tb ? "" : `<div class="ov-trial"><div><b>${esc2(tb.headline)}</b><br/><span>${esc2(tb.body)}</span></div>` + (tb.ctaHref ? `<a class="ov-up" href="${esc2(tb.ctaHref)}" target="_blank" rel="noopener">${esc2(tb.ctaLabel)}</a>` : "") + "</div>";
       const att = this._role() !== "superadmin" ? "" : '<h3 class="ov-h3">Pull requests</h3>' + (ov.attention.length ? `<ul class="ov-att">${ov.attention.map((a) => `<li><span class="tag ${esc2(a.tone)}">${esc2(a.label)}</span> <a href="${esc2(a.url || "#")}" target="_blank" rel="noopener">${esc2(a.title)}</a></li>`).join("")}</ul>` : `<p class="muted">No pull requests need your attention.</p>`);
       return `<div class="ov">
       <div class="ov-hero"><div><b>Your WorkBench</b><br/><span class="muted">Membership: ${esc2(mLabel)}</span></div>${draft}</div>
@@ -32588,7 +32584,7 @@ ${BLOCKED_PILL_CSS}
       const vis = d.visibility === "members" ? `<span class="tag">members</span>` : "";
       const repoNote = isRepo ? `<span class="tag" title="Committed to the public repository, so it is readable on GitHub even though it is not published on the site.">public repo</span>` : "";
       const bad = d.valid === false ? `<span class="tag bad" title="${esc2(d.invalidReason || "no longer matches the current schema")}">Invalid</span>` : "";
-      const pub = label === "Published" ? "" : paid ? `<button class="btn" data-drow-publish="${i}" type="button">Publish</button>` : `<a class="btn" href="https://gbti.network/membership/" target="_blank" rel="noopener" title="Publishing requires a paid membership">Upgrade to publish</a>`;
+      const pub = label === "Published" ? "" : paid ? `<button class="btn" data-drow-publish="${i}" type="button">Publish</button>` : '<span class="muted">Publishing is for members</span>';
       const discard = isRepo ? "" : `<button class="btn" data-drow-discard="${i}" type="button">Discard</button>`;
       return `<li class="row"><span class="gl" style="--ka:${esc2(g.accent)}"><svg viewBox="0 0 24 24" aria-hidden="true">${g.svg}</svg></span><span class="t"><b>${esc2(d.title)}</b><span class="meta">${esc2(d.type)} · draft${d.pendingSlug ? ` (renames to ${esc2(d.pendingSlug)} on publish)` : ""}</span></span><span class="right"><span class="tag ${esc2(tone)}">${esc2(label)}</span>${repoNote}${d.pendingSlug ? `<span class="tag">rename pending</span>` : ""}${bad}${vis}<button class="btn" data-drow-edit="${i}" type="button">Manage</button>${pub}${discard}</span></li>`;
     }
@@ -33028,7 +33024,7 @@ ${BLOCKED_PILL_CSS}
   // client-ui/src/elements/gbti-notifications-settings.mjs
   init_base();
   init_member_avatars();
-  var SITE22 = "https://gbti.network";
+  var SITE21 = "https://gbti.network";
   var CHANNELS3 = [
     { key: "api", label: "In app" },
     { key: "email", label: "Email" }
@@ -33138,7 +33134,7 @@ ${BLOCKED_PILL_CSS}
     render() {
       this._maybeLoad();
       if (!this.client) {
-        this.set(this.css(CSS44) + `<div class="nudge">Open this in the GBTI client or extension to manage notifications. <a href="${SITE22}/membership/">Become a member</a>.</div>`);
+        this.set(this.css(CSS44) + `<div class="nudge"><a href="${SITE21}/login/">Sign in</a> to manage your notifications.</div>`);
         return;
       }
       if (!this._loaded) {
@@ -33162,7 +33158,7 @@ ${BLOCKED_PILL_CSS}
             <span class="tag${custom ? " custom" : ""}">${custom ? "Custom" : "Default"}</span>
             ${CHEV2}
           </button>`;
-      }).join("") : `<div class="empty">You are not following anyone yet. <a href="${SITE22}/members/">Find members to follow</a>, then choose what each one sends you here.</div>`;
+      }).join("") : `<div class="empty">You are not following anyone yet. <a href="${SITE21}/members/">Find members to follow</a>, then choose what each one sends you here.</div>`;
       const msg = this._msg ? `<div class="msg ${this._msg.kind}" aria-live="polite">${esc2(this._msg.text)}</div>` : `<div class="msg" aria-live="polite"></div>`;
       const prefsNote = this._prefsOk ? "" : `<div class="msg err">Could not load your default settings right now. Reopen this page to retry.</div>`;
       this.set(this.css(CSS44) + `
@@ -33237,8 +33233,8 @@ ${BLOCKED_PILL_CSS}
   }
 
   // client-ui/src/elements/gbti-news.mjs
-  var SITE23 = "https://gbti.network";
-  var nudge = (msg) => `<div class="nudge">${esc2(msg)} <a href="${SITE23}/membership/">Become a member</a> to unlock the news feed.</div>`;
+  var SITE22 = "https://gbti.network";
+  var nudge = (msg) => `<div class="nudge">${esc2(msg)} <a href="${SITE22}/login/">Sign in</a></div>`;
   var lc5 = (s) => String(s ?? "").toLowerCase();
   function domainOf(url) {
     const s = String(url ?? "").trim();
@@ -33340,11 +33336,11 @@ ${BLOCKED_PILL_CSS}
       try {
         const { items } = await this.client.getNews({ limit: 60 });
         let raw = Array.isArray(items) ? items : [];
-        const names = fetch(`${SITE23}/news-sources.json`, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then(sourceNameMap, () => /* @__PURE__ */ new Map());
+        const names = fetch(`${SITE22}/news-sources.json`, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then(sourceNameMap, () => /* @__PURE__ */ new Map());
         try {
           const [prefs, tj] = await Promise.all([
             this.client.getPrefs ? this.client.getPrefs() : Promise.resolve(null),
-            fetch(`${SITE23}/topics.json`, { cache: "no-cache" }).then((r) => r.json())
+            fetch(`${SITE22}/topics.json`, { cache: "no-cache" }).then((r) => r.json())
           ]);
           const map = Object.fromEntries((tj?.topics || []).map((t) => [t.key, t.newsCategories || []]));
           raw = prioritizeNewsByTopics(raw, newsCategoriesForTopics(prefs?.categories, map));
@@ -33433,11 +33429,11 @@ ${BLOCKED_PILL_CSS}
         return;
       }
       if (this._state === "signin") {
-        host.innerHTML = nudge("Sign in to read the members-only news feed.");
+        host.innerHTML = nudge("The news feed is free with an account.");
         return;
       }
       if (this._state === "locked") {
-        host.innerHTML = nudge("The news feed is a members-only perk.");
+        host.innerHTML = nudge("The news feed is not available to this account.");
         return;
       }
       if (this._state === "error") {
@@ -33492,11 +33488,11 @@ ${BLOCKED_PILL_CSS}
         return;
       }
       if (this._chanState === "signin") {
-        host.innerHTML = nudge("Sign in to follow news channels.");
+        host.innerHTML = nudge("Following news channels is free with an account.");
         return;
       }
       if (this._chanState === "locked") {
-        host.innerHTML = nudge("Following news channels is a members-only perk.");
+        host.innerHTML = nudge("Following news channels is not available to this account.");
         return;
       }
       if (this._chanState === "error") {
@@ -34478,7 +34474,7 @@ ${BLOCKED_PILL_CSS}
   init_assets();
 
   // client-ui/src/members-index.mjs
-  var SITE24 = "https://gbti.network";
+  var SITE23 = "https://gbti.network";
   var lc7 = (s) => String(s || "").toLowerCase();
   function directoryMap(json) {
     const members = json && Array.isArray(json.members) ? json.members : [];
@@ -34487,7 +34483,7 @@ ${BLOCKED_PILL_CSS}
   var _directory = null;
   function loadMembersDirectory() {
     if (_directory) return _directory;
-    _directory = fetch(`${SITE24}/members-index.json`).then((r) => r.ok ? r.json() : { members: [] }).then((j2) => directoryMap(j2)).catch(() => /* @__PURE__ */ new Map());
+    _directory = fetch(`${SITE23}/members-index.json`).then((r) => r.ok ? r.json() : { members: [] }).then((j2) => directoryMap(j2)).catch(() => /* @__PURE__ */ new Map());
     return _directory;
   }
 
@@ -34720,7 +34716,7 @@ ${BLOCKED_PILL_CSS}
   }
 
   // client-ui/src/elements/gbti-reader.mjs
-  var SITE25 = "https://gbti.network";
+  var SITE24 = "https://gbti.network";
   var KIND_ICON2 = {
     prompt: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     skill: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -34740,7 +34736,7 @@ ${BLOCKED_PILL_CSS}
       return "";
     }
   };
-  var lockNotice = (what) => `<div class="locked">${esc2(what)} is for members. <a href="${SITE25}/membership/" target="_blank" rel="noopener">Become a member</a> to unlock.</div>`;
+  var lockNotice = (what) => `<div class="locked">${esc2(what)} is for members. <a href="${SITE24}/login/" target="_blank" rel="noopener">Sign in</a> if you are one.</div>`;
   var prettyRole2 = (s) => String(s || "").split(/[-_]/).filter(Boolean).map((w2) => w2.length <= 3 ? w2.toUpperCase() : w2.charAt(0).toUpperCase() + w2.slice(1)).join(" ");
   var loadDirectory = loadMembersDirectory;
   var SOCIALS = [
@@ -34977,7 +34973,7 @@ ${BLOCKED_PILL_CSS}
       }
       this._skill = await this._resolveSkill(this._item || it2);
       const shareUrl = (this._item || it2)?.type === "share" ? (this._item || it2).url : "";
-      this._srcUrl = maskedPathOf(shareUrl) ? displayUrlOf(shareUrl, await loadPartnerLinks({ site: SITE25 })) : null;
+      this._srcUrl = maskedPathOf(shareUrl) ? displayUrlOf(shareUrl, await loadPartnerLinks({ site: SITE24 })) : null;
       this._paid = await this._resolvePaid(this._item || it2);
       await this._backfillCategoryLabels();
       this.render();
@@ -35032,12 +35028,12 @@ ${BLOCKED_PILL_CSS}
       if (String(it2.visibility || fm.visibility || "public") !== "public") {
         if (typeof fm.encryptedSkill !== "string" || !fm.encryptedSkill || typeof this.client?.decrypt !== "function") return null;
         try {
-          return await loadMembersSkillBox({ site: SITE25, targets, fileHref, decrypt: async () => (await this.client.decrypt({ encPath: fm.encryptedSkill }))?.text });
+          return await loadMembersSkillBox({ site: SITE24, targets, fileHref, decrypt: async () => (await this.client.decrypt({ encPath: fm.encryptedSkill }))?.text });
         } catch {
           return null;
         }
       }
-      return loadSkillBox({ site: SITE25, slug: fm.slug || promptSlugOf(it2.url), targets, fileHref });
+      return loadSkillBox({ site: SITE24, slug: fm.slug || promptSlugOf(it2.url), targets, fileHref });
     }
     // Fill the missing metadata on a minimal deep-link item from the frontmatter _resolveBody stashed.
     _backfillFromFrontmatter(it2) {
@@ -35180,7 +35176,7 @@ ${BLOCKED_PILL_CSS}
       const editHref = !a.isSelf ? null : editHrefFor({ type: it2.type, author: it2.author, slug: targetSlugFor(it2), id: it2.id }, ws.base) || (["post", "project", "prompt"].includes(it2.type) ? `${ws.base}#tab=${it2.type}` : null);
       if (a.isSelf) follow = editHref ? `<a class="follow edit" href="${esc2(editHref)}"${wsOut}>${it2.type === "share" ? ws.newTab ? "Edit on gbti.network" : "Edit share" : "Open in WorkBench"}</a>` : "";
       else if (a.canFollow) follow = `<button class="follow${a.following ? " on" : ""}" data-follow type="button">${a.following ? "Following" : "Follow"}</button>`;
-      else follow = `<a class="follow muted" href="${SITE25}/membership/" target="_blank" rel="noopener" title="Members can follow other members">Follow</a>`;
+      else follow = `<a class="follow muted" href="${SITE24}/login/" target="_blank" rel="noopener" title="Sign in to follow members">Follow</a>`;
       const links = e.links || {};
       const chips = [];
       for (const [key, label, base] of SOCIALS) {
@@ -35207,14 +35203,14 @@ ${BLOCKED_PILL_CSS}
       }
       const srcUrl = this._srcUrl || it2.url;
       const shareOut = it2.type === "share" && it2.url ? utmLink(it2.url, { ...UTM, utm_medium: "extension", utm_campaign: "shares" }) : "";
-      const view = it2.type === "share" ? it2.url ? `<a class="view" href="${esc2(shareOut)}" target="_blank" rel="noopener nofollow">${shareLinkVerb(srcUrl)} on ${esc2(hostOf(srcUrl))}</a>` : "" : it2.url ? `<a class="view" href="${esc2(SITE25 + it2.url)}" target="_blank" rel="noopener">View on gbti.network</a>` : "";
+      const view = it2.type === "share" ? it2.url ? `<a class="view" href="${esc2(shareOut)}" target="_blank" rel="noopener nofollow">${shareLinkVerb(srcUrl)} on ${esc2(hostOf(srcUrl))}</a>` : "" : it2.url ? `<a class="view" href="${esc2(SITE24 + it2.url)}" target="_blank" rel="noopener">View on gbti.network</a>` : "";
       const when2 = it2.publishedAt ?? (it2.createdAt ? Date.parse(it2.createdAt) : null);
       const proj = it2.type === "project" ? projectViewModel({ item: it2, frontmatter: this._fm, itemPath: it2.path, paid: this._paid === true }) : null;
       const meta = this._metaHtml(proj ? { ...it2, categoryLabels: [] } : it2, when2);
       const copyAll = it2.type === "prompt" && this._rawBody && this._kind(it2) !== "skill" ? `<button class="copyall" type="button" data-copyall>Copy prompt</button>` : "";
       const play = it2.type === "share" && it2.url ? shareEmbed(it2.url) : null;
       const coverUrl = resolveAsset(it2.thumbWide || it2.thumbCard || it2.thumb || (it2.type === "share" ? it2.image : null));
-      const relay = it2.url ? `${SITE25}/embed/?u=${encodeURIComponent(it2.url)}` : "";
+      const relay = it2.url ? `${SITE24}/embed/?u=${encodeURIComponent(it2.url)}` : "";
       const cover = proj ? "" : play && play.kind !== "audio" ? `<div class="cover-embed${play.kind === "portrait" ? " tall" : ""}"><iframe src="${esc2(relay)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>` : play ? `${coverUrl ? `<img class="cover with-audio" src="${esc2(coverUrl)}" alt="" loading="lazy">` : ""}<div class="cover-audio"><iframe src="${esc2(relay)}" title="Mixcloud player" loading="lazy" allow="autoplay; encrypted-media; fullscreen; web-share"></iframe></div>` : coverUrl ? `<img class="cover" src="${esc2(coverUrl)}" alt="" loading="lazy">` : "";
       let body;
       if (this._html === null) body = `<p class="muted">Loading...</p>`;
@@ -35372,7 +35368,7 @@ ${BLOCKED_PILL_CSS}
 
   // client-ui/src/elements/gbti-member-view.mjs
   init_member_avatars();
-  var SITE26 = "https://gbti.network";
+  var SITE25 = "https://gbti.network";
   var lc10 = (s) => String(s || "").toLowerCase();
   var prettyRole3 = (s) => String(s || "").split(/[-_]/).filter(Boolean).map((w2) => w2.length <= 3 ? w2.toUpperCase() : w2.charAt(0).toUpperCase() + w2.slice(1)).join(" ");
   var USERNAME_RE2 = /^[a-z0-9](?:-?[a-z0-9]){0,38}$/;
@@ -35444,7 +35440,7 @@ ${BLOCKED_PILL_CSS}
         const [dir, status, ...idx] = await Promise.all([
           guard(loadMembersDirectory()),
           guard(this.client.status?.()),
-          ...MEMBER_SECTIONS.map((s) => guard(fetch(`${SITE26}/${s.json}`, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null)))
+          ...MEMBER_SECTIONS.map((s) => guard(fetch(`${SITE25}/${s.json}`, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null)))
         ]);
         this._entry = dir && dir.get ? dir.get(username) || null : null;
         const me = lc10(status?.identity?.username || status?.identity?.login || "");
@@ -35474,8 +35470,8 @@ ${BLOCKED_PILL_CSS}
           since = "";
         }
       }
-      const action = this._isSelf ? `<a class="edit" href="${SITE26}/workbench/" target="_blank" rel="noopener">Edit your profile</a>` : `<gbti-subscribe data-gbti-username="${esc2(username)}"></gbti-subscribe>`;
-      const siteLink = utmLink(`${SITE26}/members/${username}/`, { utm_source: "gbti-network", utm_medium: "extension", utm_campaign: "member-profile" });
+      const action = this._isSelf ? `<a class="edit" href="${SITE25}/workbench/" target="_blank" rel="noopener">Edit your profile</a>` : `<gbti-subscribe data-gbti-username="${esc2(username)}"></gbti-subscribe>`;
+      const siteLink = utmLink(`${SITE25}/members/${username}/`, { utm_source: "gbti-network", utm_medium: "extension", utm_campaign: "member-profile" });
       const actions = `<div class="actions">${action}<a class="site" href="${esc2(siteLink)}" target="_blank" rel="noopener">View on gbti.network</a></div>`;
       const tagPills = [];
       for (const r of Array.isArray(e.roles) ? e.roles : []) tagPills.push(`<span class="tag role">${esc2(prettyRole3(r))}</span>`);
@@ -35910,7 +35906,7 @@ ${BLOCKED_PILL_CSS}
   }
 
   // extension/src/newtab.mjs
-  var SITE27 = "https://gbti.network";
+  var SITE26 = "https://gbti.network";
   var $ = (sel) => document.querySelector(sel);
   var authorName5 = (a) => a === "gbti" || a === "house" ? "GBTI Network" : a;
   async function initVersionIndicator() {
@@ -35930,7 +35926,7 @@ ${BLOCKED_PILL_CSS}
     };
     paint(0);
     try {
-      const res = await fetch(`${SITE27}/changelog.json`, { cache: "no-cache" });
+      const res = await fetch(`${SITE26}/changelog.json`, { cache: "no-cache" });
       if (res.ok) {
         const data = await res.json();
         const build = buildForVersion(data?.entries, version);
@@ -36236,7 +36232,7 @@ ${BLOCKED_PILL_CSS}
     if (!(t in DIRECTORY) || DIRECTORY[t] || DIRECTORY_LOADING.has(t)) return;
     DIRECTORY_LOADING.add(t);
     try {
-      const res = await fetch(`${SITE27}/${DIRECTORY_URL[t]}`, { cache: "no-cache" });
+      const res = await fetch(`${SITE26}/${DIRECTORY_URL[t]}`, { cache: "no-cache" });
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       DIRECTORY[t] = Array.isArray(data?.items) ? data.items : [];
@@ -36315,7 +36311,7 @@ ${BLOCKED_PILL_CSS}
   }
   async function loadNewsNames() {
     try {
-      const res = await fetch(`${SITE27}/news-sources.json`, { cache: "no-cache" });
+      const res = await fetch(`${SITE26}/news-sources.json`, { cache: "no-cache" });
       if (!res.ok) return;
       const map = sourceNameMap(await res.json());
       if (!map.size) return;
@@ -36364,13 +36360,13 @@ ${BLOCKED_PILL_CSS}
   async function loadActivity() {
     const status = $("[data-feed-status]");
     try {
-      const res = await fetch(`${SITE27}/activity-index.json`, { cache: "no-cache" });
+      const res = await fetch(`${SITE26}/activity-index.json`, { cache: "no-cache" });
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       ENTRIES = Array.isArray(data?.entries) ? data.entries : [];
       renderFeed($("[data-filter]")?.value || "");
     } catch {
-      if (status) status.innerHTML = `Could not load the latest activity. <a href="${SITE27}/" style="color:var(--green-700)">Open the co-op</a> instead.`;
+      if (status) status.innerHTML = `Could not load the latest activity. <a href="${SITE26}/" style="color:var(--green-700)">Open the co-op</a> instead.`;
     }
   }
   function forgetRetiredWelcomeFlag() {
@@ -36401,6 +36397,10 @@ ${BLOCKED_PILL_CSS}
       return;
     }
     const copy = lockedAccountCopy(MEMBERSHIP);
+    if (!copy.cta) {
+      el.classList.remove("show");
+      return;
+    }
     let snoozedUntil = 0;
     try {
       snoozedUntil = Number(localStorage.getItem(UPGRADE_SNOOZE_KEY)) || 0;
@@ -36410,7 +36410,10 @@ ${BLOCKED_PILL_CSS}
     const txt = $("[data-upgrade-txt]");
     const cta = $("[data-upgrade-cta]");
     if (txt) txt.textContent = copy.short;
-    if (cta && copy.cta) cta.textContent = copy.cta.label;
+    if (cta) {
+      cta.textContent = copy.cta.label;
+      cta.href = copy.cta.href;
+    }
     el.classList.add("show");
     el.querySelector("[data-upgrade-dismiss]")?.addEventListener("click", () => {
       el.classList.remove("show");

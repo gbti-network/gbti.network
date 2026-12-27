@@ -432,12 +432,12 @@ function emptyLineHtml(empties, p, firstIssue, links) {
 // `{plan}` IS SUBSTITUTED HERE, and nowhere else. The stored copy carries the token so that collapsing or
 // renaming a plan cannot leave a stale plan name in somebody's inbox; the binding is resolved at render, from
 // the same tier table the rest of the mail uses. **Wiring the settings in without this step would have sent
-// the literal text "A {plan} membership adds..." to every subscriber**, because nothing else in the repository
+// the literal text "{plan}" to every subscriber**, because nothing else in the repository
 // substitutes it: the only other reader of the token measures its length.
 const planBind = (body) => String(body ?? '').replace(/\{plan\}/g, tierLabel(TIER.member));
 
 function membershipCtaHtml(p, links, cta) {
-  const href = escapeHtml(trackUrl(cta.linkUrl || '/membership/', links, 'membership-cta'));
+  const href = escapeHtml(trackUrl(cta.linkUrl || '/submit-content/', links, 'membership-cta'));
   return `<!--membership-cta-->`
     + `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="536" style="width:536px">`
     + `<tr><td width="536" style="width:536px;padding:30px 28px 0">`
@@ -721,7 +721,7 @@ export function renderIssue(issue, ctx = {}) {
   // compliance guard checks each against a rule rather than against the other, so replacing one and leaving
   // the other would have passed every test while sending two different pitches in one mail.
   const ctaText = showCta
-    ? `\n\n${planBind(digest.cta.body)} ${digest.cta.linkLabel}: ${trackUrl(digest.cta.linkUrl || '/membership/', links, 'membership-cta')}`
+    ? `\n\n${planBind(digest.cta.body)} ${digest.cta.linkLabel}: ${trackUrl(digest.cta.linkUrl || '/submit-content/', links, 'membership-cta')}`
     : '';
   // The text part is what a text-only client shows, so a sponsor paying for a placement gets their line there
   // too, built from the sanitized markup rather than the raw input.

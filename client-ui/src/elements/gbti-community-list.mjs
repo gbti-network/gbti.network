@@ -177,8 +177,7 @@ class GbtiCommunityList extends GbtiElement {
       body = `<div class="cm-card cm-state"><h2>Sign in to see Community</h2><p>Polls and topics from our meetings are for members.</p>
         <a class="cm-btn" href="/login/?return_to=%2Fcommunity%2F">Sign in</a></div>`;
     } else if (this._state === 'membership') {
-      body = `<div class="cm-state amber"><h2>Community is part of membership</h2><p>Members answer the polls we run on our calls, post in each topic, and come back to them later.</p>
-        <a class="cm-btn" href="/membership/">See membership</a></div>`;
+      body = `<div class="cm-state amber"><h2>Community is for members</h2><p>Members answer the polls we run on our calls, post in each topic, and come back to them later.</p></div>`;
     } else if (this._state === 'error') {
       body = `<div class="cm-card cm-state"><h2>Community did not load</h2><p>${esc(this._error?.message || 'Something went wrong.')}</p>
         <button type="button" class="cm-btn2" data-retry>Try again</button></div>`;

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { renderIssue } from '../membership/mail-render.mjs';
 import { WEEKLY_HEADER_LINE, CLOSING_TARGETS, closingAudience, SIGN_OFF } from '../membership/mail-closing.mjs';
-import { FIXED_TARGETS, resolveClick } from '../membership/mail-click.mjs';
+import { FIXED_TARGETS, resolveClick, clickSlot } from '../membership/mail-click.mjs';
 import { DIGEST_ENTITLED_KV_KEY } from '../membership/digest-entitlement.mjs';
 import { WEB_STORE_URL } from '../src/lib/extension-store.mjs';
 import { mailDrainDeps } from '../workers/signup/index.mjs';
@@ -20,7 +20,7 @@ const ISSUE = {
   generatedAt: '2026-09-29T00:00:00Z',
 };
 const LEAD = 'Thanks everyone for paying attention! We share a digest like this one every week.';
-const GUEST = 'If you are interested in joining and writing for the GBTI Network community';
+const GUEST = 'If you make things and would like them on the GBTI Network';
 const MEMBER = 'To contribute to future digests, visit your';
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 
@@ -33,20 +33,20 @@ test('the weekly header line is the owner copy, in both halves', () => {
   assert.ok(renderIssue(ISSUE, { siteUrl: SITE, headerLine: 'Custom.' }).html.includes('Custom.'));
 });
 
-test('everybody but a member reads the invitation, linking the memberships page', () => {
+test('everybody but a member reads the invitation, linking the submission page', () => {
   for (const audience of [undefined, 'guest', 'free', '', null]) {
     const { html, text } = renderIssue(ISSUE, { siteUrl: SITE, audience });
     assert.ok(html.includes(LEAD) && text.includes(LEAD), `lead (${audience})`);
     assert.ok(html.includes(GUEST) && text.includes(GUEST), `invitation (${audience})`);
     assert.ok(!html.includes(MEMBER) && !text.includes(MEMBER), `no member copy (${audience})`);
-    assert.match(html, /href="https:\/\/gbti\.network\/membership\/\?[^"]*utm_content=closing-membership[^"]*"[^>]*>memberships page<\/a>/);
-    assert.match(text, /memberships page \(https:\/\/gbti\.network\/membership\//);
+    assert.match(html, /href="https:\/\/gbti\.network\/submit-content\/\?[^"]*utm_content=closing-submit[^"]*"[^>]*>submission page<\/a>/);
+    assert.match(text, /submission page \(https:\/\/gbti\.network\/submit-content\//);
   }
   assert.equal(closingAudience('Member'), 'guest', 'only the exact value selects the member copy');
   // Owner, 2026-09-29: the invitation ends at the link; the list of member perks after it was cut.
   const { text } = renderIssue(ISSUE, { siteUrl: SITE });
   assert.doesNotMatch(text, /Members can join our private Discord|see you next week on the GBTI Digest/);
-  assert.match(text, /please visit our memberships page \([^)]+\)\.\n/);
+  assert.match(text, /start on our submission page \([^)]+\)\.\n/);
 });
 
 test('a member reads how to contribute, with the WorkBench and the extension linked', () => {
@@ -86,10 +86,12 @@ test('an issue with no editorial content carries no closing', () => {
 
 test('every closing link resolves through the click counter to its own destination', () => {
   // A tracked link the counter cannot find in its candidate set bounces the reader to the site root.
+  // sow-510: issues sent before 2026-12-27 carry the retired membership link, and it must keep resolving for them.
+  assert.equal(resolveClick(ISSUE, SITE, clickSlot(`${SITE}/membership/`)), `${SITE}/membership/`);
   for (const [placement, target] of Object.entries(CLOSING_TARGETS)) assert.equal(FIXED_TARGETS[placement], target);
   const clickBase = 'https://signup.gbti.network';
   const want = {
-    'closing-membership': `${SITE}/membership/`,
+    'closing-submit': `${SITE}/submit-content/`,
     'closing-workbench': `${SITE}/workbench/`,
     'closing-extension': WEB_STORE_URL,
   };

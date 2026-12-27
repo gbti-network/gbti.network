@@ -302,7 +302,7 @@ class GbtiSharesFeed extends GbtiElement {
     const html = await this._resolveBody(share);
     const el = this.$('[data-body]');
     if (!el) return;
-    if (html && html.locked) el.innerHTML = `<div class="locked">This Share is for members. <a href="https://gbti.network/membership/">Become a member</a> to unlock.</div>`;
+    if (html && html.locked) el.innerHTML = `<div class="locked">This Share is for members. <a href="https://gbti.network/login/">Sign in</a> if you are one.</div>`;
     else el.innerHTML = (typeof html === 'string' && html) ? html : `<p class="muted">No note.</p>`;
   }
 
@@ -324,8 +324,8 @@ class GbtiSharesFeed extends GbtiElement {
   }
 
   _splash() {
-    this.set(this.css(CSS) + `<div class="splash"><div class="lock">🔒</div><h3>Your access is locked</h3>
-      <p class="muted">Your membership has lapsed. <a href="https://gbti.network/membership/">Renew</a> to read the community Shares stream again.</p></div>`);
+    this.set(this.css(CSS) + `<div class="splash"><div class="lock">🔒</div><h3>The community stream is for members</h3>
+      <p class="muted">It is open to current members of the network. Your published work is still live.</p></div>`);
   }
 
 }

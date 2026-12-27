@@ -349,19 +349,22 @@ test('CAN-SPAM 1: editorial content precedes the membership solicitation', () =>
   assert.ok(firstEditorial < html.indexOf(CTA_OPEN), 'the first editorial section precedes the CTA');
 });
 
-test('CAN-SPAM 2: exactly one CTA, it is the only membership link, and nothing editorial follows it', () => {
-  // OWNER, 2026-09-29: the closing message invites a NON-member to the memberships page, by the owner's own copy.
-  // A member's closing carries no such link, so the member render still proves the CTA is the only pitch the
-  // template adds on its own; the guest render proves the closing adds exactly one more and nothing else.
+test('CAN-SPAM 2: exactly one CTA, it holds the only submission link, and nothing editorial follows it', () => {
+  // OWNER, 2026-09-29: the closing message invites a NON-member. sow-510 pointed both the block and the closing at the
+  // submission page, because GBTI sells no memberships. A member's closing carries no such link, so the member render
+  // still proves the block is the only pitch the template adds on its own; the guest render proves the closing adds
+  // exactly one more and nothing else.
+  const LINK = /\/submit-content\//g;
   const { html } = renderIssue(issueFixture(), { ...CTA_ON, audience: 'member' });
   const guest = renderIssue(issueFixture(), CTA_ON).html;
-  assert.equal((guest.match(/\/membership\//g) || []).length, 2, 'a guest reads the CTA link and the closing invitation, no more');
-  assert.ok(guest.indexOf(CTA_CLOSE) < guest.lastIndexOf('/membership/'), 'the closing invitation comes after the CTA');
-  assert.equal(ctaCount(html), 1, 'exactly one membership CTA');
+  assert.equal((guest.match(LINK) || []).length, 2, 'a guest reads the CTA link and the closing invitation, no more');
+  assert.ok(guest.indexOf(CTA_CLOSE) < guest.lastIndexOf('/submit-content/'), 'the closing invitation comes after the CTA');
+  assert.equal(ctaCount(html), 1, 'exactly one CTA');
   assert.ok(html.lastIndexOf(ED) < html.indexOf(CTA_OPEN), 'no editorial section appears after the CTA');
-  assert.equal((html.match(/\/membership\//g) || []).length, 1, 'exactly one membership link in the whole message');
-  const m = html.indexOf('/membership/');
-  assert.ok(m > html.indexOf(CTA_OPEN) && m < html.indexOf(CTA_CLOSE), 'the sole membership link lives inside the CTA');
+  assert.equal((html.match(LINK) || []).length, 1, 'exactly one submission link in the whole message');
+  const m = html.indexOf('/submit-content/');
+  assert.ok(m > html.indexOf(CTA_OPEN) && m < html.indexOf(CTA_CLOSE), 'the sole submission link lives inside the CTA');
+  for (const h of [html, guest]) assert.doesNotMatch(h, /\/membership\//, 'no issue links to the retired page');
 });
 
 test('CAN-SPAM 3: the CTA is a small, bounded fraction of the message', () => {

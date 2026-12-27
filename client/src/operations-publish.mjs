@@ -80,7 +80,7 @@ export async function renameContent(ctx, { path: rel, newSlug } = {}) {
   if (slug === oldSlug) return { ok: true, noop: true, slug };
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError('membership-required', 'Renaming a published item requires a paid membership.', { membership });
+    throw new OperationError('membership-required', 'Renaming a published item is for members of the network.', { membership });
   }
 
   const newPath = contentPath(type, id.username, slug);
@@ -169,7 +169,7 @@ export async function setOwnContentStatus(ctx, { path: rel, status, acceptance }
   // The publishing lifecycle is paid-only (SOW-011); the gate is the real authority (unknown fails open to it).
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError('membership-required', 'Changing a published item requires a paid membership.', { membership });
+    throw new OperationError('membership-required', 'Changing a published item is for members of the network.', { membership });
   }
   const text = await ctx.reader?.readFile?.(rel); // fresh canonical read (async-safe; preserves concurrent fields)
   if (text == null) throw new OperationError('not-found', `no such file: ${rel}`);
@@ -204,7 +204,7 @@ export async function publish(ctx, { type, input, body, title, authorNote, path,
   if (isBlockedFromPublishing(membership)) {
     throw new OperationError(
       'membership-required',
-      'Publishing on gbti.network requires a paid membership. Save it as a draft to keep it privately, then upgrade at https://gbti.network and publish it.',
+      'Publishing on gbti.network is for members of the network. Save it as a draft to keep it privately.',
       { membership },
     );
   }
@@ -302,9 +302,9 @@ export async function publish(ctx, { type, input, body, title, authorNote, path,
   const encrypt = (plaintext, assetId) =>
     encryptViaWorker({ plaintext, assetId, token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
   // The Worker rejected encrypt with 401/403 (the author is not effective-paid). This is the fail-CLOSED path when
-  // the local oracle was 'unknown': surface a clean upgrade nudge, and NO PR is opened.
+  // the local oracle was 'unknown': surface a clean members-only refusal, and NO PR is opened.
   const lockedNudge = (err) => (err instanceof MemberContentLockedError
-    ? new OperationError('membership-required', 'Publishing member-only content requires a paid membership. Your draft is saved; upgrade at https://gbti.network and publish.', { membership })
+    ? new OperationError('membership-required', 'Publishing member-only content is for members of the network. Your draft is saved.', { membership })
     : err);
   // sow-109: a skill's own file is written, kept, moved, encrypted or removed with it (client/src/skill-file.mjs holds
   // the rule). Decided before the body is encrypted, so a refusal costs nothing.

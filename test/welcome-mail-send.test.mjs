@@ -160,7 +160,7 @@ test('a plain new sign-in reads as free, and is never shown a door it cannot ope
   await markWelcomeOwed(kv, ID, { now: NOW });
   await sendWelcomeMail(ENV, { githubId: ID, email: 'm@example.test' }, { kv, now: NOW, ...box });
   assert.doesNotMatch(box.sent[0].html, /Join the Discord/);
-  assert.match(box.sent[0].html, /come with a paid membership/);
+  assert.match(box.sent[0].html, /are for members of the network/);
 });
 
 test('a claimer\'s receipt names the item and links to the page it published to', async () => {

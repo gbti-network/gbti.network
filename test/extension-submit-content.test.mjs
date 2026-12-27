@@ -60,26 +60,28 @@ test('the chooser: four choices, links that open a new tab, Share as a button, a
   assert.match(html, /<button class="share-x" type="button" aria-label="Close" data-sc-close>/, 'the round close on the corner');
 });
 
-test('a free account: the approved wording, See what membership includes, and How publishing works', () => {
+test('a free account: the approved wording, How publishing works, and nothing to buy', () => {
   const copy = lockedAccountCopy('none');
   const html = submitDialogHtml('join', 'none');
   assert.ok(html.includes(`<h2 id="sc-title">${escHtml(copy.heading)}</h2>`));
   assert.ok(html.includes(`<p class="sc-body">${escHtml(copy.body)}</p>`));
-  assert.ok(html.includes(`<a class="sc-cta" href="${copy.cta.href}" target="_blank" rel="noopener">${escHtml(copy.cta.label)} `));
+  assert.equal(copy.cta, null, 'control: the shared copy offers nothing here (sow-510)');
+  assert.doesNotMatch(html, /class="sc-cta"/);
   assert.ok(html.includes(`href="${HOW_PUBLISHING_URL}"`));
   assert.equal(count(html, /class="sc-choice"/g), 0, 'no way to start publishing');
-  assert.doesNotMatch(html, /class="sc-close"/);
+  assert.match(html, /<button class="sc-close" type="button" data-sc-close>Close<\/button>/, 'with no offer, it closes');
   assert.equal(submitDialogHtml('join', 'trialing'), html, 'the retired trial tier is told the same');
 });
 
-test('a lapsed member: Renew, and no explainer, since they have published before', () => {
+test('a lapsed member: told where they stand, and no explainer, since they have published before', () => {
   const copy = lockedAccountCopy('expired');
   const html = submitDialogHtml('renew', 'expired');
   assert.ok(html.includes(escHtml(copy.heading)));
   assert.ok(html.includes(escHtml(copy.body)));
-  assert.ok(html.includes(`${escHtml(copy.cta.label)} `));
+  assert.doesNotMatch(html, /class="sc-cta"/);
+  assert.doesNotMatch(`${copy.heading} ${copy.body}`, /renew/i, 'nothing can be renewed (sow-510)');
   assert.ok(!html.includes(HOW_PUBLISHING_URL));
-  assert.doesNotMatch(html, /class="sc-close"/);
+  assert.match(html, /class="sc-close"/);
 });
 
 test('a restricted account: no button that takes money, only Close', () => {

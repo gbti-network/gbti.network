@@ -60,7 +60,7 @@ class GbtiFavorite extends GbtiElement {
   }
 
   _onClick(targetType, targetSlug) {
-    if (!this.client) { window.location.href = '/membership/'; return; } // host present but no signed-in client
+    if (!this.client) { window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`; return; } // host present but no signed-in client
     this._toggle(targetType, targetSlug);
   }
 
@@ -84,7 +84,7 @@ class GbtiFavorite extends GbtiElement {
       this._faved = !next; // revert
       this._count = Math.max(0, this._count + (next ? -1 : 1));
       this.render();
-      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') window.location.href = '/membership/';
+      if (err?.code === 'not-authenticated' || err?.code === 'membership-required') window.location.href = `/login/?return_to=${encodeURIComponent(location.pathname + location.search)}`;
     }
   }
 }

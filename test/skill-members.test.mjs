@@ -226,7 +226,7 @@ test('the page: a members-only skill\'s install box is locked, and unlocks as th
   assert.match(lb, /skillfile: 'Install this skill'/);
   // Astro drops the space between an expression and the element after it, so the space lives INSIDE the strings
   // (it read "for members.Become a member" on every locked box, body and comment included, when it did not).
-  assert.match(lb, /\{skill \? 'The skill file and its install steps are for members\. ' : `This \$\{noun\} is for members\. `\}<a href="\/membership\/">/);
+  assert.match(lb, /\{skill \? 'The skill file and its install steps are for members\. ' : `This \$\{noun\} is for members\. `\}<button type="button" class="locked-signin" data-signin>Sign in<\/button>/);
   const el = src('client-ui/src/elements/gbti-locked-content.mjs');
   assert.match(el, /if \(\(this\.dataset\?\.gbtiKind \|\| this\.getAttribute\?\.\('data-gbti-kind'\)\) === 'skillfile'\) return this\.renderSkill\(encPath\);/);
   assert.match(el, /decrypt: async \(\) => \(await this\.client\.decrypt\(\{ encPath \}\)\)\?\.text,/, 'through the host, so the key stays in the Worker');

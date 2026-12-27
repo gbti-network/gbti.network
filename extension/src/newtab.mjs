@@ -588,13 +588,14 @@ function showUpgradeBanner() {
   // following are FREE (FREE_TIER in client/src/membership.mjs includes a free account), so two of those four
   // were untrue, and the owner had already declined pulling a free perk back to justify that kind of line.
   const copy = lockedAccountCopy(MEMBERSHIP);
+  if (!copy.cta) { el.classList.remove('show'); return; } // sow-510: with nothing to offer, a banner is only noise
   let snoozedUntil = 0;
   try { snoozedUntil = Number(localStorage.getItem(UPGRADE_SNOOZE_KEY)) || 0; } catch (e) {}
   if (Date.now() < snoozedUntil) return;
   const txt = $('[data-upgrade-txt]');
   const cta = $('[data-upgrade-cta]');
   if (txt) txt.textContent = copy.short;
-  if (cta && copy.cta) cta.textContent = copy.cta.label;
+  if (cta) { cta.textContent = copy.cta.label; cta.href = copy.cta.href; }
   el.classList.add('show');
   el.querySelector('[data-upgrade-dismiss]')?.addEventListener('click', () => {
     el.classList.remove('show');

@@ -19951,7 +19951,7 @@ async function saveDraft(ctx, { type, input, body, path, scope, skillFile, autho
   if (house) await requireSuperadminForHouse(ctx);
   const membership = await membershipOf(ctx);
   if (membership !== "unknown" && !canStageDrafts(membership)) {
-    throw new OperationError("forbidden", "Saving drafts requires an active trial or paid membership.", { membership });
+    throw new OperationError("forbidden", "Saving drafts is for members of the network.", { membership });
   }
   let built;
   try {
@@ -20093,7 +20093,7 @@ async function decryptMemberAsset(ctx, { encPath } = {}) {
     return { text };
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "This content is for paid members. Upgrade at https://gbti.network to unlock.");
+      throw new OperationError("membership-required", "This content is for members of the network.");
     }
     throw new OperationError("decrypt-failed", err?.message || "could not decrypt the asset");
   }
@@ -20265,7 +20265,7 @@ async function publishShare(ctx, { input = {}, body = "", removeEnc = null, titl
   const owner = typeof authorTarget === "string" && /^[a-z0-9][a-z0-9-]*$/i.test(authorTarget) ? authorTarget.toLowerCase() : id.username;
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Posting Shares on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to post your Share.", { membership });
+    throw new OperationError("membership-required", "Posting Shares on gbti.network is for members of the network.", { membership });
   }
   const createdAt = input.createdAt ?? (ctx.now?.() ?? (/* @__PURE__ */ new Date()).toISOString());
   const id_ = input.id ?? shareId(createdAt, input.title);
@@ -20283,7 +20283,7 @@ async function publishShare(ctx, { input = {}, body = "", removeEnc = null, titl
     plan = await planMemberFiles({ built, body, encrypt });
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "Publishing a members-only Share requires a paid membership. Upgrade at https://gbti.network.", { membership });
+      throw new OperationError("membership-required", "Publishing a members-only Share is for members of the network.", { membership });
     }
     throw err;
   }
@@ -20303,7 +20303,7 @@ async function planAndPublishComment(ctx, built, body, { title, removeEnc = null
     plan = await planMemberFiles({ built, body, encrypt });
   } catch (err) {
     if (err instanceof MemberContentLockedError) {
-      throw new OperationError("membership-required", "Posting a members-only comment requires a paid membership. Upgrade at https://gbti.network.");
+      throw new OperationError("membership-required", "Posting a members-only comment is for members of the network.");
     }
     throw err;
   }
@@ -20316,7 +20316,7 @@ async function publishComment(ctx, { targetType, targetSlug, body, authorNote, p
   const id = requireIdentity(ctx);
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Commenting on gbti.network requires a paid membership. Upgrade to a paid membership at https://gbti.network to join the conversation.", { membership });
+    throw new OperationError("membership-required", "Commenting on gbti.network is for members of the network.", { membership });
   }
   const createdAt = ctx.now?.() ?? (/* @__PURE__ */ new Date()).toISOString();
   const cid = commentId(createdAt, commentSuffix());
@@ -20360,7 +20360,7 @@ async function deleteComment(ctx, { id } = {}) {
   if (!/^[a-z0-9][a-z0-9._-]*$/i.test(cid)) throw new OperationError("bad-request", "a comment id is required");
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Managing comments on the network requires a paid membership.", { membership });
+    throw new OperationError("membership-required", "Managing comments is for members of the network.", { membership });
   }
   const rel = `members/${identity.username}/comments/${cid}.md`;
   const text = await ctx.reader?.readFile?.(rel);
@@ -20389,7 +20389,7 @@ async function editComment(ctx, { id, body, authorNote, visibility } = {}) {
   if (!id || typeof id !== "string") throw new OperationError("bad-request", "a comment id is required");
   const membership = await membershipOf(ctx);
   if (isBlockedFromPublishing(membership)) {
-    throw new OperationError("membership-required", "Editing a comment on gbti.network requires a paid membership. Upgrade at https://gbti.network.", { membership });
+    throw new OperationError("membership-required", "Editing a comment on gbti.network is for members of the network.", { membership });
   }
   const existing = await ctx.reader.get(idn.username, `members/${idn.username}/comments/${id}.md`);
   if (!existing) throw new OperationError("not-found", "no such comment in your folder");
@@ -20904,13 +20904,13 @@ async function getNews(ctx, { category, since, limit } = {}) {
     return await workerGetNews({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch, category, since, limit });
   } catch (err) {
     if (err instanceof NewsClientError && /not signed in/i.test(err.message)) throw new OperationError("not-authenticated", "Sign in to read the news.");
-    if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError("membership-required", "News is a members-only perk. Upgrade at https://gbti.network.");
+    if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError("membership-required", "The news is not available to this account.");
     throw new OperationError("news-failed", err?.message || "the news request failed");
   }
 }
 function mapNewsErr(err, what) {
   if (err instanceof NewsClientError && /not signed in/i.test(err.message)) throw new OperationError("not-authenticated", `Sign in to ${what}.`);
-  if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError("membership-required", `${what} is a members-only perk. Upgrade at https://gbti.network.`);
+  if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError("membership-required", `${what} is not available to this account.`);
   throw new OperationError("news-failed", err?.message || `the ${what} request failed`);
 }
 async function getBellSeen2(ctx) {
@@ -22030,9 +22030,9 @@ function readDigestConfig(doc) {
 // membership/digest-config.mjs
 var DEFAULT_CTA = Object.freeze({
   enabled: true,
-  body: "A {plan} membership adds comments on any item, the members Discord, and publishing your own articles, projects and prompts, live on the site when you publish them.",
-  linkLabel: "What membership includes",
-  linkUrl: "/membership/"
+  body: "Made something other builders should see? The GBTI Network publishes projects, articles and prompts under the name of the person who made them.",
+  linkLabel: "How to submit your work",
+  linkUrl: "/submit-content/"
 });
 var DEFAULT_SPONSOR = Object.freeze({ enabled: false, html: "" });
 var DEFAULT_OPTIN = Object.freeze({ double: false });

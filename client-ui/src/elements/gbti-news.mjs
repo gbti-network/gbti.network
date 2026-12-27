@@ -15,7 +15,7 @@ import { newsSourceName, sourceNameMap } from '../../../membership/news-source-n
 import './gbti-discussion.mjs';
 
 const SITE = 'https://gbti.network';
-const nudge = (msg) => `<div class="nudge">${esc(msg)} <a href="${SITE}/membership/">Become a member</a> to unlock the news feed.</div>`;
+const nudge = (msg) => `<div class="nudge">${esc(msg)} <a href="${SITE}/login/">Sign in</a></div>`;
 const lc = (s) => String(s ?? '').toLowerCase();
 
 /** SOW-067: the display domain for a news source (its feed/site URL), www-stripped. A bare host or odd value
@@ -203,8 +203,8 @@ class GbtiNews extends GbtiElement {
   _renderFeed() {
     const host = this.$('[data-body]'); if (!host) return;
     if (this._state === 'loading') { host.innerHTML = `<p class="muted">Loading the latest news…</p>`; return; }
-    if (this._state === 'signin') { host.innerHTML = nudge('Sign in to read the members-only news feed.'); return; }
-    if (this._state === 'locked') { host.innerHTML = nudge('The news feed is a members-only perk.'); return; }
+    if (this._state === 'signin') { host.innerHTML = nudge('The news feed is free with an account.'); return; }
+    if (this._state === 'locked') { host.innerHTML = nudge('The news feed is not available to this account.'); return; }
     if (this._state === 'error') {
       host.innerHTML = `<p class="muted">Could not load the news right now.<button class="retry" data-retry type="button">Retry</button></p>`;
       this.$('[data-retry]')?.addEventListener('click', () => { this._state = 'loading'; this.render(); this._load(); });
@@ -252,8 +252,8 @@ class GbtiNews extends GbtiElement {
   _renderChannels() {
     const host = this.$('[data-body]'); if (!host) return;
     if (!this._chanState || this._chanState === 'loading') { host.innerHTML = `<p class="muted">Loading channels…</p>`; return; }
-    if (this._chanState === 'signin') { host.innerHTML = nudge('Sign in to follow news channels.'); return; }
-    if (this._chanState === 'locked') { host.innerHTML = nudge('Following news channels is a members-only perk.'); return; }
+    if (this._chanState === 'signin') { host.innerHTML = nudge('Following news channels is free with an account.'); return; }
+    if (this._chanState === 'locked') { host.innerHTML = nudge('Following news channels is not available to this account.'); return; }
     if (this._chanState === 'error') {
       host.innerHTML = `<p class="muted">Could not load channels.<button class="retry" data-retry type="button">Retry</button></p>`;
       this.$('[data-retry]')?.addEventListener('click', () => this._loadChannels());

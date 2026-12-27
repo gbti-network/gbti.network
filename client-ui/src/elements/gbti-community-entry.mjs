@@ -232,7 +232,7 @@ class GbtiCommunityEntry extends GbtiElement {
       const back = encodeURIComponent(`${location.pathname}${location.search}`);
       body = `<div class="cm-card cm-state"><h2>Sign in to take part</h2><p>Community entries are for members.</p><a class="cm-btn" href="/login/?return_to=${back}">Sign in</a></div>`;
     } else if (this._state === 'membership') {
-      body = `<div class="cm-state amber"><h2>Community is part of membership</h2><p>Members answer the polls we run on our calls and join each entry's discussion.</p><a class="cm-btn" href="/membership/">See membership</a></div>`;
+      body = `<div class="cm-state amber"><h2>Community is for members</h2><p>Members answer the polls we run on our calls and join each entry's discussion.</p></div>`;
     } else if (this._state === 'error') {
       body = `<div class="cm-card cm-state"><h2>This entry did not load</h2><p>${esc(this._error?.message || 'Something went wrong.')}</p><button type="button" class="cm-btn2" data-retry>Try again</button></div>`;
     } else {

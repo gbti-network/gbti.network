@@ -134,7 +134,7 @@ test('the web edition adds a subscribe box and a page head, and drops everything
   assert.match(html, /<input id="dg-email" name="email" type="email" required/);
   assert.ok(html.includes(`data-sitekey="${TURNSTILE_SITE_KEY}"`));
   // Owner, 2026-09-29: the box moved from the top of the page to under the closing's invitation to join.
-  const invite = html.indexOf('please visit our');
+  const invite = html.indexOf('start on our');
   assert.ok(invite > 0, 'the closing invitation is on the page');
   assert.ok(html.indexOf('<form') > invite && html.indexOf('<form') < html.indexOf('<!--social-->'),
     'the box sits under the invitation, above the social row');
@@ -206,11 +206,11 @@ test('?secret=true previews the member closing, drops the subscribe box, and unl
   const kv = kvWith({ [`mail:issue:${ID}`]: fixtureIssue(), [statsKey(ID)]: { sent: 12 } });
   const pub = await (await get(`/digest/${ID}`, kv)).text();
   const mem = await (await get(`/digest/${ID}?secret=true`, kv)).text();
-  assert.ok(pub.includes('please visit our') && pub.includes('<form') && !pub.includes('To contribute to future digests'), 'the public view');
-  assert.ok(mem.includes('To contribute to future digests') && !mem.includes('please visit our') && !mem.includes('<form'), 'the member view');
+  assert.ok(pub.includes('start on our') && pub.includes('<form') && !pub.includes('To contribute to future digests'), 'the public view');
+  assert.ok(mem.includes('To contribute to future digests') && !mem.includes('start on our') && !mem.includes('<form'), 'the member view');
   assert.ok(mem.includes('Farley') && pub.includes('Farley'), 'the same items either way');
   for (const other of ['?secret=1', '?secret=TRUE', '?secret=', '?other=true']) {
-    assert.ok((await (await get(`/digest/${ID}${other}`, kv)).text()).includes('please visit our'), `${other} is the public view`);
+    assert.ok((await (await get(`/digest/${ID}${other}`, kv)).text()).includes('start on our'), `${other} is the public view`);
   }
   const members = kvWith({ 'mail:issue:members-2026-09-21': fixtureIssue('members-2026-09-21'), [statsKey('members-2026-09-21')]: { sent: 3 } });
   assert.equal((await get('/digest/members-2026-09-21?secret=true', members)).status, 404, 'never the members edition');

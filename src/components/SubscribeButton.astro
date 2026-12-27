@@ -1,9 +1,9 @@
 ---
 // A "Subscribe to activity" button (SOW-023). The INERT control: it ships in the public static build as
-// `<gbti-subscribe data-gbti-username=..>` wrapping a button + a membership-gated dialog (the visitor path).
-// On the static site there is no auth context, so a click opens the dialog with a join CTA. When a member's
+// `<gbti-subscribe data-gbti-username=..>` wrapping a button + a dialog (the visitor path).
+// On the static site there is no auth context, so a click opens the dialog offering a free account. When a member's
 // client/extension loads @gbti/client-ui, <gbti-subscribe> upgrades into a real follow toggle for effective-paid
-// members (its Shadow DOM covers this light-DOM fallback); a trial/visitor falls back to the membership route.
+// members (its Shadow DOM covers this light-DOM fallback); a visitor falls back to sign-in.
 // The followed `username` may be omitted at build (the prompts directory sets data-gbti-username from JS).
 interface Props {
   name?: string; // who you would be subscribing to, for the dialog copy
@@ -21,17 +21,17 @@ const { name = 'this member', username, variant = 'primary' } = Astro.props;
   </button>
   <dialog class="subscribe-modal" data-subscribe-modal aria-label="Subscribe to member activity">
     <div class="sm-card">
-      {/* State 1 (default): no identity at all -> the become-a-member nudge. */}
+      {/* State 1 (default): no identity at all -> the free account. Following is free (SOW-060). */}
       <div data-sub-state="join">
-        <p class="eyebrow" style="color:var(--green-700)">Member feature</p>
+        <p class="eyebrow" style="color:var(--green-700)">Free account</p>
         <h3 class="h3 mt8" data-subscribe-title>Subscribe to {name}</h3>
         <p class="body mt12" style="color:var(--fg-soft)">
-          Activity subscriptions are available to GBTI Network members. Join to follow members and get
-          their latest posts, projects, prompts, and shares in your feed.
+          Following is free. Create an account to follow members and get their latest articles, projects,
+          prompts, and shares in your feed.
         </p>
         <div class="sm-actions mt24">
-          <a href="/membership/" class="btn btn-primary">Become a member</a>
-          <button type="button" class="btn btn-ghost" data-signin>Already a member? Sign in</button>
+          <a href="/login/" class="btn btn-primary">Create a free account</a>
+          <button type="button" class="btn btn-ghost" data-signin>Sign in</button>
           <button type="button" class="btn btn-ghost" data-subscribe-close>Maybe later</button>
         </div>
       </div>

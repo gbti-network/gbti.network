@@ -112,16 +112,16 @@ test('submitAck: says when it appears, with no pull request number and no WorkBe
 });
 
 // SOW-072 P3: failHint maps an error to consistent guidance (message + upgrade pointer + retryable).
-test('failHint: membership-required upgrades (not retryable); auth fails to sign-in; others retry', () => {
-  const paid = failHint({ code: 'membership-required', message: 'Commenting requires a paid membership.' });
-  assert.equal(paid.upgrade, true);
-  assert.equal(paid.retryable, false);
-  assert.match(paid.text, /paid membership/);
-  assert.deepEqual(failHint({ code: 'no-identity' }), { text: 'Sign in with the GBTI client first.', upgrade: false, retryable: false });
+test('failHint: membership-required says who it is for (not retryable, nothing to buy); auth fails to sign-in; others retry', () => {
+  const locked = failHint({ code: 'membership-required' });
+  assert.equal(locked.retryable, false);
+  assert.equal(locked.text, 'Publishing is for members of the network.');
+  assert.equal('upgrade' in locked, false, 'sow-510: no surface may append an upgrade pointer, so there is no flag for one');
+  assert.equal(failHint({ code: 'membership-required', message: 'Commenting is for members.' }).text, 'Commenting is for members.');
+  assert.deepEqual(failHint({ code: 'no-identity' }), { text: 'Sign in with the GBTI client first.', retryable: false });
   assert.equal(failHint({ code: 'invalid-content', message: 'Title is required.' }).retryable, true);
   const net = failHint({ message: 'network down' });
   assert.equal(net.retryable, true);
-  assert.equal(net.upgrade, false);
   assert.match(failHint(null).text, /try again/); // no error object -> a safe default
 });
 

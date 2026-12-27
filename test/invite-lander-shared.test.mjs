@@ -59,9 +59,10 @@ test('the component holds no tier claim of its own: no tier name, no price, no s
   }
 });
 
-test('the archived v1 page and the retired linkedin route are untouched by the consolidation', () => {
-  assert.ok(fs.existsSync(path.join(root, 'src/pages/codeable-invite/v1.astro')), 'v1 stays');
-  assert.ok(!read('src/pages/codeable-invite/v1.astro').includes('InviteLander'), 'the archive is not rewritten');
+test('the archived v1 page and the retired linkedin route are redirects, not pages', () => {
+  // sow-510 (owner, 2026-12-27): the archive still sold a trial and the revenue share, so it was deleted and forwards.
+  assert.ok(!fs.existsSync(path.join(root, 'src/pages/codeable-invite/v1.astro')), 'v1 is gone');
+  assert.match(read('public/_redirects'), /^\/codeable-invite\/v1\/ \/codeable-invite\/ 301$/m, 'and its address forwards');
   assert.ok(!fs.existsSync(path.join(root, 'src/pages/linkedin-invite')), '/linkedin-invite/ stays a redirect, not a page');
 });
 

@@ -21,8 +21,8 @@ export function shoptalkCardState(res) {
   if (!r.eligible) {
     return {
       headline: 'Saturday Shop Talk',
-      body: 'The Saturday call is part of paid and trial membership. Join a tier and your seat is added automatically.',
-      action: null, actionLabel: null, href: '/membership/', hrefLabel: 'See membership',
+      body: 'The Saturday call is for members of the network. A member\'s seat is added automatically.',
+      action: null, actionLabel: null, href: null, hrefLabel: null,
     };
   }
   if (r.optedOut) {

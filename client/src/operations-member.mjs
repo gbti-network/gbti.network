@@ -233,7 +233,7 @@ export async function getNews(ctx, { category, since, limit } = {}) {
     return await workerGetNews({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch, category, since, limit });
   } catch (err) {
     if (err instanceof NewsClientError && /not signed in/i.test(err.message)) throw new OperationError('not-authenticated', 'Sign in to read the news.');
-    if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError('membership-required', 'News is a members-only perk. Upgrade at https://gbti.network.');
+    if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError('membership-required', 'The news is not available to this account.');
     throw new OperationError('news-failed', err?.message || 'the news request failed');
   }
 }
@@ -243,7 +243,7 @@ export async function getNews(ctx, { category, since, limit } = {}) {
 // paid-gated server-side; map the client errors to the standard codes.
 export function mapNewsErr(err, what) {
   if (err instanceof NewsClientError && /not signed in/i.test(err.message)) throw new OperationError('not-authenticated', `Sign in to ${what}.`);
-  if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError('membership-required', `${what} is a members-only perk. Upgrade at https://gbti.network.`);
+  if (err instanceof NewsClientError && /paid membership/i.test(err.message)) throw new OperationError('membership-required', `${what} is not available to this account.`);
   throw new OperationError('news-failed', err?.message || `the ${what} request failed`);
 }
 

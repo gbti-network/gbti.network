@@ -390,7 +390,7 @@ export function decide({ paths, role = ROLE.member, effective, ownedFolder, isBo
     c.otherOwners.length === 1;
   if (isContribution) {
     if (status !== 'paid') {
-      return fail('rejected-not-paid', `contributions publish your credit on the live site, which requires paid membership (status: ${status ?? 'none'})`);
+      return fail('rejected-not-paid', `contributions publish your credit on the live site, which is for members (status: ${status ?? 'none'})`);
     }
     // sow-185: the contribution's content type sets a tier BOTH parties must hold. A post/product/prompt can
     // only be authored by, and land in, a Curator's folder; a comment needs only Network Member.
@@ -436,5 +436,5 @@ export function decide({ paths, role = ROLE.member, effective, ownedFolder, isBo
     }
     return pass('paid', c.ownFolderOnly, 'paid member own-folder content');
   }
-  return fail('rejected-not-paid', `publishing requires paid membership; trial drafts are saved privately until you upgrade (status: ${status ?? 'none'})`);
+  return fail('rejected-not-paid', `publishing is for members of the network; drafts are saved privately (status: ${status ?? 'none'})`);
 }

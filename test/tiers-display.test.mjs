@@ -199,7 +199,7 @@ test('the committed registry no longer sells feed curation or shop talk as tier 
   // the breach of this registry's own header rule, not a wording preference.
   assert.ok(!labels('member').some((l) => l.includes('curate your feed')), 'Network Member still sells "Curate your feed"');
   // Shop talk is positioning, not software. The offerings register requires a named owner and a cadence
-  // before it appears in PRICING copy; it lives in general community copy (src/components/JoinOffers.astro).
+  // before it appears in PRICING copy; it lives in general community copy.
   assert.ok(!labels('creator').some((l) => l.includes('shop talk')), 'Content Creator still sells shop talk');
 });
 

@@ -86,13 +86,6 @@ function defaultCampaignId(src) {
   return codes.size === 1 ? [...codes][0] : null;
 }
 
-// The archive is exempt from the BENEFIT rule and from nothing else. Its own header states the arrangement:
-// the offer surfaces (tier label, price, hero, claim card, meta description, closing FAQ) were corrected on
-// 2026-08-24, while the archived sections below them still describe Content Creator on purpose, because
-// preserving the design work is the only reason the file is kept. Gutting it would destroy what it is for.
-// Named individually rather than by a pattern, so a second archive does not inherit the exemption silently.
-const BENEFIT_RULE_EXEMPT = new Set(['codeable-invite/v1.astro']);
-
 test('the lander discovery finds the real pages, so the rules below are not vacuous', () => {
   // ASSERTED BEFORE ANY CLAIM THAT DEPENDS ON IT. Every rule in this file iterates this list, so a discovery
   // that matched nothing would make all of them pass over an empty set and report a clean guard.
@@ -179,7 +172,6 @@ test('a coupon-bound lander renders its benefits FROM the registry, never by han
   // that does not exist, because its own header makes that a reviewed legal line.
   let checked = 0;
   for (const l of landers()) {
-    if (BENEFIT_RULE_EXEMPT.has(l.id)) continue;
     if (!defaultCampaignId(l.src)) continue;
     assert.match(l.src, /\.benefits/,
       `${l.id} must render its benefit list from house/membership-tiers.yml. A hand-written list cannot be `

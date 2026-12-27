@@ -281,19 +281,19 @@ export function houseEditAck(r) {
 }
 
 // SOW-072 P3: map a publish/comment FAILURE to consistent author-facing guidance, so every composer reports a
-// failure the same accurate way (and points a non-paid member at the upgrade) instead of each surface inventing its
-// own copy. Returns { text, upgrade, retryable }. Pure; node-testable.
-//   membership-required           -> the publish is paid-only (upgrade, not retryable as-is)
+// failure the same accurate way instead of each surface inventing its own copy. sow-510: no upgrade
+// pointer, because there is nothing to buy. Returns { text, retryable }. Pure; node-testable.
+//   membership-required           -> publishing is for members (not retryable as-is)
 //   not-authenticated/no-identity -> sign in first (not retryable until signed in)
 //   invalid-content               -> fix the fields, then retry
 //   anything else                 -> a transient error; retryable
 export function failHint(err) {
   const code = err?.code || '';
   const msg = err?.message || '';
-  if (code === 'membership-required') return { text: msg || 'Publishing to the network requires a paid membership.', upgrade: true, retryable: false };
-  if (code === 'not-authenticated' || code === 'no-identity') return { text: 'Sign in with the GBTI client first.', upgrade: false, retryable: false };
-  if (code === 'invalid-content') return { text: msg || 'Some fields need fixing before this can publish.', upgrade: false, retryable: true };
-  return { text: msg || 'Could not save right now. Please try again.', upgrade: false, retryable: true };
+  if (code === 'membership-required') return { text: msg || 'Publishing is for members of the network.', retryable: false };
+  if (code === 'not-authenticated' || code === 'no-identity') return { text: 'Sign in with the GBTI client first.', retryable: false };
+  if (code === 'invalid-content') return { text: msg || 'Some fields need fixing before this can publish.', retryable: true };
+  return { text: msg || 'Could not save right now. Please try again.', retryable: true };
 }
 
 // SOW-072 P3: whether the workspace PR tab should KEEP polling a PR's gate status. Only an OPEN, still-checking PR
@@ -642,24 +642,24 @@ export function visibleTiles(tiles, tabs, authoring, role) {
 export function audienceTag(item) {
   if (!item || item.status !== 'published') return null;
   if (item.visibility === 'members') {
-    return { label: 'members only', title: 'Only signed-in paying members read this. Switch it to Public in the editor to put it on the public site.' };
+    return { label: 'members only', title: 'Only signed-in members read this. Switch it to Public in the editor to put it on the public site.' };
   }
   return { label: 'public', title: 'This is on the public site. It keeps its original date when you edit it.' };
 }
 
 export function trialBanner(membership, authoring) {
   if (membership !== 'trialing') return null;
-  const headline = 'You are on the free trial';
+  const headline = 'You can save drafts';
   return authoring
     ? {
       headline,
-      body: 'Write and save drafts privately now. Publishing to gbti.network requires a paid membership.',
-      ctaLabel: 'Upgrade to publish',
-      ctaHref: 'https://gbti.network/membership/',
+      body: 'Write and save drafts privately now. Publishing to gbti.network is for members of the network.',
+      ctaLabel: null,
+      ctaHref: null,
     }
     : {
       headline,
-      body: 'Writing happens in the WorkBench on gbti.network. You can author and stage drafts there now, and publishing requires a paid membership.',
+      body: 'Writing happens in the WorkBench on gbti.network. You can author and stage drafts there now, and publishing is for members of the network.',
       ctaLabel: 'Open the WorkBench',
       ctaHref: 'https://gbti.network/workbench/',
     };

@@ -22,7 +22,7 @@ export const INVITE_LONG_QUIET_MS = 90 * 24 * 60 * 60 * 1000;
 export const INVITE_DISMISS_LIMIT = 2;
 /**
  * The least time a reader spends on a page before it opens there. Without it, a reader whose minute ran out on a page
- * where the invitation stays away (a membership page, say) would meet it the instant the next page loaded, before
+ * where the invitation stays away (a claim page, say) would meet it the instant the next page loaded, before
  * seeing anything of that page.
  */
 export const INVITE_PAGE_FLOOR_MS = 10 * 1000;
@@ -33,12 +33,11 @@ export const INVITE_VISIT_KEY = 'gbti_digest_invite_visit';
 export const INVITE_STATE_KEY = 'gbti-digest-invite';
 
 /**
- * Pages the invitation never opens on: selling a membership or a sponsorship, signing in, claiming a prepared listing,
+ * Pages the invitation never opens on: selling a sponsorship, signing in, claiming a prepared listing,
  * and the account area. `/claim/` (sow-434) covers the invitation preview and its example profile page: the person
  * there is already invited, and a preview must never carry a live subscribe form.
  */
 export const INVITE_QUIET_PATHS = Object.freeze([
-  '/membership/',
   '/member-invite/',
   '/curator-invite/',
   '/codeable-invite/',

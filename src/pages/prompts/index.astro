@@ -137,14 +137,13 @@ const authorsMeta = Object.fromEntries([...new Set(allPrompts.map((p) => p.data.
           </div>
         </div>
 
-        {/* Full-width Contribute CTA below the directory (moved out of the grid). */}
-        <a href="/membership/" class="card card-hover contribute-cta">
+        {/* Full-width account CTA below the directory (moved out of the grid). */}
+        <a href="/login/" class="card card-hover contribute-cta">
           <div class="cc-text">
-            <span class="chip chip-green">Contribute</span>
-            <h3 class="h3 mt12">Add your prompt</h3>
-            <p class="body-sm mt8">Members publish reusable prompts here for tools like Claude, GPT, Gemini, Midjourney, Nano Banana, and many others. Become a member to share yours.</p>
+            <h3 class="h3">Keep the prompts you use</h3>
+            <p class="body-sm mt8">A free account lets you save prompts into collections and follow the people who write them.</p>
           </div>
-          <span class="btn btn-primary cc-btn">Become a member <svg class="ar" viewBox="0 0 24 24" width="18" height="18"><use href="#ico-arrow"/></svg></span>
+          <span class="btn btn-primary cc-btn">Create a free account <svg class="ar" viewBox="0 0 24 24" width="18" height="18"><use href="#ico-arrow"/></svg></span>
         </a>
         </>
       ) : (
@@ -152,9 +151,7 @@ const authorsMeta = Object.fromEntries([...new Set(allPrompts.map((p) => p.data.
           <h2 class="h2">The AI prompt directory is opening soon</h2>
           <p class="lead mt16" style="margin-left:auto;margin-right:auto">
             Members publish reusable AI prompts here for tools like Claude, GPT, Gemini, Midjourney, Nano Banana, and many others.
-            Become a member to add yours.
           </p>
-          <a href="/membership/" class="btn btn-primary mt24" style="margin-left:auto;margin-right:auto">Become a member <svg class="ar" viewBox="0 0 24 24" width="18" height="18"><use href="#ico-arrow"/></svg></a>
         </div>
       )}
     </div>

@@ -471,7 +471,7 @@ async function renderPreview() {
       bodyEl.innerHTML = `<div class="pd-teaser"><span class="pd-gate-lab">Members only</span>`
         + `<p class="pd-gate-sub">${esc(fm.shortDescription || '')}</p>`
         + `<div class="pd-skel" aria-hidden="true"><i></i><i></i><i></i></div>`
-        + `<p style="margin-top:16px"><a class="btn btn-primary" href="/membership/">Become a member</a></p></div>`;
+        + `<p style="margin-top:16px"><a class="btn btn-primary" href="/login/">Sign in</a></p></div>`;
       return;
     }
     bodyEl.innerHTML = draft.__html || '';

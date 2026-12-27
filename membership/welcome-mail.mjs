@@ -403,7 +403,6 @@ export function welcomeMail({
   const welcomeUrl = `${base}/welcome/`;
   const prefsUrl = safeUrl(`${base}/account/notifications/`);
   const feedUrl = safeUrl(`${base}/feeds/`);
-  const membershipUrl = safeUrl(`${base}/membership/`);
 
   const published = item && ITEM_NOUNS[trim(item.type)]
     ? {
@@ -428,7 +427,7 @@ export function welcomeMail({
     ? `Then ${countWord(listed.length)} short ones, about two minutes in total:`
     : `${countWord(listed.length).replace(/^./, (c) => c.toUpperCase())} short steps, about two minutes in total:`;
   const ownership = 'Edit it, add to it, or take it down whenever you like. It is yours now.';
-  const paidLine = 'The Discord community and publishing your own work come with a paid membership.';
+  const membersLine = 'The Discord community and publishing are for members of the network.';
   const ctaNote = `Opens your setup on step one. Or go to ${base.replace(/^https?:\/\//, '')}/welcome in any browser.`;
 
   const rows = [
@@ -450,8 +449,7 @@ export function welcomeMail({
     cell(`<div style="font-family:${FONT};font-size:11.5px;color:${t.meta};text-align:center;`
       + `mso-line-height-rule:exactly;line-height:17px">${escapeHtml(ctaNote)}</div>`, '9px 26px 0'),
     discord ? '' : cell(`<div style="font-family:${FONT};font-size:12px;color:${t.meta};mso-line-height-rule:exactly;`
-      + `line-height:18px">${escapeHtml(paidLine)}`
-      + (membershipUrl ? ` <a href="${escapeHtml(membershipUrl)}" style="color:${t.accent};text-decoration:underline">See what it costs</a>.` : '')
+      + `line-height:18px">${escapeHtml(membersLine)}`
       + `</div>`, '18px 26px 0'),
     cell('&nbsp;', '10px 26px 0'),
     `<tr><td style="padding:0">${footerHtml(t, prefsUrl, postalAddress)}</td></tr>`,
@@ -501,7 +499,7 @@ export function welcomeMail({
     '',
     `Complete onboarding: ${welcomeUrl}`,
     '',
-    ...(discord ? [] : [paidLine, membershipUrl ? `What it costs: ${membershipUrl}` : null, '']),
+    ...(discord ? [] : [membersLine, '']),
     'You are receiving this because you joined GBTI Network.',
     prefsUrl ? `Email settings: ${prefsUrl}` : null,
     trim(postalAddress) || null,

@@ -34,8 +34,8 @@ export const SUBMIT_CHOICES = Object.freeze([
  *   - paid, or a check that failed ('unknown', or no membership at all): 'choose'. The interface fails OPEN here on
  *     purpose (the canvas ruling): the agent tools and the publish gate still decide what can be published;
  *   - a free account: 'join'; a lapsed member: 'renew' (upgradePromptKind);
- *   - 'trialing', a tier that no longer exists (owner, 2026-09-22), is told what membership adds, like a free account;
- *   - anything else (a restricted account): 'restricted', which offers no button, because paying lifts no restriction.
+ *   - 'trialing', a tier that no longer exists (owner, 2026-09-22), is told what is for members, like a free account;
+ *   - anything else (a restricted account): 'restricted', which offers no button, because nothing lifts it from here.
  */
 export function submitDialogKind(status) {
   if (!status) return 'loading';

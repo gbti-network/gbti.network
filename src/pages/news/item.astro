@@ -38,15 +38,15 @@ import { SIGNUP_BASE } from '../../lib/membership';
     <dialog class="subscribe-modal" data-follow-modal aria-label="Follow this source">
       <div class="sm-card">
         <div data-follow-state="join">
-          <p class="eyebrow" style="color:var(--green-700)">Member feature</p>
+          <p class="eyebrow" style="color:var(--green-700)">Free account</p>
           <h3 class="h3 mt8">Follow news sources</h3>
           <p class="body mt12" style="color:var(--fg-soft)">
-            Members follow publications to shape their news stream. Join to follow sources, save
-            stories, and take part in the member discussion.
+            Following is free. Create an account to follow publications, shape your news stream, and save
+            stories.
           </p>
           <div class="sm-actions mt24">
-            <a href="/membership/" class="btn btn-primary">Become a member</a>
-            <button type="button" class="btn btn-ghost" data-signin>Already a member? Sign in</button>
+            <a href="/login/" class="btn btn-primary">Create a free account</a>
+            <button type="button" class="btn btn-ghost" data-signin>Sign in</button>
             <button type="button" class="btn btn-ghost" data-follow-close>Maybe later</button>
           </div>
         </div>
@@ -269,10 +269,7 @@ import { SIGNUP_BASE } from '../../lib/membership';
           // sow-271 Phase 5: this used to say members comment "from the GBTI extension", which was true only
           // because nothing had connected the composer here. The composer is mounted below now, so the
           // sentence would be false the moment it rendered.
-          box.append(el('p', 'body-sm muted', 'No member discussion yet. Be the first to comment.'));
-          const join = el('a', 'link', 'Become a member');
-          join.setAttribute('href', '/membership/');
-          box.append(join);
+          box.append(el('p', 'body-sm muted', 'No member discussion yet. Comments are for members.'));
           disc.append(box);
         } else {
           const ul = el('ul', 'news-disc-list');
@@ -285,8 +282,9 @@ import { SIGNUP_BASE } from '../../lib/membership';
             if (c.visibility === 'members' || !c.body) {
               const lock = el('div', 'ndr-locked');
               lock.append(el('span', undefined, 'Member discussion. '));
-              const a = el('a', 'link', 'Become a member to read it');
-              a.setAttribute('href', '/membership/');
+              const a = el('button', 'link', 'Sign in to read it'); // the page-wide [data-signin] listener opens the dialog
+              a.setAttribute('type', 'button');
+              a.setAttribute('data-signin', '');
               lock.append(a);
               li.append(lock);
             } else {

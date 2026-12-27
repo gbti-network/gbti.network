@@ -7,7 +7,7 @@ test('phaseLabel maps paid/trialing and never throws (unknown + lapsed -> neutra
   assert.equal(phaseLabel('paid').phase, 'paid');
   assert.equal(phaseLabel('paid').upgrade, false);
   assert.equal(phaseLabel('trialing').phase, 'trial');
-  assert.equal(phaseLabel('trialing').upgrade, true);
+  assert.equal(phaseLabel('trialing').upgrade, false, 'sow-510: there is nothing to upgrade to');
   for (const s of ['unknown', 'expired', 'cancelled', 'none', 'banned', undefined, null, 'weird']) {
     const r = phaseLabel(s);
     assert.equal(r.phase, 'neutral', `${s} -> neutral`);
@@ -17,13 +17,13 @@ test('phaseLabel maps paid/trialing and never throws (unknown + lapsed -> neutra
 });
 
 // SOW-119 QA (2026-07-21): a coupon member is oracle-paid but did NOT pay. A live couponUntil reframes the
-// banner as the free membership period with its end date; expired/malformed grants fall through to plain paid.
-test('phaseLabel: a live coupon grant reframes paid as the free membership period', () => {
+// banner with its end date; expired/malformed grants fall through to plain paid.
+test('phaseLabel: a live coupon grant names its end date and bills nothing', () => {
   const now = new Date('2026-07-21T12:00:00Z').valueOf();
   const r = phaseLabel('paid', { couponUntil: '2027-07-21T12:00:00Z', now });
   assert.equal(r.phase, 'coupon');
   assert.equal(r.upgrade, false);
-  assert.match(r.title, /free membership period/i);
+  assert.equal(r.title, 'You are a member');
   assert.match(r.body, /July 21, 2027/, 'names the end date');
   assert.match(r.body, /nothing bills automatically/i);
   // expired or malformed grants fall through to the plain paid banner

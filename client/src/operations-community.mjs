@@ -22,7 +22,7 @@ export function communityOpError(e) {
   if (!(e instanceof CommunityClientError)) return e;
   const s = e.status;
   if (s === 401) return new OperationError('not-authenticated', 'Sign in first (call login).');
-  if (s === 403 && /paid membership/i.test(e.message)) return new OperationError('membership-required', 'Community is for paid members.');
+  if (s === 403 && /paid membership/i.test(e.message)) return new OperationError('membership-required', 'Community is for members of the network.');
   if (s === 403) return new OperationError('forbidden', e.message);
   if (s === 404) return new OperationError('not-found', 'That entry or post was not found, or it is not shared with you.');
   if (s === 409) return new OperationError('conflict', e.message);

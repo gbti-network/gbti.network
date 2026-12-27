@@ -1,13 +1,12 @@
 ---
 // SOW-019: install-aware sign-in. Any [data-signin] control opens this dialog, which detects the GBTI
 // extension (via the content-script marker document.documentElement.dataset.gbtiExtension) and shows the
-// right path: install + member benefits when absent, or "open the extension" guidance when present. No-JS
-// falls back to the control's own href (the /membership/ benefits + registration page). Rendered once per
+// right path: web sign-in when absent, or "open the extension" guidance when present. No-JS
+// falls back to the control's own href. Rendered once per
 // page via BaseLayout.
 import { extensionInstallUrl } from '../lib/extension';
 import { extensionCtaEnabled } from '../lib/site-settings';
 const extensionCtaShown = extensionCtaEnabled();
-const benefitsUrl = '/membership/';
 ---
 <dialog id="gbti-signin-dialog" data-signin-dialog class="signin-dialog" data-install={extensionInstallUrl} aria-labelledby="signin-title">
   <div class="signin-card">
@@ -19,18 +18,15 @@ const benefitsUrl = '/membership/';
         the extension is now an optional add-on for in-place editing/publishing. */}
     <div data-state="absent">
       <span class="itile"><svg viewBox="0 0 24 24"><use href="#ico-spark"/></svg></span>
-      <h2 class="h3 mt12" id="signin-title">Join the GBTI co-op</h2>
+      <h2 class="h3 mt12" id="signin-title">Sign in to GBTI Network</h2>
       <p class="body-sm muted mt8">
-        Saving, collecting, and following are member perks. Sign in with a free GitHub account to keep what you
-        find, and become a member to comment, join the Discord, and unlock members-only content.
+        Saving, collecting, and following are free. Sign in with your GitHub account to keep what you find.
       </p>
       <div class="signin-actions mt20">
         <a class="btn btn-primary" href="/login/" data-web-signin>Sign in with GitHub</a>
-        <a class="btn btn-ghost" href={benefitsUrl}>See membership options</a>
       </div>
-      {/* sow-271: an extension advert, governed by the superadmin site setting. The Sign in + See membership
-          options actions above are the real paths and are untouched, so switching this off removes a suggestion
-          rather than a capability. */}
+      {/* sow-271: an extension advert, governed by the superadmin site setting. The Sign in action
+          above is the real path and is untouched, so switching this off removes a suggestion rather than a capability. */}
       {extensionCtaShown && <p class="body-sm muted mt12" style="font-size:12.5px"><a href={extensionInstallUrl} data-install-link>Get the extension</a> to edit and publish your work in place.</p>}
     </div>
 
@@ -50,7 +46,6 @@ const benefitsUrl = '/membership/';
             get a direct open-in-the-extension action. Hidden when the page declares none. sow-330: NEVER shown
             when a heart or Save opened this dialog; saves and collections stay on the website. */}
         <button type="button" class="btn btn-ghost" data-open-in-extension hidden>Open this page in the extension</button>
-        <a class="btn btn-ghost" href={benefitsUrl}>Member benefits</a>
       </div>
     </div>
   </div>

@@ -272,14 +272,14 @@ const self = (membership) => {
   return el;
 };
 
-test('sow-356: the welcome Discord step offers a membership link instead of a connect button', () => {
+test('sow-356: the welcome Discord step says who it is for, and offers a non-member no button', () => {
   const card = (membership) => GbtiWelcome.prototype._discordCard.call(Object.assign(Object.create(GbtiWelcome.prototype), { _membership: membership }));
   for (const m of ['none', 'expired', 'cancelled', 'banned']) {
     const html = card(m);
     assert.ok(!html.includes('data-discord-connect'), `${m}: no connect button`);
     assert.ok(!html.includes('data-discord-unlink'), `${m}: nothing to disconnect`);
-    assert.match(html, /Network Supporter membership/, `${m}: says what it is part of`);
-    assert.match(html, /https:\/\/gbti\.network\/membership\//, `${m}: and where to go`);
+    assert.match(html, /is for members/, `${m}: says who it is for`);
+    assert.doesNotMatch(html, /\/membership\/|<a /, `${m}: sow-510, and nothing to buy`);
   }
   // An unread membership offers NEITHER. Guessing "you cannot" is as wrong as guessing "you can".
   const unknown = card('unknown');
@@ -289,7 +289,7 @@ test('sow-356: the welcome Discord step offers a membership link instead of a co
   // A paying member still gets the button.
   const paid = card('paid');
   assert.match(paid, /data-discord-connect/);
-  assert.ok(!paid.includes('Network Supporter membership'));
+  assert.ok(!paid.includes('It opens once your account'));
 });
 
 test('sow-356/357: resuming never parks an account on a step it cannot finish', () => {

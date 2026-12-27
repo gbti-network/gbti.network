@@ -1,8 +1,8 @@
 ---
 // Branded 404 (SOW-001). Astro emits this as dist/404.html, which Cloudflare Pages serves for any unmatched
 // route. Kept link-only (no dynamic data) so it renders even when content is missing. A members-only item with
-// no public page (Mode A) is reached here too, so the copy nudges toward membership without implying the page
-// was deleted.
+// no public page (Mode A) is reached here too, so the copy offers sign-in without implying the page was
+// deleted.
 import BaseLayout from '../layouts/BaseLayout.astro';
 
 const links = [
@@ -10,7 +10,6 @@ const links = [
   { href: '/feeds/', label: 'The Feed' },
   { href: '/articles/', label: 'Articles' },
   { href: '/projects/', label: 'Projects' },
-  { href: '/membership/', label: 'Membership' },
 ];
 ---
 <BaseLayout
@@ -31,8 +30,7 @@ const links = [
         ))}
       </nav>
       <p class="body-sm mt16" style="color:var(--on-dark-mute)">
-        Looking for something a member published? It may live behind the GBTI client.
-        <a href="/membership/" style="color:#fff;text-decoration:underline">Become a member</a>.
+        Looking for something a member published? Members can <a href="/login/" style="color:#fff;text-decoration:underline">sign in</a> to read it.
       </p>
     </div>
   </section>

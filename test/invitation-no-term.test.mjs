@@ -5,8 +5,8 @@
 // guards: a reader is never promised a length of time or shown a price.
 //
 // Comments are stripped before the scan, because a comment that explains what the grant still does is history, not
-// copy. Two surfaces are deliberately out of scope: the superadmin listing screens (they describe what the system
-// records) and /codeable-invite/v1/, an unlisted, noindex archive of an earlier design.
+// copy. One surface is deliberately out of scope: the superadmin listing screens, which describe what the system
+// records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

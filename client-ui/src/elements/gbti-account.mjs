@@ -20,8 +20,8 @@ const LOCKED = new Set(['expired', 'cancelled', 'none', 'banned']);
 const WELCOME_PREFIX = 'gbti-welcome';
 
 const STATUS_LABEL = {
-  paid: 'Paid member', trialing: 'Free trial', expired: 'Trial expired',
-  cancelled: 'Cancelled', none: 'Not a member', banned: 'Suspended', unknown: 'Unknown',
+  paid: 'Member', trialing: 'Free account', expired: 'Ended',
+  cancelled: 'Ended', none: 'Free account', banned: 'Suspended', unknown: 'Unknown',
 };
 
 // SOW-070 + GBTI Settings design: card sections (header over divided rows), a refined segmented control, and the
@@ -136,7 +136,7 @@ class GbtiAccount extends GbtiElement {
     try { appearance = this._appearance(); } catch { /* never let the display controls break the render */ }
     if (!this._loaded) { this.set(this.css(CSS) + appearance + `<section class="sec"><div class="sec-h"><p style="margin:0">Loading your account…</p></div></section><slot></slot>`); this._wire(); return; }
     if (!this._signedIn) {
-      this.set(this.css(CSS) + appearance + `<div class="nudge">Sign in with the GBTI client to manage your account. <a href="${SITE}/membership/">Become a member</a>.</div><slot></slot>`);
+      this.set(this.css(CSS) + appearance + `<div class="nudge"><a href="${SITE}/login/">Sign in</a> to manage your account.</div><slot></slot>`);
       this._wire();
       return;
     }

@@ -70,7 +70,7 @@ const IMAGES_PARAM = {
 };
 const fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
 // Chain #6: the add tools say how to lock part of a body; list_components carries the whole rule.
-const MEMBERS_SECTION_SENTENCE = ` To lock only part of a public body for paid members, put ${MEMBER_MARKER} on its own line before that part (list_components, rules).`;
+const MEMBERS_SECTION_SENTENCE = ` To lock only part of a public body for members, put ${MEMBER_MARKER} on its own line before that part (list_components, rules).`;
 const AUTHOR_NOTE_SENTENCE = ' Optional `authorNote` (markdown): your from-the-author note, published as your public intro comment in the same pull request, and kept with a draft until it is published.';
 const COMMENT_TARGET = { type: 'string', enum: ['post', 'project', 'prompt', 'share', 'news'] }; // SOW-072
 // sow-193: `path` + `scope`, which authorContent forwards to publish()/saveDraft() now. `path` is what turns a
@@ -411,7 +411,7 @@ export const TOOLS = [
   },
   {
     name: 'set_community_access',
-    description: 'SUPERADMIN ONLY. Decide who can see a Community entry: mode "all" (every paid member) or "chosen" with members (GBTI names or GitHub ids). Someone removed stops seeing the entry at once; what they posted stays for the others.',
+    description: 'SUPERADMIN ONLY. Decide who can see a Community entry: mode "all" (every member) or "chosen" with members (GBTI names or GitHub ids). Someone removed stops seeing the entry at once; what they posted stays for the others.',
     inputSchema: obj({ id: { type: 'string' }, mode: { type: 'string', enum: ['all', 'chosen'] }, members: { type: 'array', items: { type: 'string' } } }, ['id', 'mode']),
     handler: (ctx, args) => setCommunityAccessOp(ctx, args ?? {}),
   },
@@ -530,7 +530,7 @@ export const SERVER_INSTRUCTIONS = [
   'GBTI Network: draft, check and publish your articles, projects and prompts on gbti.network.',
   'Before you write or edit a body, call list_components (every block and markdown feature the site renders, with its exact syntax, an example, and the writing rules) and list_fields (the fields of each content type). Use those blocks by name; a fence with any other name shows as plain code.',
   'Send images in the images argument of add_post, add_product or add_prompt. Articles, projects and prompts publish in four steps: run validate_content and save a draft (status "draft" or "published"), give the author the previewUrl it returns, wait for them to review it and press Accept on that page while signed in on gbti.network, then call publish_draft. check_draft lists the conditions still to meet and whether the author has accepted; any change after acceptance needs a new acceptance. You cannot accept on the author\'s behalf.',
-  'Publishing needs an active paid membership: check whoami first. After publish_draft, check pr_status before saying an item is live.',
+  'Publishing is for members of the network: check whoami first. After publish_draft, check pr_status before saying an item is live.',
 ].join('\n');
 
 /**

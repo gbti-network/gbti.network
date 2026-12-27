@@ -83,7 +83,7 @@ class GbtiLockedContent extends GbtiElement {
     } catch (err) {
       const locked = err?.code === 'membership-required' || err?.code === 'not-authenticated';
       this.set(this.css(PROSE) + `<div class="locked">${locked
-        ? 'This content is for members. <a href="/membership/">Become a member</a> to unlock.'
+        ? 'This content is for members. <a href="/login/">Sign in</a> if you are one.'
         : 'This content could not be unlocked right now.'}</div>`);
       return;
     }
@@ -133,7 +133,7 @@ class GbtiLockedContent extends GbtiElement {
     } catch (err) {
       const locked = err?.code === 'membership-required' || err?.code === 'not-authenticated';
       this.set(css + `<div class="locked">${locked
-        ? 'The skill file and its install steps are for members. <a href="/membership/">Become a member</a> to unlock them.'
+        ? 'The skill file and its install steps are for members. <a href="/login/">Sign in</a> if you are one.'
         : 'The skill file could not be unlocked right now.'}</div>`);
       return;
     }
