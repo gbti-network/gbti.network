@@ -437,7 +437,7 @@ function emptyLineHtml(empties, p, firstIssue, links) {
 const planBind = (body) => String(body ?? '').replace(/\{plan\}/g, tierLabel(TIER.member));
 
 function membershipCtaHtml(p, links, cta) {
-  const href = escapeHtml(trackUrl(cta.linkUrl || '/submit-content/', links, 'membership-cta'));
+  const href = escapeHtml(trackUrl(cta.linkUrl || '/submit-project/', links, 'membership-cta'));
   return `<!--membership-cta-->`
     + `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="536" style="width:536px">`
     + `<tr><td width="536" style="width:536px;padding:30px 28px 0">`
@@ -721,7 +721,7 @@ export function renderIssue(issue, ctx = {}) {
   // compliance guard checks each against a rule rather than against the other, so replacing one and leaving
   // the other would have passed every test while sending two different pitches in one mail.
   const ctaText = showCta
-    ? `\n\n${planBind(digest.cta.body)} ${digest.cta.linkLabel}: ${trackUrl(digest.cta.linkUrl || '/submit-content/', links, 'membership-cta')}`
+    ? `\n\n${planBind(digest.cta.body)} ${digest.cta.linkLabel}: ${trackUrl(digest.cta.linkUrl || '/submit-project/', links, 'membership-cta')}`
     : '';
   // The text part is what a text-only client shows, so a sponsor paying for a placement gets their line there
   // too, built from the sanitized markup rather than the raw input.

@@ -62,6 +62,8 @@
 /membership/ / 301
 /revenue-model / 301
 /revenue-model/ / 301
+/submit-content /submit-project/ 301
+/submit-content/ /submit-project/ 301
 /home/v1 / 301
 /home/v1/ / 301
 /codeable-invite/v1 /codeable-invite/ 301
@@ -72,8 +74,8 @@
 /hire/mcp-server-developers/ /contact/ 301
 /ai/15-nano-bana-prompts-for-generating-linkedin-headshots/ /articles/15-nano-banana-prompts-for-generating-linkedin-headshots/ 301
 /co-op/terms-of-operation/ / 301
-/co-op/guides/gbti-network-product-submission-process-guide/ /submit-content/ 301
-/co-op/submit/ /submit-content/ 301
+/co-op/guides/gbti-network-product-submission-process-guide/ /submit-project/ 301
+/co-op/submit/ /submit-project/ 301
 /minecraft/how-to-edit-flan-text-messages-in-minecraft /articles/how-to-edit-flan-text-messages-in-minecraft/ 301
 /frameworks/what-is-markdown/ /articles/what-is-markdown/ 301
 /sitemap_index.xml /sitemap-index.xml 301

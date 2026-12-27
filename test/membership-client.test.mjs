@@ -240,7 +240,7 @@ test('sow-360: a free account is not told a membership it never had has lapsed',
   const c = lockedAccountCopy('none');
   assert.equal(c.kind, 'join');
   assert.doesNotMatch(c.heading + ' ' + c.body, /lapsed|ended|renew/i, 'nothing to renew and nothing lost');
-  assert.equal(c.cta, null, 'sow-510: there is nothing to sell');
+  assert.deepEqual(c.cta, { label: 'Submit your project', href: 'https://gbti.network/submit-project/' }, 'sow-510: the one way in, and nothing to buy');
 });
 
 test('sow-360: a lapsed member is told their published work is still live', () => {

@@ -32,6 +32,7 @@ import { seriesFromInstances, isSeriesProblem } from '../../membership/shoptalk-
 import { createGoogleCalendarClient } from '../../clients/google-calendar.mjs'; // sow-314
 import { SHOPTALK_QUERY as SHOPTALK_SERIES_QUERY } from './shoptalk-sweep.mjs'; // sow-314: one definition of the search, shared with the sweep
 import { erasePreparedListings } from './erase-prepared-listings.mjs'; // sow-427: its own module (this file was over the cap)
+import { eraseSubmissions } from './erase-submissions.mjs'; // sow-510: projects they submitted through the site
 import { eraseCommunity, COMMUNITY_TOKEN_ENV } from './erase-community.mjs'; // sow-494: the Community store, through the Worker
 import { deleteKvKey, listKvByPrefix, putKvValue, readKvValueStrict } from './kv-rest.mjs';
 import { eraseMailRecords } from './erase-mail.mjs';
@@ -513,6 +514,7 @@ export function planErasure({ githubId, username } = {}) {
     { step: 'shoptalk', auto: true, tool: 'erase-member.mjs --apply', action: `sow-314: remove the member's address from the Saturday Shop Talk event (a Google Calendar guest list this project does not own; Google mails the un-invite), drop it from shoptalk:placed, and delete shoptalk:optout:${githubId} plus shoptalk:addr:${githubId} (sow-466: the address they chose for the invitation). Fails closed without calendar credentials.` },
     { step: 'drafts', auto: true, tool: 'erase-member.mjs --apply', action: `SOW-157: hard-delete the hosted draft store (drafts:${githubId}), which may contain unpublished text.` },
     { step: 'community', auto: true, tool: 'erase-member.mjs --apply', action: `sow-494: through the Worker's superadmin route, delete the member's Community answers, reactions, images and access grants, and turn their posts into removed placeholders that name nobody. Needs ${COMMUNITY_TOKEN_ENV} (a superadmin's own GitHub token, for example from gh auth token); without it the step records incomplete.` },
+    { step: 'submissions', auto: true, tool: 'erase-member.mjs --apply', action: 'sow-510: delete every submission:* record (a project sent through /submit-project/) matched by the hash of this member\'s address, by the GitHub name given on it, or by the prepared page it was accepted into. Runs before prepared-listings, which unties those pages.' },
     { step: 'prepared-listings', auto: true, tool: 'erase-member.mjs --apply', action: `sow-427: sweep invite-listing:* and invite:*. A prepared listing tied to github_id ${githubId}, redeemed by them or pending their claim, and never claimed, is DELETED with its images (invite-listing-img:<id>:*), and its invitation is revoked before its tie is removed. A listing they claimed keeps only the fact of the claim (the greeting name, title, slug, claimant fields and tie are nulled). Invites naming them as claimant, pending claimant or tied account have those fields nulled. Runs before redeemed-invites, which it reads.` },
     { step: 'redeemed-invites', auto: true, tool: 'erase-member.mjs --apply', action: `Minimize every invite this member redeemed (invite:*): null redeemedBy + redeemedByLogin, KEEP redeemedAt (a date with nobody attached identifies nobody). The superadmin administration note is deliberately left alone; redacting an admin's own outreach text is the owner's call, not a cleanup step's.` },
     { step: 'notifications', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete ${NOTIFICATIONS_KEY(githubId)} (SOW-150/186: the member's inbound notifications -- mentions + followed-author publishes).` },
@@ -644,6 +646,7 @@ export async function runErasure({
   await runStep('news-opens', () => eraseNewsOpens({ githubId, env, fetchImpl })); // SOW-111: per-item opener sets
   await runStep('coupon-grant', () => minimizeCouponGrant({ githubId, env, fetchImpl })); // SOW-119: minimize, never delete (owner ruling)
   await runStep('coupon-redemptions', () => eraseCouponRedemptions({ githubId, env, fetchImpl })); // SOW-119: id-in-key records + counter
+  await runStep('submissions', () => eraseSubmissions({ githubId, username, stripe, env, fetchImpl })); // sow-510: reads the listing ties, so BEFORE the next step
   await runStep('prepared-listings', () => erasePreparedListings({ githubId, env, fetchImpl, now })); // sow-427: reads redeemedBy, so BEFORE the next step
   await runStep('redeemed-invites', () => minimizeRedeemedInvites({ githubId, env, fetchImpl })); // sow-231: person-keyed by redeemedBy, so it needs a sweep
   await runStep('conv-snapshot', () => eraseConversionSnapshot({ githubId, env, fetchImpl })); // SOW-059: own frozen snapshot

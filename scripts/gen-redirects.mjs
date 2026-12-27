@@ -147,6 +147,9 @@ const EXTRA = [
 
   // Owner, 2026-12-27 (sow-510): two unlisted archive pages still sold a trial, a plan and the revenue share. Both are
   // deleted and forward, the old homepage to the homepage and the old Codeable lander to the live one.
+  // sow-510: the explainer gave way to the form. How members publish moved to the handbook.
+  ['/submit-content', '/submit-project/'],
+  ['/submit-content/', '/submit-project/'],
   ['/home/v1', '/'],
   ['/home/v1/', '/'],
   ['/codeable-invite/v1', '/codeable-invite/'],
@@ -163,8 +166,8 @@ const EXTRA = [
   ['/hire/mcp-server-developers/', '/contact/'],
   ['/ai/15-nano-bana-prompts-for-generating-linkedin-headshots/', '/articles/15-nano-banana-prompts-for-generating-linkedin-headshots/'],
   ['/co-op/terms-of-operation/', '/'], // was /revenue-model/, unpublished 2026-12-17
-  ['/co-op/guides/gbti-network-product-submission-process-guide/', '/submit-content/'],
-  ['/co-op/submit/', '/submit-content/'],
+  ['/co-op/guides/gbti-network-product-submission-process-guide/', '/submit-project/'],
+  ['/co-op/submit/', '/submit-project/'],
   ['/minecraft/how-to-edit-flan-text-messages-in-minecraft', '/articles/how-to-edit-flan-text-messages-in-minecraft/'],
   ['/frameworks/what-is-markdown/', '/articles/what-is-markdown/'],
   ['/sitemap_index.xml', '/sitemap-index.xml'], // the WordPress sitemap, still registered in Search Console

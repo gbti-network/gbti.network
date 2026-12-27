@@ -48,6 +48,7 @@ import { handleMailClick } from './mail-click-route.mjs'; // sow-273 follow-up: 
 import { handleMailOpen } from './mail-open-route.mjs'; // the digest open counter (1x1 pixel)
 import { handleDigestWeb } from './mail-web-route.mjs'; // sow-383: GET /digest/<issueId>, the web edition
 import { handleSubscribe, handleConfirm } from './mail-subscribe.mjs'; // SOW-166: anonymous double-opt-in digest subscribe + confirm
+import { handleSubmission, handleSubmissionPreview, handleSubmissionStatus } from './project-submission.mjs'; // sow-510: a maker submits their project
 import { handleSponsorInquiry } from './sponsor-inquiry.mjs'; // sow-266: the digest sponsorship inquiry form
 import { corsHeaders } from './cors.mjs'; // sow-158 Phase 1b: credentialed reflected-origin CORS for cookie routes
 import { generateCsrfToken, csrfCookieHeader, requireCsrf } from './csrf.mjs'; // sow-158 Phase 1b: double-submit CSRF
@@ -259,6 +260,11 @@ export default {
       if (pathname === '/sponsorship/inquiry') {
         return await handleSponsorInquiry(request, env);
       }
+
+      // sow-510: a maker submits their own project (/submit-project/). Anonymous, like the form above.
+      if (pathname === '/submission') return await handleSubmission(request, env);
+      if (pathname === '/submission/preview') return await handleSubmissionPreview(request, env);
+      if (pathname === '/submission/status') return await handleSubmissionStatus(request, env);
 
       return json({ error: 'not_found' }, 404);
     } catch (err) {

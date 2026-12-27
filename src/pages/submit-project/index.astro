@@ -1,0 +1,317 @@
+---
+// sow-510 phase 3: /submit-project/, where somebody who is not a member sends us a project they made. No sign-in.
+//
+// THREE VIEWS IN ONE PAGE.
+//   - the form, for everybody who is not a member;
+//   - "you are a member", for a member, who publishes without asking us (html.is-gbti-member-active, the same class the
+//     header button uses). /submit-content/ forwards here since 2026-12-27, so members do still arrive;
+//   - where a submission stands, when the address carries #status=<id>.<token>, the private link in our email. It is in
+//     the FRAGMENT on purpose: a fragment never reaches a server log, an analytics beacon or a Referer header.
+//
+// IT PROMISES AN ANSWER, NOT A PLACE, and it states no turnaround, no price and no membership length, because none of
+// those is ours to promise from here (test/submit-project-page.test.mjs).
+//
+// The rules are membership/project-submission.mjs, the same module the Worker runs, so the page and the Worker cannot
+// disagree about what is wrong with a form. The Worker decides; this only answers sooner.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { TURNSTILE_SITE_KEY, SIGNUP_BASE } from '../../lib/membership';
+import { SUBMISSION_LIMITS as L } from '../../../membership/project-submission.mjs';
+---
+
+<BaseLayout
+  title="Submit your project"
+  description="Send the GBTI Network a tool, plugin, app or library you made. If we accept it, we prepare its page and invite you to publish it under your name."
+>
+  <section class="band">
+    <div class="wrap pj-wrap">
+      <div class="pj-member" data-pj-member>
+        <h1 class="h1">Publish your project</h1>
+        <p class="lead">You are a member, so nothing you make has to be submitted. Your AI agent publishes it for you.</p>
+        <p class="pj-acts">
+          <a class="btn btn-primary" href="/workbench/">Open the WorkBench</a>
+          <a class="link" href="/handbook/#publishing">How publishing works</a>
+        </p>
+      </div>
+
+      <div class="pj-status" data-pj-status hidden>
+        <h1 class="h1" data-pj-st-title>Your project</h1>
+        <p class="lead" data-pj-st-text role="status">Looking up your project...</p>
+        <p class="pj-quote" data-pj-st-note hidden></p>
+      </div>
+
+      <div class="pj-main" data-pj-main>
+        <h1 class="h1">Submit your project</h1>
+        <p class="lead">
+          Send us something you made: a tool, a plugin, an app, a library. If we accept it, we prepare its page and
+          invite you to publish it under your own name.
+        </p>
+
+        <form class="pj-form" method="post" action={`${SIGNUP_BASE}/submission`} data-pj-form novalidate>
+          <div class="pj-f" data-f="url">
+            <label class="pj-lab" for="pj-url">Link to your project</label>
+            <input class="pj-in" id="pj-url" type="url" name="url" required inputmode="url" autocomplete="url" spellcheck="false" maxlength={L.url} placeholder="https://" aria-describedby="pj-url-h pj-url-e" />
+            <span class="pj-help" id="pj-url-h" data-pj-url-help>Its website or its repository. We fill in what we can from it.</span>
+            <span class="pj-err" id="pj-url-e" data-e hidden></span>
+          </div>
+          <div class="pj-f" data-f="name">
+            <label class="pj-lab" for="pj-name">Project name</label>
+            <input class="pj-in" id="pj-name" type="text" name="name" required maxlength={L.name} aria-describedby="pj-name-e" />
+            <span class="pj-err" id="pj-name-e" data-e hidden></span>
+          </div>
+          <div class="pj-f" data-f="description">
+            <label class="pj-lab" for="pj-desc">What it does</label>
+            <textarea class="pj-in pj-ta-s" id="pj-desc" name="description" required maxlength={L.description} rows="2" aria-describedby="pj-desc-e"></textarea>
+            <span class="pj-err" id="pj-desc-e" data-e hidden></span>
+          </div>
+          <div class="pj-img" data-pj-img hidden>
+            <img alt="The image your page declares for links" data-pj-img-el referrerpolicy="no-referrer" />
+            <button type="button" class="pj-img-x" data-pj-img-x>Remove image</button>
+            <input type="hidden" name="image" />
+          </div>
+          <div class="pj-f" data-f="why">
+            <label class="pj-lab" for="pj-why">What makes it interesting? <span class="pj-opt">optional</span></label>
+            <textarea class="pj-in" id="pj-why" name="why" maxlength={L.why} rows="4" aria-describedby="pj-why-h pj-why-e"></textarea>
+            <span class="pj-help" id="pj-why-h">Why you made it, or something about how it works.</span>
+            <span class="pj-err" id="pj-why-e" data-e hidden></span>
+          </div>
+          <div class="pj-f" data-f="maker">
+            <label class="pj-check"><input type="checkbox" name="maker" required aria-describedby="pj-maker-e" /> <span>I made or maintain this project.</span></label>
+            <span class="pj-err" id="pj-maker-e" data-e hidden></span>
+          </div>
+
+          <div class="pj-two">
+            <div class="pj-f" data-f="person">
+              <label class="pj-lab" for="pj-person">Your name</label>
+              <input class="pj-in" id="pj-person" type="text" name="person" required autocomplete="name" maxlength={L.person} aria-describedby="pj-person-e" />
+              <span class="pj-err" id="pj-person-e" data-e hidden></span>
+            </div>
+            <div class="pj-f" data-f="email">
+              <label class="pj-lab" for="pj-email">Email address</label>
+              <input class="pj-in" id="pj-email" type="email" name="email" required autocomplete="email" spellcheck="false" maxlength={L.email} aria-describedby="pj-email-e" />
+              <span class="pj-err" id="pj-email-e" data-e hidden></span>
+            </div>
+          </div>
+          <div class="pj-f" data-f="github">
+            <label class="pj-lab" for="pj-gh">GitHub username <span class="pj-opt">optional</span></label>
+            <input class="pj-in" id="pj-gh" type="text" name="github" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" aria-describedby="pj-gh-h pj-gh-e" />
+            <span class="pj-help" id="pj-gh-h">If we accept your project, the invitation is reserved for this account.</span>
+            <span class="pj-err" id="pj-gh-e" data-e hidden></span>
+          </div>
+
+          {/* The trap field: no person sees or reaches it, and anything in it marks the sender as a script. */}
+          <div class="pj-hp" aria-hidden="true"><label>Company <input type="text" name="company" tabindex="-1" autocomplete="off" /></label></div>
+
+          <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="auto" data-size="flexible"></div>
+
+          <div>
+            <button class="btn btn-primary" type="submit" data-pj-go>Submit your project</button>
+            <p class="pj-msg" data-pj-msg role="status" aria-live="polite" hidden></p>
+          </div>
+          <p class="pj-fine">
+            We use what you send here to look at your project and to answer you. Read the <a href="/privacy/">privacy policy</a>.
+          </p>
+        </form>
+
+        <section class="pj-next" aria-labelledby="pj-next-h">
+          <h2 class="h3" id="pj-next-h">What happens next</h2>
+          <p class="body">We read what you sent and email you the answer. You also get a private link that shows where it stands.</p>
+          <p class="body">
+            If we accept it, the email has an invitation to the page we prepared. You sign in with GitHub, change
+            anything you like, and publish it. That also makes you a member of the network, so you can publish more
+            of your work. There is nothing to pay.
+          </p>
+        </section>
+      </div>
+
+      <div class="pj-done" data-pj-done hidden tabindex="-1">
+        <h1 class="h1">We have your project</h1>
+        <p class="lead">Thank you. We will read it and write to <b data-pj-done-email></b> with an answer.</p>
+        <p class="body"><a class="link" data-pj-done-link href="/submit-project/">See where it stands</a></p>
+      </div>
+    </div>
+  </section>
+
+  <script is:inline>
+    // Load Turnstile once. Same guard the digest and sponsorship forms use, so no two of them append api.js.
+    if (!window.__gbtiTurnstileLoading) {
+      window.__gbtiTurnstileLoading = true;
+      var s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+      s.async = true;
+      s.defer = true;
+      document.head.appendChild(s);
+    }
+  </script>
+
+  <script>
+    import { submissionProblems, cleanUrl } from '../../../membership/project-submission.mjs';
+    import { SIGNUP_BASE } from '../../lib/membership';
+    import { onMemberSignal, currentIdentity, readMemberSignal } from '../../lib/member-signal';
+
+    const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+    const main = $('[data-pj-main]');
+    const post = (path: string, body: unknown) => fetch(`${SIGNUP_BASE}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body),
+    });
+
+    // ---- where a submission stands ------------------------------------------------------------------------------
+    const day = (v: unknown) => { const d = new Date(String(v || '')); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); };
+    async function showStatus(id: string, t: string) {
+      const box = $('[data-pj-status]'), title = $('[data-pj-st-title]'), text = $('[data-pj-st-text]'), note = $('[data-pj-st-note]');
+      if (!box || !title || !text || !note || !main) return;
+      document.documentElement.classList.add('pj-on-status'); // a member who follows their old link still sees the answer
+      main.hidden = true;
+      box.hidden = false;
+      let r: any = null;
+      let status = 0;
+      try { const res = await post('/submission/status', { id, t }); status = res.status; r = await res.json(); } catch { /* said below */ }
+      if (r?.ok) {
+        title.textContent = r.name;
+        text.textContent = r.state === 'accepted' ? `Accepted${day(r.decidedAt) ? ` on ${day(r.decidedAt)}` : ''}. Your invitation is in the email we sent you.`
+          : r.state === 'declined' ? 'We are not adding it to the network this time. You are welcome to send us another project, or this one again later.'
+            : `We received it${day(r.receivedAt) ? ` on ${day(r.receivedAt)}` : ''} and have not answered yet. We will write to you when we have.`;
+        if (r.note) { note.textContent = r.note; note.hidden = false; }
+        return;
+      }
+      text.textContent = status === 404
+        ? 'This link does not open a submission. It may have been cut short when it was copied, or the submission is no longer kept.'
+        : 'We could not look that up just now. Please try again in a moment.';
+    }
+    const route = () => { const m = /^#status=([0-9a-f]{24})\.([0-9a-f]{48})$/.exec(location.hash); if (m) showStatus(m[1], m[2]); return !!m; };
+    window.addEventListener('hashchange', route);
+
+    // ---- the form -----------------------------------------------------------------------------------------------
+    const form = $<HTMLFormElement>('[data-pj-form]');
+    const msg = $('[data-pj-msg]');
+    const go = $<HTMLButtonElement>('[data-pj-go]');
+    if (!route() && form && msg && go && main) {
+      const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+      const say = (t: string) => { msg.textContent = t; msg.hidden = !t; };
+      const mark = (name: string, message: string) => {
+        const e = form.querySelector(`[data-f="${name}"] [data-e]`) as HTMLElement | null;
+        if (e) { e.textContent = message; e.hidden = !message; }
+        const el = field(name);
+        if (el) { if (message) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); }
+      };
+      const NAMES = ['url', 'name', 'description', 'why', 'maker', 'person', 'email', 'github'];
+      const values = () => ({ ...Object.fromEntries(NAMES.map((n) => [n, field(n).value])), maker: field('maker').checked, image: field('image').value, company: field('company').value });
+      const show = (problems: Array<{ field: string; message: string }>) => {
+        for (const n of NAMES) mark(n, problems.find((p) => p.field === n)?.message || '');
+        if (problems.length) field(problems[0].field)?.focus();
+      };
+      form.addEventListener('input', (ev) => { const n = (ev.target as HTMLInputElement).name; if (n) mark(n, ''); });
+
+      // PREFILL. Only fields the visitor has not typed in are written, and a later link may replace what an earlier one
+      // filled. `asked` drops a slow answer to a link that has since been changed.
+      const filled: Record<string, string> = {};
+      const help = $('[data-pj-url-help]');
+      const said = help?.textContent || '';
+      const imgBox = $('[data-pj-img]'), imgEl = $<HTMLImageElement>('[data-pj-img-el]');
+      const setImage = (src: string) => { field('image').value = src; if (!imgBox || !imgEl) return; imgBox.hidden = !src; if (src) imgEl.src = src; else imgEl.removeAttribute('src'); };
+      imgEl?.addEventListener('error', () => setImage(''));
+      $('[data-pj-img-x]')?.addEventListener('click', () => { setImage(''); field('why').focus(); });
+      let asked = '';
+      field('url').addEventListener('change', async () => {
+        const url = cleanUrl(field('url').value);
+        if (!url || url === asked || !help) return;
+        asked = url;
+        help.textContent = 'Reading your page...';
+        let r: any = null;
+        try { r = await (await post('/submission/preview', { url })).json(); } catch { /* the visitor types instead */ }
+        if (asked !== url) return;
+        let any = false;
+        for (const n of ['name', 'description']) {
+          const el = field(n);
+          if (r?.[n] && (!el.value.trim() || el.value === filled[n])) { el.value = r[n]; filled[n] = r[n]; mark(n, ''); any = true; }
+        }
+        setImage(r?.image || '');
+        help.textContent = any ? 'We filled in what your page says. Change anything that is not right.' : said;
+      });
+
+      // A signed-in visitor who is not a member: their GitHub account is already known, so it is offered.
+      const offerLogin = (s: any) => { if (s?.login && !field('github').value) field('github').value = s.login; };
+      offerLogin(currentIdentity(readMemberSignal()));
+      onMemberSignal(offerLogin);
+
+      let done = false; // one send per page, whatever raises the submit event
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (done || go.disabled) return;
+        say('');
+        const v = values();
+        const problems = submissionProblems(v);
+        show(problems);
+        if (problems.length) return;
+        const token = String(new FormData(form).get('cf-turnstile-response') || '');
+        if (!token) { say('Human verification has not finished loading. Wait a moment and try again, or allow challenges.cloudflare.com if you use a content blocker.'); return; }
+        go.disabled = true;
+        const label = go.textContent;
+        go.textContent = 'Sending...';
+        try {
+          const res = await post('/submission', { ...v, turnstileToken: token });
+          let r: any = null;
+          try { r = await res.json(); } catch { /* handled as a failure below */ }
+          if (res.ok && r?.ok) {
+            done = true;
+            const box = $('[data-pj-done]'), to = $('[data-pj-done-email]'), link = $<HTMLAnchorElement>('[data-pj-done-link]');
+            if (to) to.textContent = v.email;
+            if (link) { if (r.status) link.href = r.status; else link.hidden = true; }
+            main.hidden = true;
+            if (box) { box.hidden = false; box.focus(); window.scrollTo(0, 0); }
+            return;
+          }
+          if (Array.isArray(r?.problems) && r.problems.length) show(r.problems);
+          else say(r?.error === 'rate_limited' ? 'Too many submissions from here. Please try again in a few minutes.'
+            : r?.error === 'challenge_failed' ? 'We could not verify that request. Please refresh the page and try again.'
+              : 'We could not take that just now. Please try again in a moment, or email opportunities@gbti.network.');
+        } catch {
+          say('We could not reach the network. Please check your connection and try again.');
+        } finally {
+          if (!done) { go.disabled = false; go.textContent = label; }
+          const ts = form.querySelector('.cf-turnstile'); // tokens are single use, so a retry needs a fresh one
+          if ((window as any).turnstile && ts) { try { (window as any).turnstile.reset(ts); } catch { /* never break the form */ } }
+        }
+      });
+    }
+  </script>
+
+  <style>
+    .pj-wrap { max-width: 660px; }
+    .pj-wrap .lead { margin-top: 10px; }
+    .pj-member { display: none; }
+    .pj-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: 24px 0 0; }
+    .pj-form { display: grid; gap: 18px; margin: 32px 0 0; }
+    .pj-f { display: grid; gap: 6px; }
+    .pj-two { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; align-items: start; }
+    .pj-lab { font-size: 13.5px; font-weight: 600; color: var(--fg); }
+    .pj-opt { font-weight: 400; color: var(--fg-mute); }
+    .pj-in { font: inherit; font-size: 16px; line-height: 1.5; color: var(--fg); background: var(--paper); border: 1px solid var(--line-2);
+      border-radius: var(--r-sm); padding: 10px 12px; width: 100%; box-sizing: border-box; }
+    textarea.pj-in { resize: vertical; min-height: 110px; }
+    textarea.pj-ta-s { min-height: 72px; }
+    .pj-in:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    .pj-in[aria-invalid='true'] { border-color: var(--clay); }
+    .pj-help, .pj-fine { font-size: 13px; line-height: 1.5; color: var(--fg-mute); margin: 0; }
+    .pj-fine a { text-decoration: underline; text-underline-offset: 2px; }
+    .pj-err { font-size: 13.5px; line-height: 1.45; color: var(--clay); }
+    .pj-check { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.5; color: var(--fg); cursor: pointer; }
+    .pj-check input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--green); }
+    .pj-img { display: flex; align-items: center; gap: 14px; }
+    .pj-img img { width: 150px; aspect-ratio: 1.91; object-fit: cover; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--paper); }
+    .pj-img-x { font: inherit; font-size: 13.5px; color: var(--fg); background: none; border: 0; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .pj-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .pj-msg { font-size: 14.5px; line-height: 1.5; color: var(--clay); margin: 12px 0 0; }
+    .pj-next { margin: 44px 0 0; padding: 28px 0 0; border-top: 1px solid var(--line); }
+    .pj-next .body { margin: 12px 0 0; }
+    .pj-done:focus { outline: none; }
+    .pj-done .body { margin: 20px 0 0; }
+    .pj-quote { margin: 22px 0 0; padding: 14px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm); white-space: pre-line; overflow-wrap: anywhere; color: var(--fg); }
+    .pj-done b, .pj-status h1 { overflow-wrap: anywhere; }
+    /* An explicit display above beats the hidden attribute on these. */
+    .pj-img[hidden] { display: none; }
+    :global(html.is-gbti-member-active:not(.pj-on-status)) .pj-member { display: block; }
+    :global(html.is-gbti-member-active) .pj-main { display: none; }
+    /* Last, so it wins at equal specificity. */
+    @media (max-width: 560px) { .pj-two { grid-template-columns: 1fr; } }
+  </style>
+</BaseLayout>

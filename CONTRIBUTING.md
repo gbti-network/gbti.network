@@ -3,7 +3,7 @@
 You author content as pull requests to this public repo. **Publishing is for members of the network.** A
 pull request from anyone who is not a member is closed automatically. Nothing is lost: closing it does not
 delete your branch. Members can also save drafts privately from the website, the extension or the agent
-server. [How publishing works](https://gbti.network/submit-content/) explains it for readers.
+server. [The handbook](https://gbti.network/handbook/#publishing) explains it for readers.
 
 **Code is not open for contributions.** This repository takes content from members, not code: a pull request
 that changes the site, the servers, the extension or the scripts is not accepted. The code is not licensed for reuse;

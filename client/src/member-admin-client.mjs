@@ -226,6 +226,12 @@ export async function preparedAdminRequest({ token, signupBase, method = 'GET', 
   return preparedCall(trimBase(signupBase) + '/membership/admin/prepared' + (qs ? '?' + qs : ''), { token, method, body, fetch }, 'prepared listing request');
 }
 
+/** sow-510: the submissions queue over the bearer token. The Worker gates every verb at authorizeSuperadmin. */
+export async function submissionsAdminRequest({ token, signupBase, method = 'GET', body = null, fetch = globalThis.fetch }) {
+  if (!token || !signupBase) throw new PreparedAdminError('not signed in', { status: 401, code: 'unauthorized' });
+  return preparedCall(trimBase(signupBase) + '/membership/admin/submissions', { token, method, body, fetch }, 'submissions request');
+}
+
 /**
  * sow-427: stage one image for a prepared listing in the CALLER's own draft image store (the ordinary
  * `POST /membership/draft-image` put, keyed by the caller's account number and `item`). The prepared save then

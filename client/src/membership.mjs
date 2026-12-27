@@ -133,6 +133,9 @@ export function upgradePromptKind(membership) {
   return null;
 }
 
+/** Where somebody who is not a member sends us a project they made. Absolute, because the extension uses it too. */
+export const SUBMIT_PROJECT_URL = 'https://gbti.network/submit-project/';
+
 /**
  * sow-360: what a LOCKED account is told on the splash that replaces a gated surface, and in the read-only
  * upgrade banner. ONE source for both, because they are the two places the tiers get described to a person and
@@ -140,7 +143,8 @@ export function upgradePromptKind(membership) {
  *
  * THE WORDING IS THE OWNER'S, approved 2026-09-19, and the three cases are genuinely three messages:
  *   - a FREE account has never had a membership, so it has nothing to renew and has lost nothing. It is told
- *     what is for members, and told that what it already has stays.
+ *     what is for members, and told that what it already has stays. Its one button is the way in (sow-510): somebody
+ *     who made a project can submit it, and an accepted project makes them a member.
  *   - a LAPSED member has lost something, and is told their published work is still live (SOW-197: a lapse
  *     stopped unpublishing content) so that nobody thinks it was taken down.
  *   - a RESTRICTED account gets NO button at all, because nothing it could press lifts the restriction.
@@ -162,8 +166,8 @@ export function lockedAccountCopy(membership) {
       kind,
       heading: 'Publishing is for members',
       body: 'Your account keeps everything it has: the feed, the news, following and saving. Publishing your own work and the member-only stream are for members of the network.',
-      short: 'Publishing your own work and the member-only stream are for members of the network.',
-      cta: null,
+      short: 'Publishing is for members. If you made a project, you can submit it.',
+      cta: { label: 'Submit your project', href: SUBMIT_PROJECT_URL },
     };
   }
   if (kind === 'renew') {

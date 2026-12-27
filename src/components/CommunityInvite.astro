@@ -18,8 +18,8 @@ if (via) params.set('via', via);
 const query = params.toString();
 const joinHref = query ? `/login/?${query}` : '/login/';
 
-// sow-510 (owner, 2026-12-27): GBTI sells no memberships, so this panel offers the one thing a visitor can do today,
-// a free account. No plan name, no price, no benefit list and no line about crediting an author for a sign-up: the
+// sow-510 (owner, 2026-12-27): GBTI sells no memberships, so this panel offers the two things a visitor can do: send us
+// a project they made, which is how somebody becomes a member, or make a free account. No plan name, no price, no benefit list and no line about crediting an author for a sign-up: the
 // revenue share those lines came from is off. scripts/check-membership-cta.mjs fails the build if any of it returns.
 ---
 <section class="dark community-invite">
@@ -27,21 +27,18 @@ const joinHref = query ? `/login/?${query}` : '/login/';
     <h2 class="ci-title">Join the GBTI Network</h2>
   </div>
   <p class="ci-line">
-    A free account lets you follow the people whose work you like, save what you find, and choose the topics in your
-    feed. No card is needed.
+    Made something other builders could use? Send it to us. If we accept it, we prepare its page and you publish it
+    under your own name.
   </p>
   <div class="ci-actions">
-    <a href={joinHref} class="btn btn-primary ci-join">Create a free account <svg class="ar" viewBox="0 0 24 24" width="18" height="18"><use href="#ico-arrow"/></svg></a>
+    <a href="/submit-project/" class="btn btn-primary ci-join">Submit your project <svg class="ar" viewBox="0 0 24 24" width="18" height="18"><use href="#ico-arrow"/></svg></a>
   </div>
-  {/* The footer holds the sow-394 Submit line (kept at the bottom, owner 2026-10-25). A signed-in reader never sees
-      that line, so the footer and its rule hide with it. */}
+  {/* sow-394 (owner's design, 2026-09-24, version B): the second way in, on its own line so the panel keeps one button.
+      Signed-out readers only: a signed-in account already has what it offers, so the line and its rule hide. */}
   <div class="ci-foot">
-    {/* sow-394 (owner's design, 2026-09-24, version B): the way in to publishing, on its own line so the account
-        button stays the one button. Signed-out readers only: the rule below hides it for any signed-in account. */}
     <p class="ci-submit">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#ico-pencil"/></svg>
-      <span class="ci-submit-t">Publish your work on the network.</span>
-      <a href="/submit-content/" class="ci-submit-a">Submit content <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-arrow"/></svg></a>
+      <span class="ci-submit-t">Here to read? Follow the people whose work you like and save what you find.</span>
+      <a href={joinHref} class="ci-submit-a">Create a free account <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-arrow"/></svg></a>
     </p>
   </div>
 </section>
@@ -60,12 +57,9 @@ const joinHref = query ? `/login/?${query}` : '/login/';
   .community-invite .ci-line { margin: 14px 0 0; max-width: 40em; font-size: 18px; line-height: 1.6; color: var(--ci-soft); }
   .community-invite .ci-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 26px; }
   .community-invite .ci-foot { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.12); }
-  /* sow-394: the Submit content line. html.is-gbti-member is set for ANY signed-in account (src/lib/member-signal.ts),
-     so a free account, which still sees the join pitch above, does not see this line. */
+  /* sow-394: the free account line. html.is-gbti-member is set for ANY signed-in account (src/lib/member-signal.ts). */
   .community-invite .ci-submit { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 0; }
-  .community-invite .ci-submit > svg { color: var(--green-mint); flex: none; }
-  /* A 14em basis keeps the sentence beside the icon on a phone (it wraps there, the icon does not strand) and
-     sends only the link to the next line; on a wide block all three share one line. */
+  /* A 14em basis sends the link to the next line on a phone; on a wide block the two share one line. */
   .community-invite .ci-submit-t { flex: 1 1 14em; min-width: 0; color: #fff; font-weight: 600; }
   .community-invite .ci-submit-a { display: inline-flex; align-items: center; gap: 7px; color: var(--green-mint); font-weight: 600;
     text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }

@@ -150,9 +150,9 @@ test('the element takes its load decision from preparedLoadPlan and waits to be 
 test('the adapter attaches get, image and save for everyone, and the manager methods for a superadmin only', async () => {
   const { preparedMethods } = await loadAdapter();
   const noop = async () => ({});
-  assert.deepEqual(Object.keys(preparedMethods({ workerGet: noop, workerPost: noop })).sort(), ['preparedGet', 'preparedImage', 'preparedSave']);
+  assert.deepEqual(Object.keys(preparedMethods({ workerGet: noop, workerPost: noop })).sort(), ['preparedGet', 'preparedImage', 'preparedSave', 'submissionDecide', 'submissionGet']);
   assert.deepEqual(Object.keys(preparedMethods({ workerGet: noop, workerPost: noop, isSuperadmin: true })).sort(),
-    ['preparedDelete', 'preparedGet', 'preparedImage', 'preparedList', 'preparedMarkSent', 'preparedResend', 'preparedRevoke', 'preparedSave', 'preparedUnmarkSent']);
+    ['preparedDelete', 'preparedGet', 'preparedImage', 'preparedList', 'preparedMarkSent', 'preparedResend', 'preparedRevoke', 'preparedSave', 'preparedUnmarkSent', 'submissionDecide', 'submissionGet', 'submissionList']);
 });
 
 test('each adapter method calls the one prepared route with the op the Worker expects', async () => {

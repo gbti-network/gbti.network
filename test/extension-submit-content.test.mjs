@@ -60,16 +60,15 @@ test('the chooser: four choices, links that open a new tab, Share as a button, a
   assert.match(html, /<button class="share-x" type="button" aria-label="Close" data-sc-close>/, 'the round close on the corner');
 });
 
-test('a free account: the approved wording, How publishing works, and nothing to buy', () => {
+test('a free account: the approved wording, the project form as its one button, and nothing to buy', () => {
   const copy = lockedAccountCopy('none');
   const html = submitDialogHtml('join', 'none');
   assert.ok(html.includes(`<h2 id="sc-title">${escHtml(copy.heading)}</h2>`));
   assert.ok(html.includes(`<p class="sc-body">${escHtml(copy.body)}</p>`));
-  assert.equal(copy.cta, null, 'control: the shared copy offers nothing here (sow-510)');
-  assert.doesNotMatch(html, /class="sc-cta"/);
-  assert.ok(html.includes(`href="${HOW_PUBLISHING_URL}"`));
+  assert.equal(count(html, /class="sc-cta"/g), 1);
+  assert.match(html, /<a class="sc-cta" href="https:\/\/gbti\.network\/submit-project\/" target="_blank" rel="noopener">Submit your project /);
+  assert.ok(!html.includes(HOW_PUBLISHING_URL), 'how members publish is no use to an account that cannot');
   assert.equal(count(html, /class="sc-choice"/g), 0, 'no way to start publishing');
-  assert.match(html, /<button class="sc-close" type="button" data-sc-close>Close<\/button>/, 'with no offer, it closes');
   assert.equal(submitDialogHtml('join', 'trialing'), html, 'the retired trial tier is told the same');
 });
 

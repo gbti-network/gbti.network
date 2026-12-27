@@ -27,6 +27,7 @@ import MemberLookup from '../components/admin/MemberLookup.astro'; // sow-331
           <button type="button" role="tab" data-tab="quotes" data-min="admin" aria-selected="false" hidden>Splash quotes</button>
           <button type="button" role="tab" data-tab="news-sources" data-min="admin" aria-selected="false" hidden>News sources</button>
           <button type="button" role="tab" data-tab="coupons" data-min="admin" aria-selected="false" hidden>Coupons</button>
+          <button type="button" role="tab" data-tab="submissions" data-min="superadmin" aria-selected="false" hidden>Submissions</button>{/* sow-510 */}
           <button type="button" role="tab" data-tab="invitations" data-min="superadmin" aria-selected="false" hidden>Invitations</button>{/* sow-481 */}
           <button type="button" role="tab" data-tab="community" data-min="superadmin" aria-selected="false" hidden>Community</button>{/* sow-494 */}
           <button type="button" role="tab" data-tab="categories" data-min="admin" aria-selected="false" hidden>Categories</button>
@@ -57,6 +58,12 @@ import MemberLookup from '../components/admin/MemberLookup.astro'; // sow-331
         <div class="adm-card" data-panel="coupons" hidden>
           <h2 class="h2">Coupons</h2>
           <gbti-coupon-manager></gbti-coupon-manager>
+        </div>
+        {/* sow-510: SUPERADMIN. Projects makers sent through /submit-project/, private to them and to us. Same gating as the
+            Invitations tab beside it: data-min on the tab, the module imported in the superadmin block below. */}
+        <div class="adm-card" data-panel="submissions" hidden>
+          <h2 class="h2">Submissions</h2>
+          <gbti-submissions></gbti-submissions>
         </div>
         {/* sow-481: the prepared listings (invitations) left the Coupons tab for their own. SUPERADMIN: the tab carries
             data-min="superadmin" and the module is imported in the superadmin block below, so an admin sees neither. */}
@@ -187,6 +194,7 @@ import MemberLookup from '../components/admin/MemberLookup.astro'; // sow-331
         await import('../../client-ui/src/elements/gbti-cta-manager.mjs'); // sow-281: the CTA registry manager
         await import('../../client-ui/src/elements/gbti-digest-manager.mjs'); // sow-266: the digest pitch + sponsor slot
         await import('../../client-ui/src/elements/gbti-skill-install-manager.mjs'); // sow-109: the install steps per tool
+        await import('../../client-ui/src/elements/gbti-submissions.mjs'); // sow-510: the Submissions tab
         await import('../../client-ui/src/elements/gbti-prepared-listings.mjs'); // sow-481: the Invitations tab
         await import('../../client-ui/src/elements/gbti-community-manager.mjs'); // sow-494: the Community tab
       }

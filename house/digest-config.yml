@@ -79,10 +79,10 @@
 cta:
   enabled: false
   body: >-
-    Made something other builders should see? The GBTI Network publishes projects, articles and prompts
-    under the name of the person who made them.
-  link_label: How to submit your work
-  link_url: /submit-content/
+    Made something other builders should see? The GBTI Network publishes projects under
+    the name of the person who made them.
+  link_label: Submit your project
+  link_url: /submit-project/
 sponsor:
   enabled: false
   html: ''

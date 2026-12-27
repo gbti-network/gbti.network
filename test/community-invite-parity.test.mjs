@@ -13,9 +13,10 @@ import { parseTierDisplay } from '../membership/tiers-display.mjs';
 
 const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
-test('CommunityInvite offers a free account, and no plan, price, benefit or earning', () => {
+test('CommunityInvite offers the project form and a free account, and no plan, price, benefit or earning', () => {
   const page = read('src/components/CommunityInvite.astro');
-  assert.match(page, /<a href=\{joinHref\} class="btn btn-primary ci-join">Create a free account /);
+  assert.match(page, /<a href="\/submit-project\/" class="btn btn-primary ci-join">Submit your project /);
+  assert.match(page, /<a href=\{joinHref\} class="ci-submit-a">Create a free account /);
   assert.match(page, /const joinHref = query \? `\/login\/\?\$\{query\}` : '\/login\/';/, 'it goes to sign-in, which creates the account');
   assert.doesNotMatch(page, /lib\/tiers'|taglineFragments|offeredTiers|tierDisplay/, 'the panel must not read the tier registry');
   assert.doesNotMatch(page, /\$\d|credits \{/, 'no price, and no line crediting an author for a sign-up');

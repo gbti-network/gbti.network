@@ -37,15 +37,18 @@ export function createResendClient({ apiKey, fetch = globalThis.fetch, baseUrl =
 
     /**
      * Send one email. `from` and `to` are required; `to` may be a string or an array of strings.
-     * `html` is optional; at least one of `text` or `html` should be present.
+     * `html` is optional; at least one of `text` or `html` should be present. `replyTo` is optional: where an
+     * answer goes when that is not `from`. It was accepted and silently dropped until 2026-12-27, so a reply to a
+     * sponsorship notice went to our own sending address and never reached the sponsor.
      */
-    sendEmail({ from, to, subject, text, html }) {
+    sendEmail({ from, to, subject, text, html, replyTo }) {
       return req('POST', '/emails', {
         from,
         to,
         subject,
         ...(text ? { text } : {}),
         ...(html ? { html } : {}),
+        ...(replyTo ? { reply_to: replyTo } : {}),
       });
     },
   };

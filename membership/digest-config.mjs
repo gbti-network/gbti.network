@@ -30,9 +30,9 @@ export const DIGEST_CONFIG_KV_KEY = 'digest:config';
  */
 export const DEFAULT_CTA = Object.freeze({
   enabled: true,
-  body: 'Made something other builders should see? The GBTI Network publishes projects, articles and prompts under the name of the person who made them.',
-  linkLabel: 'How to submit your work',
-  linkUrl: '/submit-content/',
+  body: 'Made something other builders should see? The GBTI Network publishes projects under the name of the person who made them.',
+  linkLabel: 'Submit your project',
+  linkUrl: '/submit-project/',
 });
 
 /** Absent means OFF. Rendering an advertisement by accident is not a recoverable mistake. */

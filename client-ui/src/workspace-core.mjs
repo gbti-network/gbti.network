@@ -67,12 +67,20 @@ export function parseWorkspaceDraft(hash) {
 // decision 9), so `prepare=1` beside any other new type is null too.
 const PREPARE_ID_RE = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{16}$/;
 
-/** Parse the prepared-listing deep link: `{ id: null }` for a new one, `{ id }` to edit one, else null. */
+// sow-510: `#new=project&prepare=1&submission=<id>` is the same blank prepared project, filled in from what a maker sent.
+const SUBMISSION_ID_RE = /(?:^|&)submission=([0-9a-f]{24})(?:&|$)/;
+
+/** Parse the prepared-listing deep link: `{ id: null }` for a new one (with `submission` when it starts from one),
+ *  `{ id }` to edit one, else null. */
 export function parseWorkspacePrepare(hash) {
   const h = String(hash || '').replace(/^#/, '');
   const m = /(?:^|&)prepare=([^&]*)(?:&|$)/.exec(h);
   if (!m) return null;
-  if (m[1] === '1') return parseWorkspaceNew(h) === 'project' ? { id: null } : null;
+  if (m[1] === '1') {
+    if (parseWorkspaceNew(h) !== 'project') return null;
+    const sub = SUBMISSION_ID_RE.exec(h);
+    return sub ? { id: null, submission: sub[1] } : { id: null };
+  }
   return PREPARE_ID_RE.test(m[1]) ? { id: m[1] } : null;
 }
 
@@ -86,6 +94,7 @@ export function editingFromHash(hash) {
   const type = parseWorkspaceNew(hash);
   if (!type) return null;
   const prep = parseWorkspacePrepare(hash);
+  if (prep?.submission) return null; // it needs a read first, so it rides the restore below
   return { type, frontmatter: {}, body: '', ...(prep && !prep.id ? { prepared: {} } : {}) };
 }
 
@@ -95,6 +104,7 @@ export function editingFromHash(hash) {
  */
 export function preparedRestore(hash) {
   const prep = parseWorkspacePrepare(hash);
+  if (prep?.submission) return { prepare: { submission: prep.submission } }; // sow-510: openPreparedInto tells them apart
   return prep?.id ? { prepare: prep.id } : null;
 }
 

@@ -103,6 +103,7 @@ export {
   listInvitesOp,
   createInviteOp,
   updateInviteOp,
+  listSubmissionsOp, // sow-510: projects makers submitted (superadmin)
   prepareListingOp, // sow-427: a prepared project listing and its invitation link (superadmin)
   refreshCouponUntil,
   triggerAdminOp,

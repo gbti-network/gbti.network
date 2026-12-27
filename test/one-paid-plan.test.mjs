@@ -138,12 +138,11 @@ test('the audience control: every author chooses, a new item starts Public, and 
   assert.match(contentEditorSource(), /<div class="tt">Leave a public stub<\/div>/);
 });
 
-test('the Submit content page exists, is linked from the footer, and states no plan, price or earning', () => {
-  const page = read('src/pages/submit-content/index.astro');
-  assert.match(read('src/components/Footer.astro'), /\['Submit content', '\/submit-content\/'\]/);
-  // sow-510: it used to bind the plan name and the revenue splits, because a page about money must not hardcode
-  // them. GBTI sells no memberships and the revenue share is off, so the page is not about money any more.
-  assert.doesNotMatch(page, /\/revenue-model\/|\/membership\/|tierDisplay|_PCT\b|HOLD_DAYS/);
+test('the Submit project page states no plan, price or earning', () => {
+  const page = read('src/pages/submit-project/index.astro');
+  // sow-510: its predecessor, /submit-content/, bound the plan name and the revenue splits. GBTI sells no memberships
+  // and the revenue share is off, so the page is not about money any more.
+  assert.doesNotMatch(page, /\/revenue-model\/|href="\/membership\/|tierDisplay|_PCT\b|HOLD_DAYS/);
   assert.doesNotMatch(page, /\$\d|\b(30|10|5|55|90)\s?%/, 'no price and no percentage');
 });
 

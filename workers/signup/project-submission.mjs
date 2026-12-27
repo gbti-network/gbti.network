@@ -1,0 +1,406 @@
+// sow-510 phase 3: the project submission routes. The rules and the words are in membership/project-submission.mjs.
+//
+//   POST /submission           anonymous. A maker sends their project. Rate limited, trap field, Turnstile; stored with
+//                              the address encrypted; the maker and the owner are emailed.
+//   POST /submission/preview   anonymous. The name, description and image a page declares about itself, so the form
+//                              can fill them in. Rate limited; the fetch cannot reach a private address.
+//   POST /submission/status    anonymous. Where one submission stands, for whoever holds its private link. A POST so
+//                              the token travels in the body: an address is written to request logs.
+//   GET  /membership/admin/submissions            superadmin. Everything received, newest first.
+//   GET  /membership/admin/submissions?id=<id>    superadmin. One, with the prepared editor's starting point.
+//   POST /membership/admin/submissions { op, id } superadmin. 'accept' | 'invite' | 'decline'.
+//
+// A WILDCARD ORIGIN IS SAFE ON THE ANONYMOUS ROUTES, as it is on /sponsorship/inquiry: none of them reads a cookie or
+// a bearer, so a page elsewhere has no credential to ride. The admin routes go through the credentialed CORS of their
+// router and the superadmin gate.
+//
+// THE RECORD IS THE PRODUCT HERE, the reverse of the sponsorship form, whose product is the mail: a maker is owed an
+// answer, and the queue is where the answer is given. So a submission that could not be STORED is refused, whatever
+// happened to the mail. A mail that fails after the write is not an error for the maker.
+//
+// A DECISION IS MAILED FIRST AND RECORDED SECOND. Recording first and failing to mail would leave a maker marked
+// answered who was never told. The other way round, a retry sends the same letter twice, which is the smaller harm.
+//
+// Nothing here logs. A submission is a person's name and address, and a claim link is a bearer secret.
+
+import { rateLimit, verifyTurnstile } from './abuse.mjs';
+import { authorizeSuperadmin } from './membership-admin.mjs';
+import { safeFetchTarget } from './membership-og.mjs';
+import { readListing, writeListing } from './prepared-store.mjs';
+import { scrapeOgPreview } from '../lib/og-scrape.mjs';
+import { createResendClient } from '../../clients/resend.mjs';
+import { mailHash } from '../../membership/mail-suppress.mjs';
+import { encryptEmail, decryptEmail } from '../../membership/mail-address.mjs';
+import { claimLink, isListingId, listingMarkSent, listingState, LISTING_STATE } from '../../membership/prepared-listings.mjs';
+import {
+  SUBMISSION_PREFIX, SUBMISSION_STATE, DECIDED_TTL_SECONDS, submissionProblems, buildSubmission, submissionKey,
+  submissionState, isSubmissionId, cleanUrl, hostOf, REPO_HOSTS, oneLine, publicStatus, adminSubmission, submissionDraft,
+  acceptSubmission, inviteSubmission, declineSubmission, receivedMail, invitationMail, declinedMail, submissionNotice,
+} from '../../membership/project-submission.mjs';
+
+const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS },
+});
+/**
+ * Where a maker's reply goes. A CONSTANT, not the alert address: ADMIN_ALERT_EMAIL may be set to somebody's own inbox
+ * (wrangler.toml offers that), and a reply-to is shown to a stranger. This one is already public on the contact page.
+ */
+export const MAKER_REPLY_TO = 'opportunities@gbti.network';
+const siteOf = (env) => str(env?.SITE_BASE_URL).trim().replace(/\/+$/, '') || 'https://gbti.network';
+
+const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('');
+const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+/**
+ * A submission id: 24 hex characters, the first twelve counting DOWN from the time it arrived. KV lists keys in name
+ * order, so the queue's one bounded page is always the newest submissions, however many there are. An id is not a
+ * secret (the status token is).
+ */
+export const newSubmissionId = (now) => (0xffffffffffff - Number(now)).toString(16).padStart(12, '0') + randomHex(6);
+/** SHA-256 of the status token, as hex. The token itself is only ever in the maker's email and address bar. */
+export async function tokenHashOf(token) {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str(token)))));
+}
+
+const FIELDS = ['url', 'name', 'description', 'image', 'why', 'maker', 'person', 'email', 'github', 'company'];
+
+/** The form as JSON or as a plain post, so the page works with or without scripting. */
+async function readInput(request) {
+  const ct = (request.headers.get('content-type') || '').toLowerCase();
+  const out = {};
+  try {
+    if (ct.includes('application/json')) {
+      const b = await request.json();
+      for (const k of FIELDS) out[k] = b?.[k];
+      out.turnstileToken = b?.turnstileToken || b?.['cf-turnstile-response'];
+    } else {
+      const f = await request.formData();
+      for (const k of FIELDS) out[k] = f.get(k);
+      out.turnstileToken = f.get('cf-turnstile-response') || f.get('turnstileToken');
+    }
+  } catch { /* an unreadable body has no fields, and the checks say which are missing */ }
+  return out;
+}
+
+function mailer(env, sendEmail) {
+  const from = str(env?.MAIL_FROM || env?.RESEND_FROM).trim();
+  const apiKey = str(env?.RESEND_API_KEY).trim();
+  const send = sendEmail || (apiKey ? createResendClient({ apiKey }).sendEmail : null);
+  return from && send ? (msg) => send({ from, ...msg }) : null;
+}
+
+/**
+ * POST /submission. Gates, cheapest and most abusable first: the rate limit, the trap field, the shape, then
+ * Turnstile, which costs a round trip and is not worth spending on a form that will be refused for an empty name.
+ */
+export async function handleSubmission(request, env, deps = {}) {
+  const {
+    kv = env?.SIGNUP_KV, rateLimitFn = rateLimit, verifyTurnstileFn = verifyTurnstile, sendEmail,
+    newId = newSubmissionId, newToken = () => randomHex(24), now = Date.now,
+  } = deps;
+  const method = str(request.method || 'GET').toUpperCase();
+  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  // A limiter that cannot answer is not fatal: Turnstile still stands behind it, and a broken store must not turn
+  // makers away. The write below refuses on its own if the store is really gone.
+  try {
+    const rl = await rateLimitFn({ kv, ip, limit: 5, windowSeconds: 900, prefix: 'rl:submission:' });
+    if (rl && rl.allowed === false && rl.count > 0) return json({ ok: false, error: 'rate_limited' }, 429);
+  } catch { /* non-fatal */ }
+
+  const input = await readInput(request);
+  // The trap: a field no person sees. Answer as if it worked, so a bot learns nothing from the reply.
+  if (str(input.company).trim()) return json({ ok: true, reference: newId(now()) });
+
+  const problems = submissionProblems(input);
+  if (problems.length) return json({ ok: false, error: 'invalid', problems }, 400);
+
+  const tsSecret = str(env?.TURNSTILE_SECRET_KEY).trim();
+  if (tsSecret) {
+    const ok = await verifyTurnstileFn({ token: input.turnstileToken, secret: tsSecret, remoteIp: ip });
+    if (!ok) return json({ ok: false, error: 'challenge_failed' }, 403);
+  }
+
+  const email = str(input.email).trim();
+  let emailHash = '';
+  let emailEnvelope = null;
+  try {
+    const suppressSecret = str(env?.MAIL_SUPPRESS_KEY).trim();
+    const emailKey = str(env?.MAIL_EMAIL_KEY).trim();
+    if (suppressSecret && emailKey) {
+      emailHash = await mailHash(suppressSecret, email);
+      emailEnvelope = await encryptEmail({ key: emailKey, hash: emailHash, email });
+      if (!emailEnvelope) emailHash = '';
+    }
+  } catch { emailHash = ''; emailEnvelope = null; }
+
+  // One address may be written to three times a day through this form. The form is anonymous, so without this a script
+  // that passes the human check could use it to fill a stranger's inbox. Over the limit the submission is still taken;
+  // only the letter is held back.
+  let mayMailMaker = true;
+  if (emailHash) {
+    try {
+      const rl = await rateLimitFn({ kv, id: emailHash, limit: 3, windowSeconds: 86400, prefix: 'rl:submissionmail:' });
+      mayMailMaker = !(rl && rl.allowed === false);
+    } catch { mayMailMaker = false; }
+  }
+
+  const token = newToken();
+  const record = buildSubmission({ ...input, id: newId(now()), at: new Date(now()), tokenHash: await tokenHashOf(token), emailHash, emailEnvelope });
+  const key = submissionKey(record.id);
+  try {
+    if (!kv || !key) throw new Error('no store');
+    await kv.put(key, JSON.stringify(record));
+  } catch { return json({ ok: false, error: 'unavailable' }, 503); }
+
+  const site = siteOf(env);
+  const status = `${site}/submit-project/#status=${record.id}.${token}`; // a fragment: it reaches no log and no Referer
+  const send = mailer(env, sendEmail);
+  const owner = str(env?.ADMIN_ALERT_EMAIL || env?.COUPON_ALERT_EMAIL).trim();
+  if (send) {
+    const jobs = [];
+    if (mayMailMaker) jobs.push(send({ to: email, ...receivedMail(record, { statusUrl: status }), replyTo: MAKER_REPLY_TO }));
+    if (owner) jobs.push(send({ to: owner, ...submissionNotice(record, { email, adminUrl: `${site}/admin/#tab=submissions` }), replyTo: email }));
+    await Promise.allSettled(jobs); // fail-soft: the record is stored, and the queue is where it is answered
+  }
+  return json({ ok: true, reference: record.id, status });
+}
+
+// ---- the prefill --------------------------------------------------------------------------------------------------
+
+const PREVIEW_TIMEOUT_MS = 6000;
+const PREVIEW_MAX_BYTES = 200000;
+const PREVIEW_MAX_HOPS = 4;
+
+/** At most `max` bytes of a body as text, then stop reading: a page of any size costs the same. */
+async function readCapped(res, max) {
+  const reader = res.body?.getReader?.();
+  if (!reader) return str(await res.text()).slice(0, max);
+  const chunks = [];
+  let size = 0;
+  while (size < max) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  try { await reader.cancel(); } catch { /* already finished */ }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { all.set(c, at); at += c.byteLength; }
+  return new TextDecoder().decode(all.subarray(0, max));
+}
+
+/**
+ * Fetch a page, checking EVERY hop. `redirect: 'follow'` would check only the address the visitor typed, and a public
+ * page that answers with a redirect to an internal one would be followed there. This route is anonymous, so that
+ * matters more here than on the signed-in preview it borrows its address check from.
+ */
+async function fetchPublicPage(url, { fetchImpl, signal }) {
+  let at = url;
+  for (let hop = 0; hop < PREVIEW_MAX_HOPS; hop += 1) {
+    const target = safeFetchTarget(at);
+    if (!target.ok) return null;
+    const res = await fetchImpl(target.url, {
+      signal, redirect: 'manual',
+      headers: { 'User-Agent': 'gbti-link-preview/0.1 (+https://gbti.network)', Accept: 'text/html,application/xhtml+xml' },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const next = res.headers?.get?.('location');
+      if (!next) return null;
+      try { at = new URL(next, target.url).toString(); } catch { return null; }
+      continue;
+    }
+    if (!res.ok || !/html|xml/i.test(res.headers?.get?.('content-type') || '')) return null;
+    return { html: await readCapped(res, PREVIEW_MAX_BYTES), url: target.url };
+  }
+  return null;
+}
+
+/** A name somebody would call the project, from a page title. A repository page is named after its repository. */
+export function projectNameFrom(title, url) {
+  let u;
+  try { u = new URL(url); } catch { return ''; }
+  const parts = u.pathname.split('/').filter(Boolean);
+  if (REPO_HOSTS.has(hostOf(url)) && parts.length >= 2) return parts[1].replace(/\.git$/, '').slice(0, 100);
+  // "Name | what it does", "Name - what it does": the name is the first part, when that part is short enough to be one.
+  const t = oneLine(title);
+  const first = t.split(/\s+[|\u2013\u2014\u00b7:-]\s+/)[0];
+  return (first.length <= 60 ? first : t).slice(0, 100);
+}
+
+/** POST /submission/preview { url }. Never an error for a page that could not be read: the maker types instead. */
+export async function handleSubmissionPreview(request, env, deps = {}) {
+  const { kv = env?.SIGNUP_KV, rateLimitFn = rateLimit, fetchImpl = globalThis.fetch, timeoutMs = PREVIEW_TIMEOUT_MS } = deps;
+  const method = str(request.method || 'GET').toUpperCase();
+  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+  const empty = { ok: true, found: false, name: '', description: '', image: '' };
+
+  // Fails CLOSED, unlike the submission itself: an open fetch route is worth more to an abuser than a prefilled
+  // field is to a maker, who can type it.
+  let allowed = false;
+  try {
+    const rl = await rateLimitFn({ kv, ip: request.headers.get('CF-Connecting-IP') || '', limit: 15, windowSeconds: 600, prefix: 'rl:submissionpreview:' });
+    allowed = rl?.allowed === true;
+  } catch { allowed = false; }
+  if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429);
+
+  let url = '';
+  try { url = cleanUrl((await request.json())?.url); } catch { url = ''; }
+  if (!url) return json({ ok: false, error: 'invalid_url' }, 400);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const page = await fetchPublicPage(url, { fetchImpl, signal: controller.signal });
+    if (!page) return json(empty);
+    const og = scrapeOgPreview(page.html, page.url);
+    let description = oneLine(og.description);
+    // GitHub appends its own invitation to every repository description.
+    if (hostOf(page.url) === 'github.com') description = description.replace(/\s*(?:-\s*[\w.-]+\/[\w.-]+|Contribute to .+ by creating an account on GitHub\.?)\s*$/i, '').trim();
+    const image = cleanUrl(og.image, 600);
+    return json({
+      ok: true, found: true,
+      name: projectNameFrom(og.title, page.url),
+      description: description.slice(0, 300),
+      image: image.startsWith('https://') ? image : '',
+    });
+  } catch { return json(empty); } finally { clearTimeout(timer); }
+}
+
+// ---- the status link ---------------------------------------------------------------------------------------------
+
+/** POST /submission/status { id, t }. One answer for an unknown id and a wrong token, so an id alone confirms nothing. */
+export async function handleSubmissionStatus(request, env, { kv = env?.SIGNUP_KV } = {}) {
+  const method = str(request.method || 'GET').toUpperCase();
+  if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+  let q = null;
+  try { q = await request.json(); } catch { q = null; }
+  const missing = () => json({ ok: false, error: 'not_found' }, 404);
+  const key = submissionKey(q?.id);
+  const token = str(q?.t);
+  if (!key || !/^[0-9a-f]{48}$/.test(token)) return missing();
+  let rec;
+  try { rec = await kv.get(key, 'json'); } catch { return json({ ok: false, error: 'unavailable' }, 503); }
+  if (!rec?.tokenHash || rec.tokenHash !== await tokenHashOf(token)) return missing();
+  const view = publicStatus(rec);
+  return view ? json({ ok: true, ...view }) : missing();
+}
+
+// ---- superadmin -------------------------------------------------------------------------------------------------
+
+const bad = (status, error, message) => ({ status, body: { ok: false, error, message } });
+
+async function addressOf(env, rec) {
+  const key = str(env?.MAIL_EMAIL_KEY).trim();
+  if (!key || !rec?.emailEnvelope || !rec?.emailHash) return '';
+  try { return (await decryptEmail({ key, hash: rec.emailHash, envelope: rec.emailEnvelope })) || ''; } catch { return ''; }
+}
+
+export async function membershipSubmissionsGet(request, env, { authorize = authorizeSuperadmin, kv = env?.SIGNUP_KV, limit = 200, ...deps } = {}) {
+  const auth = await authorize(request, env, deps);
+  if (!auth.ok) return { status: auth.status, body: auth.body };
+  if (!kv) return bad(503, 'unavailable', 'The submission store is not configured.');
+  const id = new URL(request.url).searchParams.get('id');
+  if (id !== null) {
+    if (!isSubmissionId(id)) return bad(400, 'bad_request', 'The submission id is not valid.');
+    let rec;
+    try { rec = await kv.get(submissionKey(id), 'json'); } catch { return bad(503, 'unavailable', 'The submission could not be read. Try again shortly.'); }
+    if (!submissionState(rec)) return bad(404, 'not_found', 'No submission has that id.');
+    return { status: 200, body: { ok: true, submission: adminSubmission(rec, await addressOf(env, rec)), draft: submissionDraft(rec) } };
+  }
+  let keys;
+  let older = false; // more than one page: these are the newest (newSubmissionId), and the queue says there are others
+  try {
+    const page = await kv.list({ prefix: SUBMISSION_PREFIX, limit });
+    keys = page?.keys || [];
+    older = page?.list_complete === false;
+  } catch { return bad(503, 'unavailable', 'The submissions could not be read. Try again shortly.'); }
+  // A record that cannot be read is COUNTED, not skipped: "could not look" must never read as "nothing there".
+  let unreadable = 0;
+  const rows = [];
+  for (const k of keys) {
+    let rec = null;
+    try { rec = await kv.get(k.name, 'json'); } catch { rec = null; }
+    if (!submissionState(rec)) { unreadable += 1; continue; }
+    rows.push(adminSubmission(rec, await addressOf(env, rec)));
+  }
+  rows.sort((a, b) => str(b.at).localeCompare(str(a.at)));
+  return { status: 200, body: { ok: true, submissions: rows, unreadable, older } };
+}
+
+export async function membershipSubmissionsPost(request, env, { authorize = authorizeSuperadmin, kv = env?.SIGNUP_KV, now = new Date(), sendEmail, ...deps } = {}) {
+  const auth = await authorize(request, env, deps);
+  if (!auth.ok) return { status: auth.status, body: auth.body };
+  if (!kv) return bad(503, 'unavailable', 'The submission store is not configured.');
+  let body;
+  try { body = await request.json(); } catch { body = null; }
+  if (!body || typeof body !== 'object') return bad(400, 'bad_request', 'A JSON body is required.');
+  if (!isSubmissionId(body.id)) return bad(400, 'bad_request', 'The submission id is not valid.');
+  const key = submissionKey(body.id);
+  let rec;
+  try { rec = await kv.get(key, 'json'); } catch { return bad(503, 'unavailable', 'The submission could not be read. Try again shortly.'); }
+  if (!submissionState(rec)) return bad(404, 'not_found', 'No submission has that id.');
+
+  const refuse = (r) => bad(r.error === 'bad_request' || r.error === 'note_too_long' ? 400 : 409, r.error, r.message);
+  // Accepting is not the answer yet, so its record has no end date; the two answers start the clock.
+  const write = async (next, decided) => {
+    try { await kv.put(key, JSON.stringify(next), decided ? { expirationTtl: DECIDED_TTL_SECONDS } : undefined); return true; } catch { return false; }
+  };
+  const done = async (next, extra = {}) => ({ status: 200, body: { ok: true, submission: adminSubmission(next, await addressOf(env, next)), ...extra } });
+  const send = mailer(env, sendEmail);
+  const letterTo = async (to, letter) => {
+    if (!send) return bad(503, 'mail_unconfigured', 'Email is not configured, so nothing was sent or changed.');
+    if (!to) return bad(409, 'no_address', 'The address on this submission cannot be read, so nothing was sent or changed.');
+    try { await send({ to, ...letter, replyTo: MAKER_REPLY_TO }); return null; } catch { return bad(502, 'mail_failed', 'The email could not be sent, so nothing was changed. Try again shortly.'); }
+  };
+
+  if (body.op === 'accept') {
+    if (!isListingId(body.listingId)) return bad(400, 'bad_request', 'A prepared page is needed to accept a submission.');
+    const listing = await readListing(kv, body.listingId);
+    if (!listing || listingState(listing) !== LISTING_STATE.prepared) return bad(409, 'no_listing', 'That prepared page is not waiting to be claimed.');
+    const r = acceptSubmission(rec, { listingId: body.listingId, by: auth.githubId, now });
+    if (!r.ok) return refuse(r);
+    if (r.changed && !(await write(r.next, false))) return bad(503, 'unavailable', 'The submission could not be saved. Try again shortly.');
+    return done(r.next);
+  }
+
+  if (body.op === 'invite') {
+    if (rec.invitedAt && body.again !== true) return bad(409, 'already_invited', 'The invitation for this submission has already been sent.');
+    const r = inviteSubmission(rec, { now });
+    if (!r.ok) return refuse(r);
+    const listing = await readListing(kv, rec.listingId);
+    if (!listing || listingState(listing) !== LISTING_STATE.prepared) return bad(409, 'no_listing', 'The prepared page for this submission is not waiting to be claimed. Check the Invitations tab.');
+    const failed = await letterTo(await addressOf(env, rec), invitationMail(rec, { link: claimLink(siteOf(env), listing.code) }));
+    if (failed) return failed;
+    if (!(await write(r.next, true))) return bad(503, 'unavailable', 'The invitation was sent, but that could not be recorded. Do not send it again.');
+    // The Invitations tab reads "sent" from the listing. Best effort, from a fresh read: the maker already has the link.
+    try {
+      const m = listingMarkSent((await readListing(kv, rec.listingId)) || listing, { by: auth.githubId, now });
+      if (m.ok && m.changed) await writeListing(kv, m.next);
+    } catch { /* the lane is wrong until someone presses Mark sent */ }
+    return done(r.next);
+  }
+
+  if (body.op === 'decline') {
+    const r = declineSubmission(rec, { note: body.note, by: auth.githubId, now });
+    if (!r.ok) return refuse(r);
+    const failed = await letterTo(await addressOf(env, rec), declinedMail(r.next));
+    if (failed) return failed;
+    if (!(await write(r.next, true))) return bad(503, 'unavailable', 'The email was sent, but the answer could not be recorded. Do not send it again.');
+    return done(r.next);
+  }
+  return bad(400, 'bad_request', "op must be 'accept', 'invite' or 'decline'.");
+}
+
+export { SUBMISSION_STATE };

@@ -20,7 +20,7 @@ const ISSUE = {
   generatedAt: '2026-09-29T00:00:00Z',
 };
 const LEAD = 'Thanks everyone for paying attention! We share a digest like this one every week.';
-const GUEST = 'If you make things and would like them on the GBTI Network';
+const GUEST = 'If you made something and would like it on the GBTI Network';
 const MEMBER = 'To contribute to future digests, visit your';
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 
@@ -33,20 +33,20 @@ test('the weekly header line is the owner copy, in both halves', () => {
   assert.ok(renderIssue(ISSUE, { siteUrl: SITE, headerLine: 'Custom.' }).html.includes('Custom.'));
 });
 
-test('everybody but a member reads the invitation, linking the submission page', () => {
+test('everybody but a member reads the invitation, linking the project form', () => {
   for (const audience of [undefined, 'guest', 'free', '', null]) {
     const { html, text } = renderIssue(ISSUE, { siteUrl: SITE, audience });
     assert.ok(html.includes(LEAD) && text.includes(LEAD), `lead (${audience})`);
     assert.ok(html.includes(GUEST) && text.includes(GUEST), `invitation (${audience})`);
     assert.ok(!html.includes(MEMBER) && !text.includes(MEMBER), `no member copy (${audience})`);
-    assert.match(html, /href="https:\/\/gbti\.network\/submit-content\/\?[^"]*utm_content=closing-submit[^"]*"[^>]*>submission page<\/a>/);
-    assert.match(text, /submission page \(https:\/\/gbti\.network\/submit-content\//);
+    assert.match(html, /href="https:\/\/gbti\.network\/submit-project\/\?[^"]*utm_content=closing-submit[^"]*"[^>]*>submit your project<\/a>/);
+    assert.match(text, /submit your project \(https:\/\/gbti\.network\/submit-project\//);
   }
   assert.equal(closingAudience('Member'), 'guest', 'only the exact value selects the member copy');
   // Owner, 2026-09-29: the invitation ends at the link; the list of member perks after it was cut.
   const { text } = renderIssue(ISSUE, { siteUrl: SITE });
   assert.doesNotMatch(text, /Members can join our private Discord|see you next week on the GBTI Digest/);
-  assert.match(text, /start on our submission page \([^)]+\)\.\n/);
+  assert.match(text, /on the GBTI Network, submit your project \([^)]+\)\.\n/);
 });
 
 test('a member reads how to contribute, with the WorkBench and the extension linked', () => {
@@ -91,7 +91,7 @@ test('every closing link resolves through the click counter to its own destinati
   for (const [placement, target] of Object.entries(CLOSING_TARGETS)) assert.equal(FIXED_TARGETS[placement], target);
   const clickBase = 'https://signup.gbti.network';
   const want = {
-    'closing-submit': `${SITE}/submit-content/`,
+    'closing-submit': `${SITE}/submit-project/`,
     'closing-workbench': `${SITE}/workbench/`,
     'closing-extension': WEB_STORE_URL,
   };

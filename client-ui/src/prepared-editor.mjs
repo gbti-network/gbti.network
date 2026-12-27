@@ -103,6 +103,7 @@ export async function openPreparedListing(client, id) {
  * `ws` is the <gbti-workspace> element; only its public state and helpers are touched.
  */
 export async function openPreparedInto(ws, id) {
+  if (id?.submission) return openSubmissionInto(ws, id.submission); // sow-510: a new page filled in from a submission
   try {
     ws._editing = await openPreparedListing(ws.client, id);
     ws._writeHash?.(`#prepare=${id}`);
@@ -114,6 +115,47 @@ export async function openPreparedInto(ws, id) {
     ws._ensureTab?.('project');
   }
   ws.render();
+}
+
+/**
+ * sow-510: the workspace hook for `#new=project&prepare=1&submission=<id>`: a new prepared project filled in from what a
+ * maker sent. `submissionId` rides on `_editing`, so the save below can tie the two; nothing is accepted before that.
+ */
+export async function openSubmissionInto(ws, id) {
+  try {
+    if (typeof ws.client?.submissionGet !== 'function') throw new Error('Submissions open in the website WorkBench.');
+    const res = await ws.client.submissionGet(id);
+    if (!res?.draft?.frontmatter) throw new Error('That submission could not be read.');
+    ws._editing = {
+      type: 'project', frontmatter: { ...res.draft.frontmatter }, body: String(res.draft.body || ''), path: '',
+      prepared: preparedFromLoad(res.draft.prepared) || {}, submissionId: id,
+    };
+  } catch (err) {
+    ws._editing = null;
+    ws._draftMsg = err?.message || 'Could not open that submission.';
+    ws._tab = 'project';
+    ws._writeHash?.('#tab=project');
+    ws._ensureTab?.('project');
+  }
+  ws.render();
+}
+
+/**
+ * Tie a saved page to the submission it was written for, which is what accepts it. The page is already saved, so a
+ * failure is said and changes nothing: the submission stays in the waiting lane, and saving again tries again.
+ */
+export async function tieSubmission(ws, listingId) {
+  const e = ws?._editing;
+  if (!e?.submissionId || !isListingId(listingId) || e.submissionTied === listingId) return null;
+  try {
+    await ws.client.submissionDecide({ op: 'accept', id: e.submissionId, listingId });
+    e.submissionTied = listingId;
+    ws.$?.('gbti-content-editor')?.out?.('<span class="tag ok">saved</span> The page is saved and the submission is accepted. Send the invitation from <a href="/admin/#tab=submissions">Admin, Submissions</a>.');
+    return true;
+  } catch (err) {
+    ws.$?.('gbti-content-editor')?.out?.(`The page is saved, but the submission was not marked accepted: ${esc(err?.message || 'the network did not answer.')} Save again to retry.`, 'danger');
+    return false;
+  }
 }
 
 /**
@@ -129,7 +171,10 @@ export function preparedChanged(ws, detail = {}) {
     e.frontmatter = { ...detail.frontmatter };
     e.body = typeof detail.body === 'string' ? detail.body : e.body;
   }
-  if (isListingId(detail?.prepared?.id)) ws._writeHash?.(`#prepare=${detail.prepared.id}`);
+  if (isListingId(detail?.prepared?.id)) {
+    ws._writeHash?.(`#prepare=${detail.prepared.id}`);
+    tieSubmission(ws, detail.prepared.id); // sow-510; a no-op unless this page was opened from a submission
+  }
 }
 
 // ---- campaigns -------------------------------------------------------------------------------------------------

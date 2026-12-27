@@ -354,15 +354,15 @@ test('CAN-SPAM 2: exactly one CTA, it holds the only submission link, and nothin
   // submission page, because GBTI sells no memberships. A member's closing carries no such link, so the member render
   // still proves the block is the only pitch the template adds on its own; the guest render proves the closing adds
   // exactly one more and nothing else.
-  const LINK = /\/submit-content\//g;
+  const LINK = /\/submit-project\//g;
   const { html } = renderIssue(issueFixture(), { ...CTA_ON, audience: 'member' });
   const guest = renderIssue(issueFixture(), CTA_ON).html;
   assert.equal((guest.match(LINK) || []).length, 2, 'a guest reads the CTA link and the closing invitation, no more');
-  assert.ok(guest.indexOf(CTA_CLOSE) < guest.lastIndexOf('/submit-content/'), 'the closing invitation comes after the CTA');
+  assert.ok(guest.indexOf(CTA_CLOSE) < guest.lastIndexOf('/submit-project/'), 'the closing invitation comes after the CTA');
   assert.equal(ctaCount(html), 1, 'exactly one CTA');
   assert.ok(html.lastIndexOf(ED) < html.indexOf(CTA_OPEN), 'no editorial section appears after the CTA');
   assert.equal((html.match(LINK) || []).length, 1, 'exactly one submission link in the whole message');
-  const m = html.indexOf('/submit-content/');
+  const m = html.indexOf('/submit-project/');
   assert.ok(m > html.indexOf(CTA_OPEN) && m < html.indexOf(CTA_CLOSE), 'the sole submission link lives inside the CTA');
   for (const h of [html, guest]) assert.doesNotMatch(h, /\/membership\//, 'no issue links to the retired page');
 });

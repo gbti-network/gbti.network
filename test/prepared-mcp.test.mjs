@@ -131,7 +131,7 @@ test('the tool copy follows the writing rules', () => {
 
 test('the WorkBench guide groups prepare_listing under Invitations', () => {
   const src = read('src/lib/mcp-guide.ts');
-  assert.match(src, /\['Invitations', \['prepare_listing'\]\]/);
+  assert.match(src, /\['Invitations', \['list_submissions', 'prepare_listing'\]\]/);
   // The guide reads names from mcp-tools.mjs by this exact regex, so the tool must match it to be grouped at all.
   const names = [...read('client/src/mcp-tools.mjs').matchAll(/^\s*name: '([a-z_]+)',/gm)].map((m) => m[1]);
   assert.ok(names.includes('prepare_listing'));

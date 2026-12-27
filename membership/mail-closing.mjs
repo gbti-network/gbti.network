@@ -40,7 +40,7 @@ export function signOffHtml(p, { esc, audience }) {
 
 /** Where each closing link points, keyed by its click placement. */
 export const CLOSING_TARGETS = Object.freeze({
-  'closing-submit': '/submit-content/',
+  'closing-submit': '/submit-project/',
   'closing-workbench': '/workbench/',
   'closing-extension': WEB_STORE_URL,
 });
@@ -62,8 +62,8 @@ export const CLOSING_LEAD = 'Thanks everyone for paying attention! We share a di
 // Each audience's copy as parts: plain text, or a link { text, placement }.
 const COPY = Object.freeze({
   guest: [
-    'If you make things and would like them on the GBTI Network, start on our ',
-    { text: 'submission page', placement: 'closing-submit' },
+    'If you made something and would like it on the GBTI Network, ',
+    { text: 'submit your project', placement: 'closing-submit' },
     '.',
   ],
   member: [

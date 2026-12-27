@@ -99,13 +99,14 @@ const sections = [
         <!-- 4. PUBLISHING & WORKBENCH -->
         <section class="hb-sec" id="publishing" data-sec>
           <h2>Publishing &amp; Workbench</h2>
-          <div class="blk" data-blk><p>Author from the <strong>WorkBench</strong> at
-            <a href="/workbench/">/workbench/</a>. It holds your articles, projects and prompts, and the
-            editor you write them in. In the browser extension you can post a share directly, and its Submit
-            content button opens this editor for an article, project or prompt.</p></div>
-          <div class="blk" data-blk><p>You can also edit something already published without leaving it. Open
-            your own article, project or prompt on the site and an edit control appears on the page. It appears
-            for the folder owner only, so nobody else sees it on your work and you do not see it on theirs.</p></div>
+          {/* sow-508 (owner, 2026-12-15): publishing moved to the member's AI agent. These two blocks still described the
+              browser editor until sow-510 moved the publishing explanation here from /submit-content/. */}
+          <div class="blk" data-blk><p>Articles, projects and prompts reach the network through your AI agent and the GBTI MCP
+            server. Connect it once from the <strong>WorkBench</strong> at <a href="/workbench/">/workbench/</a>, then ask
+            it in plain words to write, change or publish your work. The WorkBench shows what you have published, your
+            drafts and a preview of each. A share is posted from the site or from the browser extension.</p></div>
+          <div class="blk" data-blk><p>Before a piece goes live you see a preview and accept it. Your agent changes a
+            published piece whenever you ask, and it keeps the date you wrote it. You can unpublish it too.</p></div>
           <div class="blk" data-blk><p>Every change becomes a pull request against the public content
             repository, and the membership gate is the only authority on what merges. The tools handle the git
             motions. Your content lives in your own folder (<code>members/&lt;username&gt;/</code>) with posts,
@@ -119,9 +120,20 @@ const sections = [
           <div class="blk" data-blk><p>Publishing is for members. Drafts are private to your account, and nothing you
             stage reaches the public repository until you publish it.</p></div>
           <div class="blk" data-blk><p>What you publish goes live once the site rebuilds, about 2 to 3 minutes
-            after you publish. Public is the default, and you can keep any piece for members only instead.
-            The full explanation of how the content platform works is at
-            <a href="/submit-content/">/submit-content/</a>.</p></div>
+            after you publish. There is no approval step in between. Public is the default, and you can keep any
+            piece for members only instead.</p></div>
+          {/* The owner's words, 2026-09-12. Once approval criteria, now guidance only (editorial review is retired). Moved
+              from /submit-content/ word for word. Do not add to this list without asking them. */}
+          <div class="blk" data-blk><p>Five things make a piece worth reading here. They are guidance, not a gate.</p>
+            <ul>
+              <li><strong>Original work.</strong> Something you made, ran, or worked through yourself.</li>
+              <li><strong>Useful to a builder.</strong> Someone building the same kind of thing should come away able to act on it.</li>
+              <li><strong>Specific.</strong> Concrete enough to follow. A general overview of a topic is not the same as what you learned doing it.</li>
+              <li><strong>Your own product is welcome.</strong> Writing about a project or product of your own is fine, as long as the write-up teaches something.</li>
+              <li><strong>Not promotion alone.</strong> A press release, or a post whose only purpose is the link at the bottom, is not a fit.</li>
+            </ul></div>
+          <div class="blk" data-blk><p>Somebody who is not a member can send in a project they made at
+            <a href="/submit-project/">/submit-project/</a>.</p></div>
           <div class="blk" data-blk><p>Each member edits only their own work. A change to someone else's
             folder is held, and a superadmin decides whether it goes live.</p></div>
           <div class="blk" data-blk><p>Content can be public or members-only. Members-only supports a

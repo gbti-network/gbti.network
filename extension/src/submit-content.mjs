@@ -15,8 +15,10 @@ import { upgradePromptKind, lockedAccountCopy } from '../../client/src/membershi
 
 const SITE = 'https://gbti.network';
 
-/** The explainer page, linked from the chooser and from the free account's dialog. */
-export const HOW_PUBLISHING_URL = `${SITE}/submit-content/`;
+/** How members publish, linked from the chooser. It was /submit-content/ until 2026-12-27; that address now forwards to
+ *  the form, which shows a member the WorkBench and this section instead. */
+export const HOW_PUBLISHING_URL = `${SITE}/handbook/#publishing`;
+
 
 /** The four choices, in the canvas's order and words. `href` null means the choice is handled here (the share box). */
 export const SUBMIT_CHOICES = Object.freeze([
@@ -103,12 +105,11 @@ export function submitDialogHtml(kind, membership) {
   }
   const copy = copyFor(membership);
   const cta = copy.cta ? `<a class="sc-cta" href="${escHtml(copy.cta.href)}" target="_blank" rel="noopener">${escHtml(copy.cta.label)} ${svg('arrow')}</a>` : '';
-  const how = kind === 'join' ? howLink('sc-how') : '';
   const close = copy.cta ? '' : '<button class="sc-close" type="button" data-sc-close>Close</button>';
   return `<div class="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-title" data-sc-kind="${escHtml(kind)}">${head}
     <h2 id="sc-title">${escHtml(copy.heading)}</h2>
     <p class="sc-body">${escHtml(copy.body)}</p>
-    <div class="sc-acts">${cta}${how}${close}</div>
+    <div class="sc-acts">${cta}${close}</div>
   </div>`;
 }
 

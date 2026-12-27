@@ -46,7 +46,7 @@ export const SECTION_FEED = Object.freeze({
 export const FIXED_TARGETS = Object.freeze({
   masthead: '/',
   archive: '/feeds/',
-  'membership-cta': '/submit-content/',
+  'membership-cta': '/submit-project/',
   'footer-home': '/',
   'footer-feed': '/feeds/',
   // sow-267: the footer notification-preferences link (sow-186's page). A tracked link MUST be registered
@@ -56,6 +56,8 @@ export const FIXED_TARGETS = Object.freeze({
   // Retired 2026-12-27 (sow-510): issues sent before then carry this link, and it must keep resolving for them. The
   // address forwards to the homepage. Nothing renders it any more.
   'closing-membership': '/membership/',
+  // The same for the address the closing and the pitch used until the form existed. It forwards to the form.
+  'closing-explainer': '/submit-content/',
   // The closing message's links: the submission page, the WorkBench and the extension's store listing. Spread
   // from the one definition in mail-closing.mjs, so the renderer and this candidate set cannot disagree.
   ...CLOSING_TARGETS,

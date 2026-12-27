@@ -22030,9 +22030,9 @@ function readDigestConfig(doc) {
 // membership/digest-config.mjs
 var DEFAULT_CTA = Object.freeze({
   enabled: true,
-  body: "Made something other builders should see? The GBTI Network publishes projects, articles and prompts under the name of the person who made them.",
-  linkLabel: "How to submit your work",
-  linkUrl: "/submit-content/"
+  body: "Made something other builders should see? The GBTI Network publishes projects under the name of the person who made them.",
+  linkLabel: "Submit your project",
+  linkUrl: "/submit-project/"
 });
 var DEFAULT_SPONSOR = Object.freeze({ enabled: false, html: "" });
 var DEFAULT_OPTIN = Object.freeze({ double: false });

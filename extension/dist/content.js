@@ -4897,7 +4897,7 @@ a:hover { color: var(--green); }
     GbtiCommunityEditor: () => GbtiCommunityEditor,
     meetingText: () => meetingText
   });
-  var KINDS2, CSS20, GbtiCommunityEditor;
+  var KINDS2, CSS21, GbtiCommunityEditor;
   var init_gbti_community_editor = __esm({
     "client-ui/src/elements/gbti-community-editor.mjs"() {
       "use strict";
@@ -4910,7 +4910,7 @@ a:hover { color: var(--green); }
         ["typed", "Poll with a typed answer", "Each member types a short answer."],
         ["topic", "Topic", "Members post text and images beneath your prompt."]
       ];
-      CSS20 = `
+      CSS21 = `
   dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line-2); border-radius: var(--cm-r);
     background: var(--paper); color: var(--fg); box-shadow: 0 28px 60px rgba(37,35,43,.25); }
   dialog::backdrop { background: rgba(28,26,33,.55); }
@@ -5050,7 +5050,7 @@ a:hover { color: var(--green); }
           const sub = m === "create" ? "Only superadmins start entries. Members answer, post and reply." : `${KIND_LABEL[this._entry?.kind] || ""} · ${this._entry?.title || ""}`;
           const body = m === "access" ? this.accessHtml() : this.formHtml();
           const buttons = m === "create" ? '<button type="button" class="cm-btn2" data-save="draft">Save for later</button><button type="button" class="cm-btn" data-save="open">Open now</button>' : m === "edit" ? '<button type="button" class="cm-btn2" data-close>Cancel</button><button type="button" class="cm-btn" data-save="edit">Save changes</button>' : '<button type="button" class="cm-btn2" data-close>Cancel</button><button type="button" class="cm-btn" data-save="access">Save access</button>';
-          this.set(this.css(COMMUNITY_CSS + CSS20) + `<dialog aria-labelledby="dlg-t"><div class="dlg">
+          this.set(this.css(COMMUNITY_CSS + CSS21) + `<dialog aria-labelledby="dlg-t"><div class="dlg">
       <div class="top"><div><h2 id="dlg-t">${esc2(title)}</h2><p>${esc2(sub)}</p></div><button type="button" class="x" data-close aria-label="Close">×</button></div>
       <div class="body">${body}</div>
       <div class="bot"><span class="msg" data-msg></span>${buttons}</div>
@@ -7292,21 +7292,28 @@ ${listStyleProseCss(".doc-blocks")}
     return m ? { type: m[1], slug: m[2] } : null;
   }
   var PREPARE_ID_RE = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{16}$/;
+  var SUBMISSION_ID_RE = /(?:^|&)submission=([0-9a-f]{24})(?:&|$)/;
   function parseWorkspacePrepare(hash) {
     const h = String(hash || "").replace(/^#/, "");
     const m = /(?:^|&)prepare=([^&]*)(?:&|$)/.exec(h);
     if (!m) return null;
-    if (m[1] === "1") return parseWorkspaceNew(h) === "project" ? { id: null } : null;
+    if (m[1] === "1") {
+      if (parseWorkspaceNew(h) !== "project") return null;
+      const sub = SUBMISSION_ID_RE.exec(h);
+      return sub ? { id: null, submission: sub[1] } : { id: null };
+    }
     return PREPARE_ID_RE.test(m[1]) ? { id: m[1] } : null;
   }
   function editingFromHash(hash) {
     const type = parseWorkspaceNew(hash);
     if (!type) return null;
     const prep = parseWorkspacePrepare(hash);
+    if (prep?.submission) return null;
     return { type, frontmatter: {}, body: "", ...prep && !prep.id ? { prepared: {} } : {} };
   }
   function preparedRestore(hash) {
     const prep = parseWorkspacePrepare(hash);
+    if (prep?.submission) return { prepare: { submission: prep.submission } };
     return prep?.id ? { prepare: prep.id } : null;
   }
   function planHashRoute(hash, { editing = false, tab = "overview" } = {}) {
@@ -9609,6 +9616,7 @@ ${listStyleProseCss(".doc-blocks")}
     return preparedEditingFrom(await client2.preparedGet(id));
   }
   async function openPreparedInto(ws, id) {
+    if (id?.submission) return openSubmissionInto(ws, id.submission);
     try {
       ws._editing = await openPreparedListing(ws.client, id);
       ws._writeHash?.(`#prepare=${id}`);
@@ -9621,6 +9629,41 @@ ${listStyleProseCss(".doc-blocks")}
     }
     ws.render();
   }
+  async function openSubmissionInto(ws, id) {
+    try {
+      if (typeof ws.client?.submissionGet !== "function") throw new Error("Submissions open in the website WorkBench.");
+      const res = await ws.client.submissionGet(id);
+      if (!res?.draft?.frontmatter) throw new Error("That submission could not be read.");
+      ws._editing = {
+        type: "project",
+        frontmatter: { ...res.draft.frontmatter },
+        body: String(res.draft.body || ""),
+        path: "",
+        prepared: preparedFromLoad(res.draft.prepared) || {},
+        submissionId: id
+      };
+    } catch (err) {
+      ws._editing = null;
+      ws._draftMsg = err?.message || "Could not open that submission.";
+      ws._tab = "project";
+      ws._writeHash?.("#tab=project");
+      ws._ensureTab?.("project");
+    }
+    ws.render();
+  }
+  async function tieSubmission(ws, listingId) {
+    const e = ws?._editing;
+    if (!e?.submissionId || !isListingId(listingId) || e.submissionTied === listingId) return null;
+    try {
+      await ws.client.submissionDecide({ op: "accept", id: e.submissionId, listingId });
+      e.submissionTied = listingId;
+      ws.$?.("gbti-content-editor")?.out?.('<span class="tag ok">saved</span> The page is saved and the submission is accepted. Send the invitation from <a href="/admin/#tab=submissions">Admin, Submissions</a>.');
+      return true;
+    } catch (err) {
+      ws.$?.("gbti-content-editor")?.out?.(`The page is saved, but the submission was not marked accepted: ${esc10(err?.message || "the network did not answer.")} Save again to retry.`, "danger");
+      return false;
+    }
+  }
   function preparedChanged(ws, detail = {}) {
     const e = ws?._editing;
     if (!e) return;
@@ -9629,7 +9672,10 @@ ${listStyleProseCss(".doc-blocks")}
       e.frontmatter = { ...detail.frontmatter };
       e.body = typeof detail.body === "string" ? detail.body : e.body;
     }
-    if (isListingId(detail?.prepared?.id)) ws._writeHash?.(`#prepare=${detail.prepared.id}`);
+    if (isListingId(detail?.prepared?.id)) {
+      ws._writeHash?.(`#prepare=${detail.prepared.id}`);
+      tieSubmission(ws, detail.prepared.id);
+    }
   }
   function activeCampaigns(coupons) {
     const seen = /* @__PURE__ */ new Set();
@@ -11957,12 +12003,12 @@ ${listStyleProseCss(".doc-blocks")}
     const byDates = savedAt != null && publishedAt != null && publishedAt > savedAt;
     return byDates || draft.base === BEHIND_BASE ? { publishedAt, savedAt } : null;
   }
-  function behindRowMessage({ publishedAt, savedAt, type } = {}, { day: day3 = fmtDay, dayTime = fmtDayTime } = {}) {
+  function behindRowMessage({ publishedAt, savedAt, type } = {}, { day: day4 = fmtDay, dayTime = fmtDayTime } = {}) {
     const noun = itemNoun(type);
     const pub = when(publishedAt);
     const saved = when(savedAt);
     if (pub == null || saved == null || pub <= saved) return `Your saved draft is behind. The ${noun} changed after the draft was started.`;
-    const f = day3(pub) === day3(saved) ? dayTime : day3;
+    const f = day4(pub) === day4(saved) ? dayTime : day4;
     return `Your saved draft is behind. The ${noun} changed on ${f(pub)}, after the draft was saved on ${f(saved)}.`;
   }
   var CLOCK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
@@ -14077,8 +14123,8 @@ ${listStyleProseCss(".doc-blocks")}
       if (match === null) throw new Error("Date resolve error");
       const year = +match[1];
       const month = +match[2] - 1;
-      const day3 = +match[3];
-      if (!match[4]) return new Date(Date.UTC(year, month, day3));
+      const day4 = +match[3];
+      if (!match[4]) return new Date(Date.UTC(year, month, day4));
       const hour = +match[4];
       const minute = +match[5];
       const second = +match[6];
@@ -14093,7 +14139,7 @@ ${listStyleProseCss(".doc-blocks")}
         delta = (tzHour * 60 + tzMinute) * 6e4;
         if (match[9] === "-") delta = -delta;
       }
-      const date = new Date(Date.UTC(year, month, day3, hour, minute, second, fraction));
+      const date = new Date(Date.UTC(year, month, day4, hour, minute, second, fraction));
       if (delta) date.setTime(date.getTime() - delta);
       return date;
     }
@@ -15895,6 +15941,7 @@ ${listStyleProseCss(".doc-blocks")}
     if (membership === "expired" || membership === "cancelled") return "renew";
     return null;
   }
+  var SUBMIT_PROJECT_URL = "https://gbti.network/submit-project/";
   function lockedAccountCopy(membership) {
     const kind2 = upgradePromptKind(membership);
     if (kind2 === "join") {
@@ -15902,8 +15949,8 @@ ${listStyleProseCss(".doc-blocks")}
         kind: kind2,
         heading: "Publishing is for members",
         body: "Your account keeps everything it has: the feed, the news, following and saving. Publishing your own work and the member-only stream are for members of the network.",
-        short: "Publishing your own work and the member-only stream are for members of the network.",
-        cta: null
+        short: "Publishing is for members. If you made a project, you can submit it.",
+        cta: { label: "Submit your project", href: SUBMIT_PROJECT_URL }
       };
     }
     if (kind2 === "renew") {
@@ -18444,6 +18491,181 @@ ${listStyleProseCss(".doc-blocks")}
   };
   define("gbti-coupon-manager", GbtiCouponManager);
 
+  // client-ui/src/elements/gbti-submissions.mjs
+  init_base();
+
+  // client-ui/src/submissions-core.mjs
+  var isId = (id) => /^[0-9a-f]{24}$/.test(String(id || ""));
+  var acceptHref = (row) => isId(row?.id) ? `/workbench/#new=project&prepare=1&submission=${row.id}` : null;
+  var pageHref = (row) => isListingId(row?.listingId) ? `/workbench/#prepare=${row.listingId}` : null;
+  function submissionsLoadPlan({ status = null, loadedFor = null, client: client2 = null } = {}) {
+    const available = typeof client2?.submissionList === "function";
+    if (!available) return { available, reset: false, load: false };
+    const reset = loadedFor !== client2;
+    return { available, reset, load: (reset ? "idle" : status || "idle") === "idle" };
+  }
+  function submissionLane(row) {
+    if (row?.state === "declined" || row?.invitedAt) return "answered";
+    return row?.state === "accepted" && isListingId(row?.listingId) ? "ready" : "waiting";
+  }
+  function submissionLanes(rows) {
+    const out = { waiting: [], ready: [], answered: [] };
+    for (const r of Array.isArray(rows) ? rows : []) out[submissionLane(r)].push(r);
+    return out;
+  }
+  function submissionSummary(lanes, unreadable = 0, older = false) {
+    const n = lanes.waiting.length;
+    const parts = [n ? `${n} waiting for an answer` : "Nothing is waiting for an answer"];
+    if (lanes.ready.length) parts.push(`${lanes.ready.length} ready to invite`);
+    if (unreadable) parts.push(`${unreadable} could not be read`);
+    if (older) parts.push("only the newest are shown");
+    return parts.join(" · ");
+  }
+  function safeHref2(url) {
+    try {
+      const u = new URL(String(url || ""));
+      return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // client-ui/src/elements/gbti-submissions.mjs
+  var CSS17 = `
+  :host { display:block; }
+  [hidden] { display:none !important; }
+  .sb-sum { font-size:13px; color:var(--muted); margin:0 0 16px; }
+  .sb-msg { font-size:13px; color:var(--accent); margin:0 0 14px; }
+  .sb-msg.warn { color:var(--danger); }
+  .sb-lane { margin:0 0 24px; }
+  .sb-lane-h { margin:0 0 10px; font-family:var(--font-body); font-size:12.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+  .sb-list { display:flex; flex-direction:column; gap:10px; }
+  .sb-card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; min-width:0; }
+  .sb-card.busy { opacity:.55; pointer-events:none; }
+  .sb-title { font-weight:600; font-size:15px; color:var(--fg); overflow-wrap:anywhere; }
+  .sb-url { font-size:13px; color:var(--accent); overflow-wrap:anywhere; }
+  .sb-p { margin:6px 0 0; font-size:14px; line-height:1.5; color:var(--fg); overflow-wrap:anywhere; white-space:pre-line; }
+  .sb-meta { margin:8px 0 0; font-size:12.5px; color:var(--fg-mute); overflow-wrap:anywhere; }
+  .sb-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .sb-btn { display:inline-flex; align-items:center; border:1px solid var(--line-2); background:var(--panel); color:var(--fg); border-radius:8px; font:inherit; font-size:12.5px; font-weight:500; padding:6px 12px; cursor:pointer; text-decoration:none; }
+  .sb-btn:hover { background:var(--hover); border-color:var(--line-2); color:var(--fg); }
+  .sb-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .sb-btn.sb-go { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
+  .sb-btn.sb-go:hover { background:var(--accent); border-color:var(--fg); color:var(--on-accent); }
+  .sb-note { margin-top:12px; }
+  .sb-note label { display:block; font-size:12.5px; font-weight:600; color:var(--fg); margin:0 0 5px; }
+  .sb-note textarea { width:100%; box-sizing:border-box; min-height:84px; font:inherit; font-size:13.5px; line-height:1.5; color:var(--fg); background:var(--panel); border:1px solid var(--line-2); border-radius:8px; padding:8px 10px; resize:vertical; }
+  .sb-empty { border:1px dashed var(--line-2); border-radius:10px; padding:18px; text-align:center; color:var(--fg-mute); font-size:13px; }
+`;
+  var day = (v2) => {
+    const d = new Date(v2 || NaN);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(void 0, { year: "numeric", month: "short", day: "numeric" });
+  };
+  var GbtiSubmissions = class extends GbtiElement {
+    async load() {
+      const client2 = this.client;
+      this._loadedFor = client2;
+      this._status = "loading";
+      let res = null;
+      try {
+        res = await client2.submissionList();
+      } catch {
+        res = null;
+      }
+      if (client2 !== this.client) return;
+      this._rows = Array.isArray(res?.submissions) ? res.submissions : null;
+      this._unreadable = Number(res?.unreadable) || 0;
+      this._older = res?.older === true;
+      this._status = this._rows ? "ready" : "failed";
+      this.render();
+    }
+    render() {
+      const plan = submissionsLoadPlan({ status: this._status, loadedFor: this._loadedFor, client: this.client });
+      if (!plan.available) {
+        this.set("");
+        return;
+      }
+      if (plan.reset) {
+        this._status = "idle";
+        this._rows = null;
+        this._declineId = null;
+      }
+      if (plan.load) this.load();
+      const msg = this._msg ? `<p class="sb-msg${this._msgWarn ? " warn" : ""}" role="status">${esc2(this._msg)}</p>` : "";
+      if (this._status !== "ready") {
+        const failed = this._status === "failed";
+        this.set(this.css(CSS17) + msg + (failed ? '<div class="sb-card"><div class="sb-title">The submissions did not load.</div><p class="sb-p">Nothing was changed.</p><div class="sb-acts"><button type="button" class="sb-btn" data-retry>Try again</button></div></div>' : '<p class="sb-sum">Loading the submissions...</p>'));
+        if (failed) this.$("[data-retry]")?.addEventListener("click", () => {
+          this._status = "idle";
+          this._msg = null;
+          this.render();
+        });
+        return;
+      }
+      const lanes = submissionLanes(this._rows);
+      const lane = (key, title, empty) => lanes[key].length || empty ? `<section class="sb-lane" data-lane="${key}" aria-label="${esc2(title)}"><h3 class="sb-lane-h">${esc2(title)}</h3>
+        <div class="sb-list">${lanes[key].map((r) => this._card(r)).join("") || `<div class="sb-empty">${esc2(empty)}</div>`}</div></section>` : "";
+      this.set(this.css(CSS17) + `<p class="sb-sum">${esc2(submissionSummary(lanes, this._unreadable, this._older))}</p>${msg}` + lane("waiting", "Waiting for an answer", "New submissions land here.") + lane("ready", "Page prepared, not invited yet", "") + lane("answered", "Answered", ""));
+      this._wire();
+    }
+    _card(r) {
+      const where = submissionLane(r);
+      const link = safeHref2(r.url);
+      const busy = this._busyId === r.id;
+      const from = [r.person, r.email || (r.addressStored ? "address could not be read" : "no address stored"), r.github ? `GitHub: ${r.github}` : "no GitHub name given", day(r.at) ? `sent ${day(r.at)}` : ""].filter(Boolean).join(" · ");
+      const acts = where === "waiting" ? `<a class="sb-btn sb-go" href="${esc2(acceptHref(r) || "#")}">Accept and prepare the page</a><button type="button" class="sb-btn" data-decline="${esc2(r.id)}">Decline</button>` : where === "ready" ? `<button type="button" class="sb-btn sb-go" data-invite="${esc2(r.id)}">Send invitation</button><a class="sb-btn" href="${esc2(pageHref(r) || "#")}">Edit the page</a><button type="button" class="sb-btn" data-decline="${esc2(r.id)}">Decline</button>` : "";
+      const answered = where !== "answered" ? "" : `<p class="sb-meta">${esc2(r.invitedAt ? `Invited ${day(r.invitedAt)}` : `Declined ${day(r.decidedAt)}${r.note ? `: ${r.note}` : ""}`)}</p>`;
+      const decline = this._declineId !== r.id ? "" : `<div class="sb-note"><label for="sb-n">A note to ${esc2(r.person)} (optional)</label>
+      <textarea id="sb-n" maxlength="1000" placeholder="It goes in the email, as you write it.">${esc2(this._note || "")}</textarea>
+      <div class="sb-acts"><button type="button" class="sb-btn sb-go" data-decline-send="${esc2(r.id)}">Send the answer</button><button type="button" class="sb-btn" data-decline-cancel>Cancel</button></div></div>`;
+      return `<article class="sb-card${busy ? " busy" : ""}" data-id="${esc2(r.id)}">
+      <div class="sb-title">${esc2(r.name)}</div>
+      ${link ? `<a class="sb-url" href="${esc2(link)}" target="_blank" rel="noopener nofollow noreferrer">${esc2(link)}</a>` : `<span class="sb-meta">${esc2(r.url)}</span>`}
+      <p class="sb-p">${esc2(r.description)}</p>${r.why ? `<p class="sb-p">${esc2(r.why)}</p>` : ""}
+      <p class="sb-meta">${esc2(from)}</p>${answered}
+      ${acts && !decline ? `<div class="sb-acts">${acts}</div>` : ""}${decline}
+    </article>`;
+    }
+    _wire() {
+      const each = (sel, fn) => this.root?.querySelectorAll?.(sel)?.forEach((el) => el.addEventListener("click", () => fn(el)));
+      each("[data-invite]", (el) => this._decide({ op: "invite", id: el.dataset.invite }, "The invitation was sent."));
+      each("[data-decline]", (el) => {
+        this._declineId = el.dataset.decline;
+        this._note = "";
+        this._msg = null;
+        this.render();
+        this.$("#sb-n")?.focus?.();
+      });
+      each("[data-decline-cancel]", () => {
+        this._declineId = null;
+        this.render();
+      });
+      each("[data-decline-send]", (el) => {
+        this._note = this.$("#sb-n")?.value || "";
+        this._decide({ op: "decline", id: el.dataset.declineSend, note: this._note }, "The answer was sent.");
+      });
+    }
+    async _decide(body, said) {
+      if (this._busyId) return;
+      this._busyId = body.id;
+      this._msg = null;
+      this.render();
+      try {
+        const r = await this.client.submissionDecide(body);
+        if (r?.submission?.id) this._rows = this._rows.map((x) => x.id === r.submission.id ? r.submission : x);
+        this._declineId = null;
+        this._msg = said;
+        this._msgWarn = false;
+      } catch (err) {
+        this._msg = err?.message || "That did not go through. Nothing was changed.";
+        this._msgWarn = true;
+      }
+      this._busyId = null;
+      this.render();
+    }
+  };
+  define("gbti-submissions", GbtiSubmissions);
+
   // client-ui/src/elements/gbti-prepared-listings.mjs
   init_base();
 
@@ -18566,7 +18788,7 @@ ${listStyleProseCss(".doc-blocks")}
     if (preparedRowState(row) !== LISTING_STATE.claimed) return null;
     return projectUrl(siteBase, row.slug);
   }
-  var day = (v2) => typeof v2 === "string" && v2.length >= 10 ? v2.slice(0, 10) : "";
+  var day2 = (v2) => typeof v2 === "string" && v2.length >= 10 ? v2.slice(0, 10) : "";
   var at2 = (login) => login ? `@${String(login).replace(/^@/, "")}` : "";
   function preparedRowMeta(row) {
     if (!row || typeof row !== "object" || preparedRowState(row) === LISTING_STATE.unknown) return [];
@@ -18576,13 +18798,13 @@ ${listStyleProseCss(".doc-blocks")}
     const live = preparedRowState(row) === LISTING_STATE.prepared || preparedRowState(row) === LISTING_STATE.revoked;
     if (row.bound && row.recipientMember === true && live) out.push("Already a member, so no free year is offered");
     if (row.campaign) out.push(`Campaign ${row.campaign}`);
-    if (row.createdAt) out.push(`Prepared ${day(row.createdAt)}${row.preparedByLogin ? ` by ${at2(row.preparedByLogin)}` : ""}`);
+    if (row.createdAt) out.push(`Prepared ${day2(row.createdAt)}${row.preparedByLogin ? ` by ${at2(row.preparedByLogin)}` : ""}`);
     const st2 = preparedRowState(row);
-    if (st2 === LISTING_STATE.prepared && row.sentAt) out.push(`Sent ${day(row.sentAt)}${row.sentByLogin ? ` by ${at2(row.sentByLogin)}` : ""}`);
+    if (st2 === LISTING_STATE.prepared && row.sentAt) out.push(`Sent ${day2(row.sentAt)}${row.sentByLogin ? ` by ${at2(row.sentByLogin)}` : ""}`);
     else if (st2 === LISTING_STATE.prepared && row.sentAtLaunch === true) out.push("Counted as sent at launch");
-    if (st2 === LISTING_STATE.revoked && row.revokedAt) out.push(`Revoked ${day(row.revokedAt)}`);
+    if (st2 === LISTING_STATE.revoked && row.revokedAt) out.push(`Revoked ${day2(row.revokedAt)}`);
     if (st2 === LISTING_STATE.publishing) out.push(row.prNumber ? `Pull request #${row.prNumber} is open` : "Opening the pull request");
-    if (st2 === LISTING_STATE.claimed) out.push(`Claimed${row.claimedAt ? ` ${day(row.claimedAt)}` : ""}${row.claimedLogin ? ` by ${at2(row.claimedLogin)}` : ""}`);
+    if (st2 === LISTING_STATE.claimed) out.push(`Claimed${row.claimedAt ? ` ${day2(row.claimedAt)}` : ""}${row.claimedLogin ? ` by ${at2(row.claimedLogin)}` : ""}`);
     if (row.redeemedByLogin && st2 !== LISTING_STATE.claimed) out.push(`Free year taken by ${at2(row.redeemedByLogin)}`);
     const prior = Array.isArray(row.priorCodes) ? row.priorCodes.length : 0;
     if (prior) out.push(`Sent again ${prior === 1 ? "once" : `${prior} times`}; earlier links no longer work`);
@@ -18609,7 +18831,7 @@ ${listStyleProseCss(".doc-blocks")}
   }
 
   // client-ui/src/elements/gbti-prepared-listings.mjs
-  var CSS17 = `
+  var CSS18 = `
   :host { display:block; }
   [hidden] { display:none !important; }
   .pl-head { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; margin:0 0 16px; }
@@ -18704,7 +18926,7 @@ ${listStyleProseCss(".doc-blocks")}
       if (this._status !== "ready") {
         const failed = this._status === "failed";
         const body = failed ? `<div class="pl-card accent"><div class="pl-title">The invitations did not load.</div><p class="pl-note">Nothing was changed. It waits to be asked again rather than retrying on its own.</p><div class="pl-acts"><button type="button" class="pl-btn" data-retry>Try again</button></div></div>` : '<p class="pl-sum">Loading the invitations...</p>';
-        this.set(this.css(CSS17) + `<div class="pl-head"><span class="pl-sum"></span>${newLinkHtml}</div>` + msg + body);
+        this.set(this.css(CSS18) + `<div class="pl-head"><span class="pl-sum"></span>${newLinkHtml}</div>` + msg + body);
         if (failed) this.$("[data-retry]")?.addEventListener("click", () => {
           this._status = "idle";
           this._msg = null;
@@ -18715,7 +18937,7 @@ ${listStyleProseCss(".doc-blocks")}
       const lanes = preparedLanes(this._rows);
       const head = `<div class="pl-head"><span class="pl-sum">${esc2(preparedLaneSummary(lanes))}</span>${newLinkHtml}</div>`;
       if (!(this._rows || []).length) {
-        this.set(this.css(CSS17) + head + msg + `<div class="pl-empty">No invitations yet. <a href="${esc2(PREPARE_NEW_HREF)}">Prepare one</a> and it waits here until you send it.</div>`);
+        this.set(this.css(CSS18) + head + msg + `<div class="pl-empty">No invitations yet. <a href="${esc2(PREPARE_NEW_HREF)}">Prepare one</a> and it waits here until you send it.</div>`);
         return;
       }
       const laneHtml = (key, title, countClass, rows, empty) => `<section class="pl-lane" aria-label="${esc2(title)}">
@@ -18735,7 +18957,7 @@ ${listStyleProseCss(".doc-blocks")}
       <p class="pl-note">These records are left exactly as they are. Nothing here acts on them.</p>
       <div class="pl-strip-list">${lanes.unreadable.map((r) => this._cardHtml(r, "unreadable")).join("")}</div>
     </section>` : "";
-      this.set(this.css(CSS17) + head + msg + lanesHtml + landedHtml + badHtml);
+      this.set(this.css(CSS18) + head + msg + lanesHtml + landedHtml + badHtml);
       this._wire();
     }
     _cardHtml(row, lane) {
@@ -18853,7 +19075,7 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-site-settings-manager.mjs
   init_base();
-  var CSS18 = `
+  var CSS19 = `
   :host { display:block; }
   .hint { font-size:12.5px; color:var(--muted); }
   .msg { font-size:13px; color:var(--accent); margin:0 0 12px; }
@@ -18898,7 +19120,7 @@ ${listStyleProseCss(".doc-blocks")}
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS18) + `<p class="muted">Open in the GBTI client (superadmin) to manage site settings.</p>`);
+        this.set(this.css(CSS19) + `<p class="muted">Open in the GBTI client (superadmin) to manage site settings.</p>`);
         return;
       }
       if (!this._toggles) {
@@ -18906,14 +19128,14 @@ ${listStyleProseCss(".doc-blocks")}
           this._loading = true;
           this.load();
         }
-        this.set(this.css(CSS18) + `<p class="muted">Loading site settings...</p>`);
+        this.set(this.css(CSS19) + `<p class="muted">Loading site settings...</p>`);
         return;
       }
       const rows = this._toggles.map((t) => {
         const on = this._settings?.[t.key] === true;
         return `<li class="s"><div class="row"><span class="tx"><span class="label">${esc2(t.label || t.key)}</span><span class="desc">${esc2(t.description || "")}</span></span><span class="state ${on ? "on" : "off"}">${on ? "On" : "Off"}</span><button class="lk" type="button" data-toggle="${esc2(t.key)}" data-on="${on ? "1" : "0"}">Turn ${on ? "off" : "on"}</button></div></li>`;
       }).join("");
-      this.set(this.css(CSS18) + `<div class="${this._busy ? "busy" : ""}">
+      this.set(this.css(CSS19) + `<div class="${this._busy ? "busy" : ""}">
       ${this._msg ? `<p class="msg">${esc2(this._msg)}</p>` : ""}
       <ul class="list">${rows || '<li class="muted">No site settings are defined.</li>'}</ul>
       <p class="hint" style="margin:14px 0 0">Superadmin only. A flip opens a pull request against house/site-settings.yml and goes live on the next site deploy, about three minutes later, so the switch will read the new position before the site does.</p>
@@ -18945,9 +19167,9 @@ ${listStyleProseCss(".doc-blocks")}
   // membership/digest-config.mjs
   var DEFAULT_CTA = Object.freeze({
     enabled: true,
-    body: "Made something other builders should see? The GBTI Network publishes projects, articles and prompts under the name of the person who made them.",
-    linkLabel: "How to submit your work",
-    linkUrl: "/submit-content/"
+    body: "Made something other builders should see? The GBTI Network publishes projects under the name of the person who made them.",
+    linkLabel: "Submit your project",
+    linkUrl: "/submit-project/"
   });
   var DEFAULT_SPONSOR = Object.freeze({ enabled: false, html: "" });
   var DEFAULT_OPTIN = Object.freeze({ double: false });
@@ -19060,7 +19282,7 @@ ${listStyleProseCss(".doc-blocks")}
   }
 
   // client-ui/src/elements/gbti-digest-manager.mjs
-  var CSS19 = `
+  var CSS20 = `
   :host { display:block; }
   .msg { font-size:13px; color:var(--accent); margin:0 0 12px; }
   .busy { opacity:.55; pointer-events:none; }
@@ -19174,27 +19396,27 @@ ${listStyleProseCss(".doc-blocks")}
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS19) + `<p class="muted">Open in the GBTI client (superadmin) to manage the digest.</p>`);
+        this.set(this.css(CSS20) + `<p class="muted">Open in the GBTI client (superadmin) to manage the digest.</p>`);
         return;
       }
       if (this._status === "idle") {
         this.load();
-        this.set(this.css(CSS19) + `<p class="muted">Loading the digest settings...</p>`);
+        this.set(this.css(CSS20) + `<p class="muted">Loading the digest settings...</p>`);
         return;
       }
       if (this._status === "loading") {
-        this.set(this.css(CSS19) + `<p class="muted">Loading the digest settings...</p>`);
+        this.set(this.css(CSS20) + `<p class="muted">Loading the digest settings...</p>`);
         return;
       }
       if (this._status === "failed") {
-        this.set(this.css(CSS19) + `<p class="msg">${esc2(this._loadError)}</p><div class="acts"><button class="lk" type="button" data-retry>Try again</button></div>`);
+        this.set(this.css(CSS20) + `<p class="msg">${esc2(this._loadError)}</p><div class="acts"><button class="lk" type="button" data-retry>Try again</button></div>`);
         this.$("[data-retry]")?.addEventListener("click", () => {
           this._status = "idle";
           this.render();
         });
         return;
       }
-      this.set(this.css(CSS19) + `<div class="${this._busy ? "busy" : ""}">
+      this.set(this.css(CSS20) + `<div class="${this._busy ? "busy" : ""}">
       ${this._msg ? `<p class="msg">${esc2(this._msg)}</p>` : ""}
       ${this._ctaBlock()}
       ${this._sponsorBlock()}
@@ -19396,7 +19618,7 @@ ${listStyleProseCss(".doc-blocks")}
   init_base();
   init_community_css();
   init_community_core();
-  var CSS21 = `
+  var CSS22 = `
   .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
   .bar p { margin: 0; color: var(--fg-soft); font-size: 14px; flex: 1; min-width: 220px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -19434,7 +19656,7 @@ ${listStyleProseCss(".doc-blocks")}
     render() {
       if (!this.client) return;
       if (typeof this.client.communityAdmin !== "function") {
-        this.set(this.css(COMMUNITY_CSS + CSS21) + '<p class="cm-mute">Community is managed by superadmins.</p>');
+        this.set(this.css(COMMUNITY_CSS + CSS22) + '<p class="cm-mute">Community is managed by superadmins.</p>');
         return;
       }
       if (this._state === "idle") {
@@ -19490,7 +19712,7 @@ ${listStyleProseCss(".doc-blocks")}
         body = `<div class="chips" role="group" aria-label="Filter">${FILTERS.map(([k, l]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${this._filter === k}">${esc2(l)}</button>`).join("")}</div>
         ${shown.length ? `<table><thead><tr><th>Kind</th><th>Entry</th><th>State</th><th>Who can see it</th><th>Activity</th><th></th></tr></thead><tbody>${shown.map((e) => this.rowHtml(e)).join("")}</tbody></table>` : `<div class="empty">${this._entries.length ? "No entries in this state." : "No entries yet. Start one with New entry."}</div>`}`;
       }
-      this.set(this.css(COMMUNITY_CSS + CSS21) + `<div class="bar"><p>Polls and topics members see at <a href="/community/">gbti.network/community</a>. Each entry is shared with all members or with members you choose.</p>
+      this.set(this.css(COMMUNITY_CSS + CSS22) + `<div class="bar"><p>Polls and topics members see at <a href="/community/">gbti.network/community</a>. Each entry is shared with all members or with members you choose.</p>
       <button type="button" class="cm-btn" data-new>New entry</button></div>${body}<div class="msg" data-msg></div>`);
       this.on("[data-retry]", "click", () => this.load());
       this.on("[data-new]", "click", () => this.openEditor("create"));
@@ -19855,7 +20077,7 @@ ${SKILL_BOX_CSS}`;
   var PREVIEW_NAME = "farley";
   var NEW = "__new__";
   var blank = () => ({ label: "", folder: "", run: "", local: "" });
-  var CSS22 = `
+  var CSS23 = `
   :host { display:block; }
   .msg { font-size:13px; color:var(--accent); margin:0 0 12px; }
   .msg.err { color:var(--danger); }
@@ -19950,20 +20172,20 @@ ${SKILL_BOX_CSS}`;
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS22) + '<p class="muted">Open in the GBTI client (superadmin) to manage the install steps.</p>');
+        this.set(this.css(CSS23) + '<p class="muted">Open in the GBTI client (superadmin) to manage the install steps.</p>');
         return;
       }
       if (this._status === "idle") {
         this.load();
-        this.set(this.css(CSS22) + '<p class="muted">Loading the install steps...</p>');
+        this.set(this.css(CSS23) + '<p class="muted">Loading the install steps...</p>');
         return;
       }
       if (this._status === "loading") {
-        this.set(this.css(CSS22) + '<p class="muted">Loading the install steps...</p>');
+        this.set(this.css(CSS23) + '<p class="muted">Loading the install steps...</p>');
         return;
       }
       if (this._status === "failed") {
-        this.set(this.css(CSS22) + `<p class="msg err">${esc2(this._loadError)}</p><div class="acts"><button class="lk" type="button" data-retry>Try again</button></div>`);
+        this.set(this.css(CSS23) + `<p class="msg err">${esc2(this._loadError)}</p><div class="acts"><button class="lk" type="button" data-retry>Try again</button></div>`);
         this.$("[data-retry]")?.addEventListener("click", () => {
           this._status = "idle";
           this.render();
@@ -19975,7 +20197,7 @@ ${SKILL_BOX_CSS}`;
         <span class="tl"><span class="tn">${esc2(t.label)}</span><span class="ts">${t.steps ? "3 steps" : "No steps yet"}</span></span></button>`).join("");
       const saved = isNew ? null : this._tools.find((t) => t.key === this._sel);
       const name = isNew ? this._draft.label.trim() || "the new tool" : saved?.label || "";
-      this.set(this.css(SKILL_READER_CSS + CSS22) + `<div class="${this._busy ? "busy" : ""}">
+      this.set(this.css(SKILL_READER_CSS + CSS23) + `<div class="${this._busy ? "busy" : ""}">
       <p class="lede">The install steps for each tool a skill can be made for. An author ticks the tools their skill works with; a reader picks theirs and gets these steps. Write <code>{name}</code> where the skill's folder name goes. Superadmin only.</p>
       ${this._msg ? `<p class="msg${this._msgErr ? " err" : ""}" role="status">${esc2(this._msg)}</p>` : ""}
       <div class="grid">
@@ -20142,13 +20364,13 @@ ${SKILL_BOX_CSS}`;
     return list;
   }
   var WINDOWS = Object.freeze([7, 30]);
-  var day2 = (now, n) => new Date(now.getTime() - n * 864e5).toISOString().slice(0, 10);
+  var day3 = (now, n) => new Date(now.getTime() - n * 864e5).toISOString().slice(0, 10);
   function windowFor(store2, path, days2, now = /* @__PURE__ */ new Date()) {
     const coverage = new Set(Array.isArray(store2?.coverage) ? store2.coverage : []);
     const rows = store2?.clicks?.[path] || {};
     const out = { days: days2, clicks: 0, crawlers: 0, other: 0, measured: 0, unmeasured: 0, list: [] };
     for (let n = 1; n <= days2; n += 1) {
-      const d = day2(now, n);
+      const d = day3(now, n);
       if (!coverage.has(d)) {
         out.unmeasured += 1;
         out.list.push({ date: d, measured: false });
@@ -22023,7 +22245,7 @@ ${SKILL_BOX_CSS}`;
 
   // client-ui/src/elements/gbti-syndication-tracker.mjs
   init_base();
-  var CSS23 = `
+  var CSS24 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .hint { color:var(--muted); font-size:12px; margin:0 0 10px; }
   .msg { font-size:13px; color:var(--accent); margin:6px 0 10px; }
@@ -22129,11 +22351,11 @@ ${SKILL_BOX_CSS}`;
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS23) + `<p class="muted">Open in the GBTI client (admin) to view the publishing activity.</p>`);
+        this.set(this.css(CSS24) + `<p class="muted">Open in the GBTI client (admin) to view the publishing activity.</p>`);
         return;
       }
       if (this._err) {
-        this.set(this.css(CSS23) + `<p class="msg err">${esc2(this._msg)}</p><button class="cancel" data-reload type="button" style="color:var(--accent)">Retry</button>`);
+        this.set(this.css(CSS24) + `<p class="msg err">${esc2(this._msg)}</p><button class="cancel" data-reload type="button" style="color:var(--accent)">Retry</button>`);
         this.$("[data-reload]")?.addEventListener("click", () => this.load());
         return;
       }
@@ -22142,7 +22364,7 @@ ${SKILL_BOX_CSS}`;
           this._loading = true;
           this.load();
         }
-        this.set(this.css(CSS23) + `<p class="muted">Loading the publishing activity...</p>`);
+        this.set(this.css(CSS24) + `<p class="muted">Loading the publishing activity...</p>`);
         return;
       }
       if (!this._loading && Date.now() - QUEUE_TRIED_AT > CACHE_FRESH_MS) {
@@ -22152,7 +22374,7 @@ ${SKILL_BOX_CSS}`;
       const rows = this._rows();
       const opt = (v2, label, cur) => `<option value="${esc2(v2)}"${cur === v2 ? " selected" : ""}>${esc2(label)}</option>`;
       const body = rows.map((it2) => this._row(it2)).join("");
-      this.set(this.css(CSS23) + `<div class="${this._busy ? "busy" : ""}">
+      this.set(this.css(CSS24) + `<div class="${this._busy ? "busy" : ""}">
       <p class="hint">A pending item posts to every enabled channel once approved (or after the hold window when auto-post is on). Flagged items always wait for a human.</p>
       ${this._msg ? `<p class="msg">${esc2(this._msg)}</p>` : ""}
       ${QUEUE_REFRESH_FAILED && QUEUE_CACHE ? `<p class="msg err" data-stale>Could not refresh. Showing results from ${esc2(new Date(QUEUE_CACHE.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}.</p>` : ""}
@@ -22437,7 +22659,7 @@ ${SKILL_BOX_CSS}`;
 
   // client-ui/src/elements/gbti-channel-map-manager.mjs
   var AMBER = "#d8901a";
-  var CSS24 = `
+  var CSS25 = `
   :host { display:block; }
   .busy { opacity:.55; pointer-events:none; }
   .muted { color:var(--muted); }
@@ -22932,7 +23154,7 @@ ${SKILL_BOX_CSS}`;
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS24) + `<p class="muted">Open in the GBTI client (superadmin) to manage the channels.</p>`);
+        this.set(this.css(CSS25) + `<p class="muted">Open in the GBTI client (superadmin) to manage the channels.</p>`);
         return;
       }
       if (!this._loaded) {
@@ -22941,7 +23163,7 @@ ${SKILL_BOX_CSS}`;
           this._msg = "";
         }
         if (this._loadFailed) {
-          this.set(this.css(CSS24) + `<p class="msg">${esc2(this._msg)}</p><button class="btn btn-ghost" type="button" data-retry-load>Try again</button>`);
+          this.set(this.css(CSS25) + `<p class="msg">${esc2(this._msg)}</p><button class="btn btn-ghost" type="button" data-retry-load>Try again</button>`);
           this.$("[data-retry-load]")?.addEventListener("click", () => {
             this._loadFailed = false;
             this._msg = "";
@@ -22954,7 +23176,7 @@ ${SKILL_BOX_CSS}`;
           this.load();
           if (!this._loading) return;
         }
-        this.set(this.css(CSS24) + (this._msg ? `<p class="msg">${esc2(this._msg)}</p>` : `<p class="muted">Loading the channel settings...</p>`));
+        this.set(this.css(CSS25) + (this._msg ? `<p class="msg">${esc2(this._msg)}</p>` : `<p class="muted">Loading the channel settings...</p>`));
         return;
       }
       const active = SYND_TAB_IDS.includes(this._activeTab) ? this._activeTab : "activity";
@@ -22967,7 +23189,7 @@ ${SKILL_BOX_CSS}`;
         words: () => this._wordlistsCard()
       };
       const section = (builders[active] || builders.activity)();
-      this.set(this.css(CSS24) + ICONS2 + `<div class="${this._busy ? "busy" : ""}">
+      this.set(this.css(CSS25) + ICONS2 + `<div class="${this._busy ? "busy" : ""}">
       ${this._msg ? `<p class="msg">${esc2(this._msg)}</p>` : ""}
       <nav class="subnav" data-subnav role="tablist">${tabs}</nav>
       <p class="intro">Publishing activity, syndication templates, news auto-share, and moderation word lists. The category-to-channel map lives in <b>Categories</b>, with ${this._mapCount ?? 0} categories mapped.</p>
@@ -23494,7 +23716,7 @@ ${SKILL_BOX_CSS}`;
 
   // client-ui/src/elements/gbti-favorite.mjs
   var heart = (filled) => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.3A3.7 3.7 0 0 1 12 7.6 3.7 3.7 0 0 1 19 10.7c0 4.9-7 9.3-7 9.3z" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-  var CSS25 = `
+  var CSS26 = `
   .pill { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-family:var(--font-body);
     font-size:12.5px; font-weight:600; color:var(--muted); background:var(--panel);
     border:1.5px solid var(--line); border-radius:999px; padding:5px 11px;
@@ -23533,7 +23755,7 @@ ${SKILL_BOX_CSS}`;
       const label = !this.client ? "Sign in to favorite" : this._faved ? "Remove favorite" : "Add favorite";
       const full = `${label}${c > 0 ? `, ${c} so far` : ""}`;
       this.set(
-        this.css(CSS25) + `<button class="pill ${rail ? "rail" : ""} ${this._faved ? "on" : ""}" type="button" aria-pressed="${this._faved}" aria-label="${full}" data-tooltip="${label}">${heart(this._faved)}${c > 0 ? `<span class="c">${c}</span>` : ""}</button>`
+        this.css(CSS26) + `<button class="pill ${rail ? "rail" : ""} ${this._faved ? "on" : ""}" type="button" aria-pressed="${this._faved}" aria-label="${full}" data-tooltip="${label}">${heart(this._faved)}${c > 0 ? `<span class="c">${c}</span>` : ""}</button>`
       );
       this.on(".pill", "click", () => this._onClick(targetType, targetSlug));
     }
@@ -23571,7 +23793,7 @@ ${SKILL_BOX_CSS}`;
   // client-ui/src/elements/gbti-collection.mjs
   init_base();
   var folder = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h3.2l1.6 2H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-  var CSS26 = `
+  var CSS27 = `
   :host { position: relative; display: inline-flex; }
   .pill { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-family:var(--font-body);
     font-size:12.5px; font-weight:600; color:var(--muted); background:var(--panel);
@@ -23615,7 +23837,7 @@ ${SKILL_BOX_CSS}`;
       }
       const pill = collectionPill(collectionsHolding({ collections: this._collections }, this._target()));
       const label = !this.client ? "Sign in to save to a collection" : pill.label;
-      this.set(this.css(CSS26) + `<button class="pill ${this._inAny() ? "on" : ""}" type="button" aria-haspopup="true" aria-expanded="${!!this._open}" aria-label="${label}" data-tooltip="${label}">${folder}<span>${pill.text}</span></button>${open}`);
+      this.set(this.css(CSS27) + `<button class="pill ${this._inAny() ? "on" : ""}" type="button" aria-haspopup="true" aria-expanded="${!!this._open}" aria-label="${label}" data-tooltip="${label}">${folder}<span>${pill.text}</span></button>${open}`);
       this.on(".pill", "click", (e) => {
         e.stopPropagation();
         this._toggleOpen();
@@ -23896,7 +24118,7 @@ ${SKILL_BOX_CSS}`;
     { key: "api", label: "In app" },
     { key: "email", label: "Email" }
   ];
-  var CSS27 = `
+  var CSS28 = `
   :host { position:fixed; inset:0; z-index:2147483000; display:none; }
   :host([open]) { display:block; }
   .scrim { position:absolute; inset:0; background:rgba(12,10,16,.55); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); }
@@ -23960,7 +24182,7 @@ ${BLOCKED_PILL_CSS}
     close() {
       this.removeAttribute("open");
       this._open = false;
-      this.set(this.css(CSS27));
+      this.set(this.css(CSS28));
       this.emit("gbti:notify-closed");
     }
     async _load() {
@@ -24033,12 +24255,12 @@ ${BLOCKED_PILL_CSS}
     }
     render() {
       if (!this.hasAttribute("open")) {
-        this.set(this.css(CSS27));
+        this.set(this.css(CSS28));
         return;
       }
       const u = esc2(this._username || "");
       if (!this._loaded) {
-        this.set(this.css(CSS27) + `<div class="scrim" data-close></div><div class="card" role="dialog" aria-modal="true" aria-label="Notification preferences"><div class="load">Loading preferences…</div></div>`);
+        this.set(this.css(CSS28) + `<div class="scrim" data-close></div><div class="card" role="dialog" aria-modal="true" aria-label="Notification preferences"><div class="load">Loading preferences…</div></div>`);
         this._wire();
         return;
       }
@@ -24050,7 +24272,7 @@ ${BLOCKED_PILL_CSS}
         return `<div class="grow"><div class="rl">${esc2(r.label)}</div>${pills}</div>`;
       }).join("");
       const modeCard = (mode, t, d) => `<button type="button" class="mode${this._mode === mode ? " on" : ""}" data-mode="${mode}"><div class="mt">${t}</div><div class="md">${d}</div></button>`;
-      this.set(this.css(CSS27) + `
+      this.set(this.css(CSS28) + `
       <div class="scrim" data-close></div>
       <div class="card" role="dialog" aria-modal="true" aria-label="Notification preferences for ${u}">
         <div class="hd">
@@ -24137,7 +24359,7 @@ ${BLOCKED_PILL_CSS}
   }
   var mega = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="margin-right:6px"><path d="M3 11v2a1 1 0 0 0 1 1h2l3.5 3.5V6.5L6 10H4a1 1 0 0 0-1 1zM14 8v8c1.7-.6 3-2.4 3-4s-1.3-3.4-3-4zm0-4.2v2.1c2.9.9 5 3.7 5 6.1s-2.1 5.2-5 6.1v2.1c4-.9 7-4.4 7-8.2s-3-7.3-7-8.2z" fill="currentColor"/></svg>`;
   var tune = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2" fill="currentColor" stroke="none"/><circle cx="8" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="14" cy="18" r="2" fill="currentColor" stroke="none"/></g></svg>`;
-  var CSS28 = `
+  var CSS29 = `
   /* sow-362: FILL whatever the host was given. The host is inline-flex, so on a page that leaves it alone this
      is still content width; on a page that stretches it (the share page's sidebar card sets width:100% on
      .subscribe-wrap) the button stretches with it. Before this the wrap was content-width inside a stretched
@@ -24199,7 +24421,7 @@ ${BLOCKED_PILL_CSS}
       const onCls = following ? "on" : "";
       const tuneBtn = following && this._canFollow !== false ? `<button class="tune" type="button" data-tune aria-label="Notification settings for this member">${tune}</button>` : "";
       this.set(
-        this.css(CSS28) + `<span class="wrap"><button class="btn ${onCls}" type="button" aria-pressed="${following}" ${username ? "" : "disabled"} aria-label="${label}">${mega}<span class="t">${label}</span></button>${tuneBtn}</span>`
+        this.css(CSS29) + `<span class="wrap"><button class="btn ${onCls}" type="button" aria-pressed="${following}" ${username ? "" : "disabled"} aria-label="${label}">${mega}<span class="t">${label}</span></button>${tuneBtn}</span>`
       );
       this.on(".btn", "click", () => this._onClick());
       this.on("[data-tune]", "click", () => {
@@ -25853,7 +26075,7 @@ ${link}` : ""}`;
     return a.length ? String(a[a.length - 1] || "").trim() : "";
   }
   var lockIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
-  var CSS29 = `
+  var CSS30 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); --feed-radius:7px; }
   .media { position:relative; flex:none; display:flex; align-items:center; justify-content:center; overflow:hidden; color:#fff;
     background:linear-gradient(145deg, color-mix(in srgb, var(--ka, #5b6472) 60%, white), var(--ka, #5b6472)); }
@@ -26094,11 +26316,11 @@ ${link}` : ""}`;
     render() {
       if (!this._items) return;
       if (!this._items.length) {
-        this.set(this.css(CSS29) + `<p class="empty">Nothing here yet.</p>`);
+        this.set(this.css(CSS30) + `<p class="empty">Nothing here yet.</p>`);
         return;
       }
       const body = this.mode === "compact" ? this._compact(this._items) : this.mode === "card" ? this._card(this._items) : this._detailed(this._items);
-      this.set(this.css(CSS29) + body);
+      this.set(this.css(CSS30) + body);
       if (!this._wiredErr) {
         this.root?.addEventListener("error", (e) => {
           const t = e.target;
@@ -26209,7 +26431,7 @@ ${link}` : ""}`;
 
   // client-ui/src/elements/gbti-shares-feed.mjs
   var LOCKED3 = /* @__PURE__ */ new Set(["expired", "cancelled", "none", "banned"]);
-  var CSS30 = `
+  var CSS31 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .head { display:flex; align-items:baseline; justify-content:space-between; margin:4px 0 12px; }
   .head h3 { margin:0; font-family:var(--font-display, var(--font-body)); font-size:16px; }
@@ -26344,10 +26566,10 @@ ${link}` : ""}`;
     /** quiet=true refreshes the stream WITHOUT painting (used behind an open reading view). */
     async reload(quiet = false) {
       if (!this.client) {
-        if (!quiet) this.set(this.css(CSS30) + `<p class="muted">Open in the GBTI client to read Shares.</p>`);
+        if (!quiet) this.set(this.css(CSS31) + `<p class="muted">Open in the GBTI client to read Shares.</p>`);
         return;
       }
-      if (!quiet) this.set(this.css(CSS30) + `<p class="muted">Loading the co-op stream…</p>`);
+      if (!quiet) this.set(this.css(CSS31) + `<p class="muted">Loading the co-op stream…</p>`);
       let membership = "unknown";
       try {
         const st2 = await this.client.status();
@@ -26364,7 +26586,7 @@ ${link}` : ""}`;
         this._items = r?.items ?? [];
         this._nextBefore = r?.nextBefore ?? null;
       } catch {
-        if (!quiet) this.set(this.css(CSS30) + `<p class="muted">Could not load Shares right now.</p>`);
+        if (!quiet) this.set(this.css(CSS31) + `<p class="muted">Could not load Shares right now.</p>`);
         return;
       }
       if (this._openSlug && !this._reading) {
@@ -26390,12 +26612,12 @@ ${link}` : ""}`;
       const pending = dropPublished(items.map((it2) => `${it2.author}/${it2.id}`), {});
       const stubs = pending.map((p) => this._pendingStubHtml(pendingStubView(p))).join("");
       if (!items.length && !pending.length) {
-        this.set(this.css(CSS30) + head + `<p class="muted">No Shares yet. Post the first one with the + button.</p>`);
+        this.set(this.css(CSS31) + head + `<p class="muted">No Shares yet. Post the first one with the + button.</p>`);
         this.on(".refresh", "click", () => this.reload());
         return;
       }
       const pager = this._nextBefore ? `<div class="pager"><button class="load-older" type="button" data-load-older>Load older</button></div>` : "";
-      this.set(this.css(CSS30) + head + stubs + `<div data-list></div>${pager}`);
+      this.set(this.css(CSS31) + head + stubs + `<div data-list></div>${pager}`);
       this.on(".refresh", "click", () => this.reload());
       if (this._nextBefore) this.on("[data-load-older]", "click", () => this._loadOlder());
       if (items.length) {
@@ -26464,7 +26686,7 @@ ${link}` : ""}`;
     </div>` : "";
       const discussion = slug ? `<div class="discussion-wrap"><h4>Discussion</h4><gbti-discussion data-gbti-target-type="share" data-gbti-target-slug="${esc2(slug)}"></gbti-discussion></div>` : "";
       const mod = share.author && share.id ? `<gbti-mod-actions data-gbti-type="share" data-gbti-author="${esc2(share.author)}" data-gbti-id="${esc2(share.id)}"></gbti-mod-actions>` : "";
-      this.set(this.css(CSS30) + `<div class="rtop"><button class="back" type="button" data-back>&larr; Back to the stream</button>${mod}</div>
+      this.set(this.css(CSS31) + `<div class="rtop"><button class="back" type="button" data-back>&larr; Back to the stream</button>${mod}</div>
       <article class="reading">
         <div class="who"><span class="name">${esc2(authorName3(share.author))}</span><span class="when">${esc2(relTime(share.createdAt))}</span>${badge}</div>
         ${title}${desc}${actions}
@@ -26507,7 +26729,7 @@ ${link}` : ""}`;
       }
     }
     _splash() {
-      this.set(this.css(CSS30) + `<div class="splash"><div class="lock">🔒</div><h3>The community stream is for members</h3>
+      this.set(this.css(CSS31) + `<div class="splash"><div class="lock">🔒</div><h3>The community stream is for members</h3>
       <p class="muted">It is open to current members of the network. Your published work is still live.</p></div>`);
     }
   };
@@ -26515,14 +26737,14 @@ ${link}` : ""}`;
 
   // client-ui/src/elements/gbti-shares.mjs
   init_base();
-  var CSS31 = `
+  var CSS32 = `
   :host { display:block; }
   .stack { display:flex; flex-direction:column; gap:20px; }
   hr { border:0; border-top:1px solid var(--line); margin:0; }
 `;
   var GbtiShares = class extends GbtiElement {
     render() {
-      this.set(this.css(CSS31) + `<div class="stack">
+      this.set(this.css(CSS32) + `<div class="stack">
       <gbti-share-composer></gbti-share-composer>
       <hr />
       <gbti-shares-feed></gbti-shares-feed>
@@ -26533,7 +26755,7 @@ ${link}` : ""}`;
 
   // client-ui/src/elements/gbti-lock-gate.mjs
   init_base();
-  var CSS32 = `
+  var CSS33 = `
   :host { display: block; }
   .checking { color: var(--muted); font-size: 13px; padding: 12px 0; }
   .splash { text-align: center; padding: 56px 20px; }
@@ -26551,7 +26773,7 @@ ${link}` : ""}`;
       this._check();
     }
     async _check() {
-      this.set(this.css(CSS32) + `<div class="checking">Checking your membership…</div>`);
+      this.set(this.css(CSS33) + `<div class="checking">Checking your membership…</div>`);
       let membership = "unknown";
       try {
         membership = (await this.client?.status())?.membership ?? "unknown";
@@ -26560,7 +26782,7 @@ ${link}` : ""}`;
       }
       if (isLockedMembership(membership)) {
         const c = lockedAccountCopy(membership);
-        this.set(this.css(CSS32) + `<div class="splash">
+        this.set(this.css(CSS33) + `<div class="splash">
         <div class="lock">${c.kind === "restricted" ? "&#9888;&#65039;" : "&#128274;"}</div>
         <h2>${esc2(c.heading)}</h2>
         <p>${esc2(c.body)}</p>
@@ -26568,7 +26790,7 @@ ${link}` : ""}`;
       </div>`);
         return;
       }
-      this.set(this.css(CSS32) + `<slot></slot>`);
+      this.set(this.css(CSS33) + `<slot></slot>`);
     }
   };
   define("gbti-lock-gate", GbtiLockGate);
@@ -26581,7 +26803,7 @@ ${link}` : ""}`;
   init_embed_lightbox();
   var POLL_MS = 15e3;
   var POLL_MAX = 20;
-  var CSS33 = `
+  var CSS34 = `
   /* No :host(:empty) here: the light DOM is ALWAYS empty (everything renders into the shadow root), so that
      rule hid the element permanently. The harness DOM probe passed while the screenshot showed nothing
      (2026-09-11). With no rows the shadow root is empty and the block has no height, which is the hidden state. */
@@ -26655,7 +26877,7 @@ ${link}` : ""}`;
         </div>
       </li>`;
       }).join("");
-      this.set(this.css(CSS33) + `<ul class="rows" aria-label="Your comments still posting">${cards}</ul>`);
+      this.set(this.css(CSS34) + `<ul class="rows" aria-label="Your comments still posting">${cards}</ul>`);
       wireEmbedPosters(this.root);
       wireTweets(this.root);
       this._syncPage(this._rows.length);
@@ -26859,7 +27081,7 @@ ${link}` : ""}`;
   // client-ui/src/elements/gbti-saved.mjs
   init_base();
   var SITE13 = "https://gbti.network";
-  var CSS34 = `
+  var CSS35 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .sec { margin:0 0 26px; }
   .sec h3 { font-size:15px; margin:0 0 12px; }
@@ -26943,15 +27165,15 @@ ${link}` : ""}`;
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS34) + `<p class="muted">Sign in with the GBTI client to manage your saved items.</p>`);
+        this.set(this.css(CSS35) + `<p class="muted">Sign in with the GBTI client to manage your saved items.</p>`);
         return;
       }
       if (!this._activity) {
-        this.set(this.css(CSS34) + `<p class="muted">Loading your saved items...</p>`);
+        this.set(this.css(CSS35) + `<p class="muted">Loading your saved items...</p>`);
         return;
       }
       if (this._activity.error === "not-authenticated") {
-        this.set(this.css(CSS34) + `<p class="muted">Sign in to manage favorites and collections.</p>`);
+        this.set(this.css(CSS35) + `<p class="muted">Sign in to manage favorites and collections.</p>`);
         return;
       }
       const idx = this._index || buildItemIndex({});
@@ -26967,7 +27189,7 @@ ${link}` : ""}`;
             <span class="coll-act"><button class="lk" data-rename data-cid="${esc2(c.id)}" type="button">Rename</button><button class="lk danger" data-del data-cid="${esc2(c.id)}" type="button">Delete</button></span></div>
           <ul class="rows">${(c.items || []).length ? (c.items || []).map((it2) => this._itemRow(resolveItem(idx, it2.type, it2.slug), { cid: c.id })).join("") : '<li class="empty">Empty collection.</li>'}</ul>
         </div>`).join("") : `<p class="muted">No collections yet. Use "Save to a collection" on any item to start one.</p>`;
-      this.set(this.css(CSS34) + `<div class="${this._busy ? "busy" : ""}">
+      this.set(this.css(CSS35) + `<div class="${this._busy ? "busy" : ""}">
       ${chipsHtml}
       <section class="sec" data-sec="favorites"><h3>Favorites</h3>${favHtml}</section>
       <section class="sec" data-sec="collections"><h3>Collections</h3>${collHtml}
@@ -27044,7 +27266,7 @@ ${link}` : ""}`;
   var SEEDED_KEY = "gbti-welcome-topics-seeded";
   var MONO2 = `'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace`;
   var CHECK4 = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var CSS35 = `
+  var CSS36 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 6px; }
   .sw { position:relative; flex:1; min-width:220px; }
@@ -27134,14 +27356,14 @@ ${link}` : ""}`;
     }
     render() {
       if (!this._topics) {
-        this.set(this.css(CSS35) + `<p class="muted">Loading topics...</p>`);
+        this.set(this.css(CSS36) + `<p class="muted">Loading topics...</p>`);
         return;
       }
       if (!this._topics.length) {
-        this.set(this.css(CSS35) + `<p class="muted">No topics available right now.</p>`);
+        this.set(this.css(CSS36) + `<p class="muted">No topics available right now.</p>`);
         return;
       }
-      this.set(this.css(CSS35) + `
+      this.set(this.css(CSS36) + `
       <div class="bar">
         <div class="sw"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input type="search" class="srch" placeholder="Filter topics" aria-label="Filter topics" /></div>
         <span class="cnt" data-cnt></span>
@@ -27207,7 +27429,7 @@ ${link}` : ""}`;
   var SITE15 = "https://gbti.network";
   var lc4 = (s) => String(s || "").toLowerCase();
   var followList = (r) => Array.isArray(r) ? r : r?.following ?? [];
-  var CSS36 = `
+  var CSS37 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .sec { margin:0 0 26px; }
   .sec h3 { font-size:15px; margin:0 0 12px; }
@@ -27290,11 +27512,11 @@ ${link}` : ""}`;
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS36) + `<p class="muted">Sign in with the GBTI client to manage who you follow.</p>`);
+        this.set(this.css(CSS37) + `<p class="muted">Sign in with the GBTI client to manage who you follow.</p>`);
         return;
       }
       if (!this._loaded) {
-        this.set(this.css(CSS36) + `<p class="muted">Loading your follows...</p>`);
+        this.set(this.css(CSS37) + `<p class="muted">Loading your follows...</p>`);
         return;
       }
       const subtabs = `<div class="subtabs">
@@ -27303,7 +27525,7 @@ ${link}` : ""}`;
       <button class="subtab ${this._view === "topics" ? "on" : ""}" data-view="topics" type="button">Topics</button>
     </div>`;
       const body = this._view === "channels" ? this._channelsHtml() : this._view === "topics" ? this._topicsHtml() : this._membersHtml();
-      this.set(this.css(CSS36) + `<div class="${this._busy ? "busy" : ""}">
+      this.set(this.css(CSS37) + `<div class="${this._busy ? "busy" : ""}">
       <section class="sec"><h3>Following</h3>${subtabs}${body}</section>
     </div>`);
       this.$$("[data-view]").forEach((b) => b.addEventListener("click", () => this._setView(b.dataset.view)));
@@ -27720,7 +27942,7 @@ ${link}` : ""}`;
   }
 
   // client-ui/src/elements/gbti-onboarding-progress.mjs
-  var CSS37 = `
+  var CSS38 = `
   :host { display:block; }
   .ob { border:1px solid var(--accent); border-radius:var(--radius); padding:13px 16px; margin:0 0 16px;
     background:color-mix(in srgb, var(--accent) 7%, var(--panel)); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
@@ -27761,7 +27983,7 @@ ${link}` : ""}`;
     _paint(progress) {
       const external = typeof location !== "undefined" && location.protocol === "chrome-extension:";
       const html = onboardingCardHtml(progress, { welcomeUrl: external ? WELCOME_SITE_URL : "/welcome/", external });
-      this.set(html ? this.css(CSS37) + html : "");
+      this.set(html ? this.css(CSS38) + html : "");
     }
   };
   define("gbti-onboarding-progress", GbtiOnboardingProgress);
@@ -27817,7 +28039,7 @@ ${link}` : ""}`;
   };
   var slugifyRole = (s) => String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   var prettyRole = (s) => String(s || "").split(/[-_]/).filter(Boolean).map((w2) => w2.length <= 3 ? w2.toUpperCase() : w2.charAt(0).toUpperCase() + w2.slice(1)).join(" ");
-  var CSS38 = `
+  var CSS39 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .sec { background:var(--panel); border:1.5px solid var(--line); border-radius:16px; box-shadow:0 1px 2px rgba(0,0,0,.05); overflow:hidden; margin:0 0 22px; -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); }
   .sec-h { padding:20px 24px 16px; }
@@ -28001,19 +28223,19 @@ ${link}` : ""}`;
       if (this._moved) return;
       this._maybeLoad();
       if (!this.client) {
-        this.set(this.css(CSS38) + `<div class="nudge">Sign in to edit your profile.</div>`);
+        this.set(this.css(CSS39) + `<div class="nudge">Sign in to edit your profile.</div>`);
         return;
       }
       if (!this._loaded) {
-        this.set(this.css(CSS38) + `<section class="sec"><div class="sec-h"><p style="margin:0">Loading your profile…</p></div></section>`);
+        this.set(this.css(CSS39) + `<section class="sec"><div class="sec-h"><p style="margin:0">Loading your profile…</p></div></section>`);
         return;
       }
       if (!this._signedIn) {
-        this.set(this.css(CSS38) + `<div class="nudge"><a href="${SITE16}/login/">Sign in</a> to edit your profile.</div>`);
+        this.set(this.css(CSS39) + `<div class="nudge"><a href="${SITE16}/login/">Sign in</a> to edit your profile.</div>`);
         return;
       }
       if (this._readState === "failed") {
-        this.set(this.css(CSS38) + `<section class="sec" data-read-failed><div class="sec-h"><h3>Profile</h3><p>Your profile could not be read just now, so it cannot be edited safely. Reload the page to try again.</p></div></section>`);
+        this.set(this.css(CSS39) + `<section class="sec" data-read-failed><div class="sec-h"><h3>Profile</h3><p>Your profile could not be read just now, so it cannot be edited safely. Reload the page to try again.</p></div></section>`);
         return;
       }
       const m = this._model || this._modelFromFm({}, "");
@@ -28023,7 +28245,7 @@ ${link}` : ""}`;
       } catch {
         sections = `<section class="sec"><div class="sec-h"><h3>Profile</h3><p>Your profile could not load. Reopen this page to retry.</p></div></section>`;
       }
-      this.set(this.css(CSS38) + sections);
+      this.set(this.css(CSS39) + sections);
       this._wire();
     }
     _identity(m) {
@@ -29642,7 +29864,7 @@ ${link}` : ""}`;
       return {};
     }
   }
-  var CSS39 = `
+  var CSS40 = `
   :host { position:relative; display:inline-flex; font-family:var(--font-body); }
   .btn { width:40px; height:40px; border-radius:50%; border:1.5px solid var(--line); background:var(--panel); color:var(--muted); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; transition:border-color .15s, color .15s; }
   .btn:hover { color:var(--fg); }
@@ -29913,7 +30135,7 @@ ${link}` : ""}`;
       const total = this._bell?.total || 0;
       const dot = total > 0 ? `<span class="dot">${total > 99 ? "99+" : total}</span>` : "";
       const panel = this._open ? this._panelHtml() : "";
-      this.set(this.css(CSS39) + `<button class="btn" type="button" data-bell aria-label="Activity${total ? `, ${total} new` : ""}" aria-haspopup="true" aria-expanded="${this._open}">${BELL}${dot}</button>${panel}`);
+      this.set(this.css(CSS40) + `<button class="btn" type="button" data-bell aria-label="Activity${total ? `, ${total} new` : ""}" aria-haspopup="true" aria-expanded="${this._open}">${BELL}${dot}</button>${panel}`);
       this.on("[data-bell]", "click", (e) => {
         e.stopPropagation();
         this._toggle();
@@ -29962,7 +30184,7 @@ ${link}` : ""}`;
   var I_TUNE = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.1"/><circle cx="9" cy="16" r="2.1"/></svg>';
   var I_NEWS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 12.5h8M8 16h5"/></svg>';
   var I_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
-  var CSS40 = `
+  var CSS41 = `
   :host { position:relative; display:inline-flex; font-family:var(--font-body); }
   :host([hidden]) { display:none; }
   .btn { position:relative; width:32px; height:32px; border-radius:7px; border:0; background:transparent; color:var(--muted); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; transition:background .15s,color .15s; }
@@ -30146,7 +30368,7 @@ ${link}` : ""}`;
       const badge = unread > 0 ? `<span class="badge">${unreadLabel(unread)}</span>` : "";
       const btnCls = this._open ? "btn open" : "btn";
       const panel = this._open ? this._panelHtml(loading) : "";
-      this.set(this.css(CSS40) + `<button class="${btnCls}" type="button" data-bell aria-label="Notifications${unread ? `, ${unread} new` : ""}" aria-haspopup="true" aria-expanded="${this._open}">${I_BELL}${badge}</button>` + panel);
+      this.set(this.css(CSS41) + `<button class="${btnCls}" type="button" data-bell aria-label="Notifications${unread ? `, ${unread} new` : ""}" aria-haspopup="true" aria-expanded="${this._open}">${I_BELL}${badge}</button>` + panel);
       this.on("[data-bell]", "click", (e) => {
         e.stopPropagation();
         this._toggle();
@@ -30203,7 +30425,7 @@ ${link}` : ""}`;
     { key: "api", label: "In app" },
     { key: "email", label: "Email" }
   ];
-  var CSS41 = `
+  var CSS42 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .sec { background:var(--panel); border:1.5px solid var(--line); border-radius:16px; box-shadow:0 1px 2px rgba(0,0,0,.05); overflow:hidden; margin:0 0 22px; }
   .sec-h { padding:20px 24px 16px; }
@@ -30308,11 +30530,11 @@ ${BLOCKED_PILL_CSS}
     render() {
       this._maybeLoad();
       if (!this.client) {
-        this.set(this.css(CSS41) + `<div class="nudge"><a href="${SITE19}/login/">Sign in</a> to manage your notifications.</div>`);
+        this.set(this.css(CSS42) + `<div class="nudge"><a href="${SITE19}/login/">Sign in</a> to manage your notifications.</div>`);
         return;
       }
       if (!this._loaded) {
-        this.set(this.css(CSS41) + `<section class="sec"><div class="sec-h"><p style="margin:0">Loading your notifications…</p></div></section>`);
+        this.set(this.css(CSS42) + `<section class="sec"><div class="sec-h"><p style="margin:0">Loading your notifications…</p></div></section>`);
         return;
       }
       const matrix = this._matrix || defaultMatrix(this._global, { paid: this._paid });
@@ -30335,7 +30557,7 @@ ${BLOCKED_PILL_CSS}
       }).join("") : `<div class="empty">You are not following anyone yet. <a href="${SITE19}/members/">Find members to follow</a>, then choose what each one sends you here.</div>`;
       const msg = this._msg ? `<div class="msg ${this._msg.kind}" aria-live="polite">${esc2(this._msg.text)}</div>` : `<div class="msg" aria-live="polite"></div>`;
       const prefsNote = this._prefsOk ? "" : `<div class="msg err">Could not load your default settings right now. Reopen this page to retry.</div>`;
-      this.set(this.css(CSS41) + `
+      this.set(this.css(CSS42) + `
       <section class="sec">
         <div class="sec-h"><h3>Default for everyone you follow</h3><p>What arrives in the header bell when someone you follow publishes. These apply to every follow unless you set one separately below.</p></div>
         <div class="rows">${matrixRows}</div>
@@ -30420,7 +30642,7 @@ ${BLOCKED_PILL_CSS}
       return m ? m[1].replace(/^www\./, "") : "";
     }
   }
-  var CSS42 = `
+  var CSS43 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 14px; flex-wrap:wrap; }
   .head .t h3 { margin:0 0 2px; font-family:var(--font-display, var(--font-body)); font-size:18px; }
@@ -30582,12 +30804,12 @@ ${BLOCKED_PILL_CSS}
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS42) + `<p class="muted">Open in the GBTI client to read the news.</p>`);
+        this.set(this.css(CSS43) + `<p class="muted">Open in the GBTI client to read the news.</p>`);
         return;
       }
       const tabs = `<div class="tabs"><button data-view="feed" class="${this._view === "feed" ? "on" : ""}" type="button">Feed</button><button data-view="channels" class="${this._view === "channels" ? "on" : ""}" type="button">Channels</button></div>`;
       const head = `<div class="head"><div class="t"><h3>News</h3><p class="sub">Curated developer news, refreshed hourly. A members-only perk.</p></div>${tabs}</div>`;
-      this.set(this.css(CSS42) + head + `<div data-body></div>`);
+      this.set(this.css(CSS43) + head + `<div data-body></div>`);
       this.$$("[data-view]").forEach((b) => b.addEventListener("click", () => this._setView(b.dataset.view)));
       if (this._view === "channels") {
         this._renderChannels();
@@ -30725,7 +30947,7 @@ ${BLOCKED_PILL_CSS}
   var savedWeightNote = (weight) => weight === 0 ? C.backToNormal : `Saved. We will take ${weightLabel(weight).toLowerCase()} from this source on the next deploy.`;
   var removeQuestion = (title) => `Remove ${title ? `"${title}"` : "this story"} from the news index? You can put it back from this page.`;
   var HELD = pendingEdits();
-  var CSS43 = `
+  var CSS44 = `
   :host { display:block; }
   .card { border:1px solid var(--line); background:var(--panel); border-radius:7px; padding:16px; -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); }
   .na-eyebrow { margin:0 0 12px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
@@ -30851,7 +31073,7 @@ ${BLOCKED_PILL_CSS}
       const canDown = this._loaded && stepToward(this._step, -1) !== this._step;
       const canUp = this._loaded && stepToward(this._step, 1) !== this._step;
       const removeLabel = this._removal === "removing" ? C.removing : this._removal === "removed" ? C.removed : C.remove;
-      this.set(this.css(CSS43) + `<div class="card" data-news-admin><p class="na-eyebrow">${esc2(C.eyebrow)}</p><div class="na-block"><div class="na-label">${esc2(C.weightLabel)}</div><div class="na-steps"><button type="button" class="na-arrow" data-na-down aria-label="${esc2(C.down)}"${canDown ? "" : " disabled"}>&minus;</button><span class="na-step" data-na-step>${esc2(this._loaded ? weightLabel(this._step) : "...")}</span><button type="button" class="na-arrow" data-na-up aria-label="${esc2(C.up)}"${canUp ? "" : " disabled"}>+</button></div><p class="na-note" data-na-weight-note>${esc2(this._weightNote)}</p></div><div class="na-block"><button type="button" class="na-remove" data-na-remove${this._removal === "idle" ? "" : " disabled"}>${esc2(removeLabel)}</button><p class="na-note" data-na-remove-note>${esc2(this._removeNote)}</p></div></div>`);
+      this.set(this.css(CSS44) + `<div class="card" data-news-admin><p class="na-eyebrow">${esc2(C.eyebrow)}</p><div class="na-block"><div class="na-label">${esc2(C.weightLabel)}</div><div class="na-steps"><button type="button" class="na-arrow" data-na-down aria-label="${esc2(C.down)}"${canDown ? "" : " disabled"}>&minus;</button><span class="na-step" data-na-step>${esc2(this._loaded ? weightLabel(this._step) : "...")}</span><button type="button" class="na-arrow" data-na-up aria-label="${esc2(C.up)}"${canUp ? "" : " disabled"}>+</button></div><p class="na-note" data-na-weight-note>${esc2(this._weightNote)}</p></div><div class="na-block"><button type="button" class="na-remove" data-na-remove${this._removal === "idle" ? "" : " disabled"}>${esc2(removeLabel)}</button><p class="na-note" data-na-remove-note>${esc2(this._removeNote)}</p></div></div>`);
       this.$("[data-na-down]")?.addEventListener("click", () => this._move(-1));
       this.$("[data-na-up]")?.addEventListener("click", () => this._move(1));
       this.$("[data-na-remove]")?.addEventListener("click", () => this._remove());
@@ -30950,7 +31172,7 @@ ${BLOCKED_PILL_CSS}
   var discordPreviewHtml = (msg) => String(msg || "").split("\n").map((line) => esc2(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/^_(.+)_$/, "<em>$1</em>")).join("<br>");
   var listOr = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} or ${a[a.length - 1]}`;
   var listAnd = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
-  var CSS44 = `
+  var CSS45 = `
   :host { display:block; margin:16px 0 0; }
   :host([hidden]) { display:none !important; } /* the host's own display would otherwise beat the hidden attribute */
   .ns { border:1px solid var(--line); background:var(--panel); border-radius:7px; padding:18px; display:flex; flex-direction:column; gap:14px;
@@ -31148,13 +31370,13 @@ ${BLOCKED_PILL_CSS}
     }
     render() {
       if (!this._story) {
-        this.set(this.css(CSS44));
+        this.set(this.css(CSS45));
         return;
       }
       const ch = this._target;
       const cov = this._statusErr ? `<p class="cov msg err" role="status">${esc2(this._statusErr)} <button type="button" class="link" data-retry>Try again</button></p>` : `<p class="cov">${esc2(this._coverage())}</p>`;
       const body = ch ? '<div class="sep"></div>' + (ch === "discord" ? "" : this._linkChoice()) + this._composer(ch) + `<p class="note">${esc2(NOTES[ch] || "")}</p>` + (this._msg?.text === DONE_MSG ? "" : this._postedLine(ch)) + this._actions(ch) + (this._msg ? `<p class="msg${this._msg.err ? " err" : ""}" role="status">${esc2(this._msg.text)}</p>` : "") : '<p class="hint">Pick a channel to write its post.</p>';
-      this.set(this.css(CSS44) + '<section class="ns" aria-label="Share to our channels"><div class="hd"><span class="eyebrow">Share to our channels</span><span class="who">Superadmin</span></div>' + cov + `<div class="pills" role="group" aria-label="Channel">${PILLS.map((c) => this._pill(c)).join("")}</div>` + body + "</section>");
+      this.set(this.css(CSS45) + '<section class="ns" aria-label="Share to our channels"><div class="hd"><span class="eyebrow">Share to our channels</span><span class="who">Superadmin</span></div>' + cov + `<div class="pills" role="group" aria-label="Channel">${PILLS.map((c) => this._pill(c)).join("")}</div>` + body + "</section>");
       this._wire();
     }
     _wire() {
@@ -31295,7 +31517,7 @@ ${BLOCKED_PILL_CSS}
 
   // client-ui/src/elements/gbti-news-reader.mjs
   var lc6 = (s) => String(s ?? "").toLowerCase();
-  var CSS45 = `
+  var CSS46 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   /* two columns (content + a right sidebar), mirroring <gbti-reader>; stacks below 960px */
   .wrap { max-width:1160px; margin:0 auto; }
@@ -31483,12 +31705,12 @@ ${BLOCKED_PILL_CSS}
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS45) + `<p class="muted">Open in the GBTI client to read the news.</p>`);
+        this.set(this.css(CSS46) + `<p class="muted">Open in the GBTI client to read the news.</p>`);
         return;
       }
       const it2 = this._item;
       if (!it2) {
-        this.set(this.css(CSS45) + `<p class="muted">No item selected.</p>`);
+        this.set(this.css(CSS46) + `<p class="muted">No item selected.</p>`);
         return;
       }
       const fav = faviconFor(it2.link || it2.openHref);
@@ -31507,7 +31729,7 @@ ${BLOCKED_PILL_CSS}
       const followBtn = followable ? `<button class="fbtn ${followed ? "on" : ""}" data-follow type="button">${followed ? "Following" : "Follow"}</button>` : "";
       const chanCard = `<div class="chan-card"><div class="cc-eyebrow">Channel</div><div class="cc-top"><span class="pav">${fav ? `<img class="avimg" src="${esc2(fav)}" alt="">` : ""}</span><div class="cc-name">${esc2(pub?.name || it2.sourceName || it2.source || "Publisher")}</div></div>${chanDesc}${chanCount}${followBtn}</div>`;
       const story = this._removed ? `<div class="news-removed" data-news-removed><p>${esc2(this._restore === "restored" ? NEWS_ADMIN_COPY.restoredNotice : this._restoreErr || NEWS_ADMIN_COPY.removedNotice)}</p>` + (this._restore === "restored" ? "" : `<button type="button" class="nr-undo" data-nr-undo${this._restore === "restoring" ? " disabled" : ""}>${esc2(this._restore === "restoring" ? NEWS_ADMIN_COPY.restoring : NEWS_ADMIN_COPY.undo)}</button>`) + `</div>` : hero + `<h2>${esc2(it2.title || "News")}</h2>` + (it2.category ? `<div class="metarow"><span class="mlabel">Category</span><span class="catchip">${esc2(it2.category)}</span></div>` : "") + `<p class="sum">${esc2(it2.excerpt || "No summary available.")}</p><div class="acts">${open ? `<a class="src" href="${esc2(open)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>` : ""}${disc}</div>${note}` + (this._share ? "<div data-share-slot></div>" : "");
-      this.set(this.css(CSS45) + `<div class="wrap"><div class="cols"><div class="main">` + story + `</div><aside class="side">${chanCard}${this._admin ? "<div data-admin-slot></div>" : ""}${discussion}</aside></div></div>`);
+      this.set(this.css(CSS46) + `<div class="wrap"><div class="cols"><div class="main">` + story + `</div><aside class="side">${chanCard}${this._admin ? "<div data-admin-slot></div>" : ""}${discussion}</aside></div></div>`);
       if (this._admin) this.$("[data-admin-slot]")?.replaceWith(this._admin);
       if (this._share) this.$("[data-share-slot]")?.replaceWith(this._share);
       if (!this._wiredErr) {
@@ -31914,7 +32136,7 @@ ${BLOCKED_PILL_CSS}
     prompt: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     skill: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
-  var READER_CSS = () => CSS46 + SKILL_READER_CSS + "\n[data-skill-raw][hidden] { display:none !important; }";
+  var READER_CSS = () => CSS47 + SKILL_READER_CSS + "\n[data-skill-raw][hidden] { display:none !important; }";
   var lc8 = (s) => String(s || "").toLowerCase();
   var isHouse = (a) => {
     const x = lc8(a);
@@ -31973,7 +32195,7 @@ ${BLOCKED_PILL_CSS}
     if (!base) return /^[\w.-]+\.[a-z]{2,}/i.test(v2) ? `https://${v2}` : "";
     return `${base}${v2.replace(/^@/, "")}`;
   }
-  var CSS46 = `
+  var CSS47 = `
   :host { display:block; font-family:var(--font-body); color:var(--fg); }
   .wrap { max-width:1160px; margin:0 auto; }
   .cols { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:40px; align-items:start; }
@@ -32565,7 +32787,7 @@ ${BLOCKED_PILL_CSS}
   var lc10 = (s) => String(s || "").toLowerCase();
   var prettyRole3 = (s) => String(s || "").split(/[-_]/).filter(Boolean).map((w2) => w2.length <= 3 ? w2.toUpperCase() : w2.charAt(0).toUpperCase() + w2.slice(1)).join(" ");
   var USERNAME_RE = /^[a-z0-9](?:-?[a-z0-9]){0,38}$/;
-  var CSS47 = `
+  var CSS48 = `
   :host { display:block; }
   .wrap { max-width:820px; margin:0 auto; padding:4px 2px 40px; }
   .hero { display:flex; gap:18px; align-items:flex-start; padding:6px 2px 18px; border-bottom:1px solid var(--line, #e5e5ea); margin-bottom:20px; }
@@ -32689,7 +32911,7 @@ ${BLOCKED_PILL_CSS}
     render() {
       const username = this._username;
       if (!username) {
-        this.set(this.css(CSS47) + `<div class="wrap"><div class="note">No member selected.</div></div>`);
+        this.set(this.css(CSS48) + `<div class="wrap"><div class="note">No member selected.</div></div>`);
         return;
       }
       if (this.client && !this._loaded && !this._loading) {
@@ -32697,7 +32919,7 @@ ${BLOCKED_PILL_CSS}
         this._load();
       }
       const sections = this._loaded ? MEMBER_SECTIONS.map((s) => `<section class="work" data-section="${s.type}"><h3>${esc2(s.label)}</h3><div data-list="${s.type}"></div></section>`).join("") : `<div class="skeleton">Loading ${esc2(username)}…</div>`;
-      this.set(this.css(CSS47) + `<div class="wrap">${this._heroHtml()}${sections}</div>`);
+      this.set(this.css(CSS48) + `<div class="wrap">${this._heroHtml()}${sections}</div>`);
       if (this._loaded) {
         for (const s of MEMBER_SECTIONS) {
           const host = this.$(`[data-list="${s.type}"]`);

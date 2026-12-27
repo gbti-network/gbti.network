@@ -56,17 +56,13 @@ const brandMark = artBoxedMark({
         <svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-moon" /></svg>
         <svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-sun" /></svg>
       </button>
-      {/* sow-394 (owner's design, 2026-09-24): the way in to publishing for a signed-out reader. It went to the plans
-          on /membership/ (owner, 2026-09-24) until that page was unpublished on 2026-12-17 (owner: membership is no
-          longer sold), and now goes to the explainer at /submit-content/. The mono label with a
-          green dot is the owner's pick from ten versions on the design canvas (2026-09-24, "7. Mono label").
-          Hidden with Sign in once identity resolves (applyHeaderIdentity below), and shown only from 940px up:
-          the nav is centred with equal gaps and this button is 159px wide below 1080px, so the gaps are 39px at
-          940px, 29px at 920px and 19px at 900px (measured on the live header). Between 651px and 940px it is
-          simply absent; the end of every article and the footer still carry the link. At 650px and below it is
-          an item in the phone menu. */}
-      {/* 2026-12-17 (owner): membership is no longer sold, so the button goes to the page it is named for. */}
-      <a href="/submit-content/" class="head-submit" data-submit-cta><span class="head-submit-dot" aria-hidden="true"></span>Submit content</a>
+      {/* sow-510 (owner, 2026-12-27): the way in for somebody who made something. It shows to everybody who is NOT a
+          member, signed in or not; a member publishes without asking, so CSS hides it for them (html.is-gbti-member-active,
+          below). The mono label with a green dot is the owner's pick from ten versions on the design canvas (sow-394,
+          2026-09-24, "7. Mono label"). Shown only from 940px up: the nav is centred with equal gaps and this button is
+          about 160px wide, so below that the gaps close. At 650px and under it is an item in the phone menu, and between
+          the two the footer and the end of every article carry the link. */}
+      <a href="/submit-project/" class="head-submit" data-submit-cta><span class="head-submit-dot" aria-hidden="true"></span>Submit project</a>
       <a href="/login/" class="btn-gh" data-signin><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#ico-github" /></svg> Sign in</a>
       {/* SOW-186 C2: the site notification bell. Ships inert + hidden; upgrades (setClient + the element module)
           only for a signed-in WEBSITE member with a cookie session, then reveals itself. A visitor never sees it. */}
@@ -101,6 +97,9 @@ const brandMark = artBoxedMark({
               the left of this menu and its own panel already carries "See all notifications" and "Choose what
               arrives here", both landing on the same page.
               "Browse the co-op" went too; the Browse page itself was later removed (sow-502, 2026-11-29). */}
+          {/* sow-510: the account menu's copy of the Submit project button, for a signed-in account that is not a member. The
+              button itself shows for them only from 1000px up (see the styles). */}
+          <a class="hm-item hm-member hm-submit" role="menuitem" href="/submit-project/" hidden>Submit project</a>
           <a class="hm-item hm-member" role="menuitem" href="/workbench/" hidden>Workbench</a>
           <a class="hm-item hm-member" role="menuitem" href="/workbench/#tab=saved" hidden>Saved</a>
           {/* The href stays /account/: the page did not move, only what this menu calls it. */}
@@ -125,13 +124,14 @@ const brandMark = artBoxedMark({
           any standalone pages + Sign in; signed-in = the flat member list. Swapped by identity (script below). */}
       <div data-mnav-set="out">
         {SIGNED_OUT_NAV.map((i) => <a href={i.href}>{i.label}</a>)}
-        {/* sow-394: the phone home of the header's Submit content button, going where it goes (the Submit content
-            page since 2026-12-17). Inside the signed-out set, so the identity swap above removes it for a signed-in reader. */}
-        <a href="/submit-content/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit content</a>
+        {/* sow-510: the phone home of the header's Submit project button. In both sets, because a signed-in account that
+            is not a member may submit too; the same CSS rule hides it for a member. */}
+        <a href="/submit-project/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit project</a>
         <a href="/login/" class="m-join">Sign in / Join</a>
       </div>
       <div data-mnav-set="in" hidden>
         {SIGNED_IN_NAV.map((i) => <a href={i.href}>{i.label}</a>)}
+        <a href="/submit-project/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit project</a>
       </div>
     </div>
   </nav>
@@ -150,7 +150,7 @@ const brandMark = artBoxedMark({
   .head-mobile .m-join { color: var(--green-700); font-weight: 600; }
   .head-mobile .m-submit { display: flex; align-items: center; gap: 9px; color: var(--fg); font-weight: 600; }
   .head-mobile .m-submit svg { flex: none; }
-  /* sow-394: the Submit content button, the owner's "mono label": square and outlined like Sign in, with the
+  /* sow-394: the Submit project button, the owner's "mono label": square and outlined like Sign in, with the
      softer line colour, set in the mono uppercase the site uses for its section labels ("THE FEED") and led by
      the same green dot. The same height as Sign in at each size step. Transparent, so it takes the header's own
      background in either theme. Hidden by default and shown from 940px up (see the markup). */
@@ -162,6 +162,15 @@ const brandMark = artBoxedMark({
   .head-submit:hover, .head-submit:focus-visible { border-color: var(--fg); color: var(--fg); }
   @media (min-width: 940px) { .head-submit { display: inline-flex; } }
   @media (max-width: 1080px) { .head-submit { padding: 10.5px 13px; font-size: 12px; letter-spacing: .1em; } }
+  /* sow-510: signed in but not a member. Their header also carries the bell and the account chip, and its nav has one
+     more link, so the full button left 0 to 17px beside the nav at every width and ran 13px past the edge at 940px.
+     The button is the compact one, the chip is the avatar alone (which also stops a long name deciding the layout),
+     and below 1000px the account menu carries the link instead. */
+  :global(html.is-gbti-member) .head-submit { padding: 10.5px 13px; font-size: 12px; letter-spacing: .1em; }
+  :global(html.is-gbti-member:not(.is-gbti-member-active)) .head-me-name { display: none; }
+  @media (max-width: 999.98px) { :global(html.is-gbti-member) .head-submit { display: none; } }
+  /* A member has the WorkBench. Last, so it wins over the width rules above. */
+  :global(html.is-gbti-member-active) .head-submit, :global(html.is-gbti-member-active) .head-mobile .m-submit, :global(html.is-gbti-member-active) .hm-submit { display: none; }
   .head-mobile .m-group { display: block; padding: 11px 0 4px; font-family: var(--f-mono); font-size: 11px;
     letter-spacing: .12em; text-transform: uppercase; color: var(--fg-mute); }
   .head-mobile .m-sub { padding-left: 14px; }
@@ -226,7 +235,6 @@ import { isGithubLogin } from '../lib/github-login.mjs'; // sow-369: the hint is
   // chrome-extension:// directly. Avatars come from GitHub by login, with a brand fallback on error.
   const RANK = { member: 0, moderator: 1, admin: 2, superadmin: 3 };
   const signin = document.querySelector('[data-signin]');
-  const submitCta = document.querySelector<HTMLElement>('[data-submit-cta]'); // sow-394: leaves with Sign in
   const wrap = document.querySelector('[data-head-me-wrap]');
   const me = document.querySelector('[data-head-me]');
   const meAv = document.querySelector('[data-head-me-av]');
@@ -310,12 +318,10 @@ import { isGithubLogin } from '../lib/github-login.mjs'; // sow-369: the hint is
       if (socialQueueItem) socialQueueItem.hidden = !(eff.role === 'superadmin' && !!readCookie('gbti_csrf'));
       wrap.hidden = false;
       signin.style.display = 'none';
-      if (submitCta) submitCta.style.display = 'none';
     } else {
       closeMenu();
       wrap.hidden = true;
       signin.style.display = '';
-      if (submitCta) submitCta.style.display = ''; // back to the stylesheet, which shows it from 920px up
     }
   }
   meAv?.addEventListener('error', () => { if (meAv) meAv.src = '/brand/logo/mark-on-ink-bare.png'; });

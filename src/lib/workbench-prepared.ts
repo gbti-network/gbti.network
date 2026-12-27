@@ -23,6 +23,8 @@ type WorkerGet = (path: string) => Promise<any>;
 type WorkerPost = (path: string, body: unknown) => Promise<any>;
 
 export const PREPARED_ROUTE = '/membership/admin/prepared';
+/** sow-510: the queue of submitted projects. Same gate, same split: the list is what the admin tab checks for. */
+export const SUBMISSIONS_ROUTE = '/membership/admin/submissions';
 
 /** The fields a prepared save may carry, and nothing else. */
 export const PREPARED_SAVE_FIELDS = Object.freeze(['id', 'campaign', 'recipientName', 'message', 'suggestedNote', 'githubLogin', 'draft', 'stagedItem']);
@@ -45,10 +47,14 @@ export function preparedMethods({ workerGet, workerPost, isSuperadmin = false }:
     preparedImage(id: string, name: string) { return workerGet(`${PREPARED_ROUTE}?id=${q(id)}&image=${q(name)}`); },
     // Create (no id) or edit (id): { ok, created, changed, listing: <summary row>, code, link }.
     preparedSave(payload: any = {}) { return workerPost(PREPARED_ROUTE, preparedSaveBody(payload)); },
+    // sow-510: one submission with the editor's starting point, and the answer to it ('accept' | 'invite' | 'decline').
+    submissionGet(id: string) { return workerGet(`${SUBMISSIONS_ROUTE}?id=${q(id)}`); },
+    submissionDecide({ op, id, listingId, note }: any = {}) { return workerPost(SUBMISSIONS_ROUTE, { op, id, ...(listingId === undefined ? {} : { listingId }), ...(note === undefined ? {} : { note }) }); },
   };
   if (!isSuperadmin) return always;
   return {
     ...always,
+    submissionList() { return workerGet(SUBMISSIONS_ROUTE); }, // sow-510: { ok, submissions, unreadable }, newest first
     preparedList() { return workerGet(PREPARED_ROUTE); }, // { ok, listings: [<summary row>] }, newest first
     preparedRevoke(id: string) { return workerPost(PREPARED_ROUTE, { op: 'revoke', id }); },
     preparedResend(id: string, campaign?: string | null) { return workerPost(PREPARED_ROUTE, { op: 'resend', id, ...(campaign ? { campaign } : {}) }); },

@@ -8,6 +8,7 @@ import { membershipAdminMail } from './membership-admin-mail.mjs';
 import { membershipCouponUsage } from './membership-coupons-admin.mjs'; // SOW-119
 import { membershipInviteCreate, membershipInviteList, membershipInviteUpdate } from './membership-invites-admin.mjs'; // sow-231
 import { membershipPreparedGet, membershipPreparedPost } from './membership-prepared-admin.mjs'; // sow-427: prepared project listings (superadmin)
+import { membershipSubmissionsGet, membershipSubmissionsPost } from './project-submission.mjs'; // sow-510: the submissions queue (superadmin)
 import { preparedFinalizeHook } from './membership-claim.mjs'; // sow-427: finalize claims as the manager loads
 import { newsItemDecide, newsRemovedList } from './membership-admin-news.mjs'; // sow-338: superadmin news removal
 import { membershipAdminAiProbe } from './membership-admin-ai-probe.mjs'; // sow-493: one Workers AI call, raw reply shown (superadmin)
@@ -159,6 +160,17 @@ export async function handleAdminRoutes(request, env, ctx, { pathname, method })
     }
     if (method === 'POST') {
       const r = await membershipPreparedPost(request, env, { allowCookie: true });
+      return json(r.body, r.status, { ...cors, 'Cache-Control': 'no-store' });
+    }
+  }
+
+  // sow-510: projects makers submitted, and the answer to each. Same shape as the route above, and as private.
+  if (pathname === '/membership/admin/submissions') {
+    const cors = corsHeaders(request, env, { credentials: true });
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const fn = method === 'GET' ? membershipSubmissionsGet : method === 'POST' ? membershipSubmissionsPost : null;
+    if (fn) {
+      const r = await fn(request, env, { allowCookie: true });
       return json(r.body, r.status, { ...cors, 'Cache-Control': 'no-store' });
     }
   }
