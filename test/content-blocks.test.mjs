@@ -109,7 +109,7 @@ test('styles: 101 width classes and every class the HTML uses', () => {
 });
 
 test('catalogue: describes every fence the renderers know, with syntax and an example', () => {
-  const names = COMPONENTS.map((c) => c.name);
+  const names = COMPONENTS.flatMap((c) => [c.name, ...(c.aliases ?? [])]); // sow-516: a block with several names lists the others as aliases
   for (const f of KNOWN_FENCES) assert.ok(names.includes(f), `catalogue misses ${f}`);
   for (const d of DATA_BLOCKS) assert.ok(names.includes(d));
   for (const c of COMPONENTS) for (const k of ['name', 'purpose', 'syntax', 'example', 'renders']) assert.ok(c[k], `${c.name} lacks ${k}`);

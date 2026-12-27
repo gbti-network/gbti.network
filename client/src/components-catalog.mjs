@@ -173,6 +173,15 @@ export const COMPONENTS = Object.freeze([
     renders: 'Site, preview and reader: the lines in the Newsreader serif at full ink, set in from the text, quotes as written; large sets them a size up. Cross-posts: each line as a plain paragraph, quotes and all.',
   },
   {
+    name: 'contents',
+    aliases: ['toc', 'sections', 'chapters', 'jump', 'table-of-contents', 'in-this-article', 'on-this-page', 'jump-to'],
+    kind: 'fence',
+    purpose: 'A picture contents list near the top of an article: one tile per section, each a picture and the section name, linking to that section. Any of these names opens it: contents, toc, sections, chapters, jump, table-of-contents, in-this-article, on-this-page, jump-to. A word after the name picks the look: posters (the default; also poster, tall) is four tall tiles across with the name on a dark band; stills (also grid, wide, frames) is two across, the whole picture with the name and a second line under it; list (also menu, rows) is a small picture beside the name and second line. Each tile is a picture line, then the text of the heading it links to, written exactly as the heading is; the link is made for you. The text splits at its first colon: the part before is the name, the part after is the second line (stills and list only). Optional lines: label: replaces the word Contents above the tiles (once, anywhere in the block); crop: left or crop: right, inside a tile, picks which side of a wide picture a poster shows (center when absent). Start each further tile with a line holding ---.',
+    syntax: `${F}contents [posters|stills|list]\nlabel: <optional words above the tiles>\n![<alt text>](./images/<file>.webp)\n<the heading text this tile links to>\ncrop: <left|right, posters only, optional>\n---\n<the next tile>\n${F}`,
+    example: `${F}contents\n![The Osiris crew in close-up, rendered in photoreal CG](./images/osiris.webp)\nFinal Flight of the Osiris: photoreal CG\n---\n![A figure on a tiled roof before a full moon and a red sky](./images/program.webp)\nProgram: red sky and black grass\ncrop: right\n${F}\n\n## Final Flight of the Osiris: photoreal CG\n\nThe only short made entirely in CG.\n\n## Program: red sky and black grass\n\nA training fight in feudal Japan.`,
+    renders: 'Site, preview and reader: the tiles in the chosen look, each linking to its heading on the same page; on a phone posters and stills go two across and list one; on the site the pictures are resized like any article image. Cross-posts: the label in bold, then each section name linking to that section on the gbti.network article, with its second line after it.',
+  },
+  {
     name: 'captioned image',
     kind: 'markdown',
     purpose: 'An image with a caption under it: an image on its own line with the caption in quotes after the address. The caption is plain text, with no links, formatting, footnote markers or double quotes; cite a source in the paragraph above. The image layout words (see image layout) go after it in braces and apply to the image and caption together. Use the alt text to describe the picture and the caption to say why it is there.',

@@ -14,7 +14,8 @@
 //   - noteDoc and srcOf call noteAfterCommit and noteEditSource, so this module imports author-note.mjs itself
 //     rather than relying on the edit layer having loaded it first. Both modules import it statically: it is on
 //     the page from the start either way, and a dynamic import beside a static one only earns a build warning.
-import { initToc, initCarousel, slugifyHeading } from './pd-enhance.mjs';
+import { initToc, initCarousel } from './pd-enhance.mjs';
+import { stampHeadingIds } from '../../client/src/heading-slug.mjs'; // sow-516
 import { enhanceSortList } from './sort-list.mjs';
 import { enhanceAudioCards } from '../../client/src/audio-card.mjs'; // an ```audio card's play button and progress line
 import { balanceImageRows } from '../../client/src/content-row.mjs'; // sow-506: a ```row block's pictures share one height
@@ -485,12 +486,13 @@ async function renderPreview() {
     const nav = $('[data-pd-toc]');
     const list = $('[data-pv-toc]');
     if (!nav || !list || !bodyEl) return;
-    const taken = new Set<string>();
+    // sow-516: the ids are the site's own (heading-slug.mjs), stamped on every heading level in order as Astro
+    // numbers them, so a picture contents tile and the rail land on the same heading here as on the live page.
+    for (const el of Array.from(bodyEl.querySelectorAll('h1, h2, h3, h4, h5, h6'))) el.removeAttribute('id');
+    stampHeadingIds(bodyEl);
     const headings = Array.from(bodyEl.querySelectorAll('h2')).map((el) => {
       const text = (el.textContent || '').trim();
-      const s = slugifyHeading(text, taken);
-      el.id = s;
-      return { depth: 2, slug: s, text };
+      return { depth: 2, slug: el.id, text };
     });
     // A type whose published page has no Contents rail must not grow one here. The headings above are
     // still stamped with ids, so in-body anchors keep working; only the rail is withheld.

@@ -13,8 +13,9 @@ import { renderRow, rowToMarkdown, rowWarnings, rowCss } from './content-row.mjs
 import { renderBars, barsToMarkdown, barsWarnings, barsCss } from './content-bars.mjs'; // sow-504: ```bars
 import { renderFootnotes, footnotesToMarkdown, footnotesWarnings } from './content-footnotes.mjs'; // sow-513: ```footnotes
 import { renderDialog, dialogToMarkdown, dialogWarnings } from './content-dialog.mjs'; // sow-514: ```dialog
+import { CONTENTS_NAMES, isContentsName, renderContents, contentsToMarkdown, contentsWarnings, contentsCss } from './content-contents.mjs'; // sow-516: the picture contents block
 
-export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars', 'row', 'footnotes', 'dialog']; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504; row: sow-506; footnotes: sow-513; dialog: sow-514
+export const DATA_BLOCKS = ['tags', 'bar', 'facts', 'button', 'stats', 'reveal', 'audio', 'faq', 'cards', 'bars', 'row', 'footnotes', 'dialog', ...CONTENTS_NAMES]; // stats: option A, picked 2026-10-13; reveal: sow-455; audio: 2026-10-26; faq: sow-495; cards: sow-497; bars: sow-504; row: sow-506; footnotes: sow-513; dialog: sow-514
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lines = (body) => String(body ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -391,6 +392,7 @@ export function renderDataBlock(name, body, meta = '', opts = {}) {
   if (name === 'bars') return renderBars(body);
   if (name === 'footnotes') return renderFootnotes(body);
   if (name === 'dialog') return renderDialog(body, meta);
+  if (isContentsName(name)) return renderContents(body, meta); // sow-516: every name the block answers to
   if (name === 'tags') {
     const { tags } = parseTags(body);
     if (!tags.length) return null;
@@ -448,6 +450,7 @@ export function dataBlockToMarkdown(name, body, meta = '', opts = {}) {
   if (name === 'bars') return barsToMarkdown(body); // the caption, every row with its number, the note
   if (name === 'footnotes') return footnotesToMarkdown(body); // the heading in bold, then each note
   if (name === 'dialog') return dialogToMarkdown(body); // each spoken line as a plain paragraph
+  if (isContentsName(name)) return contentsToMarkdown(body, meta, opts); // each section linking back to it on opts.articleUrl
   if (name === 'tags') return parseTags(body).tags.map((t) => `_${t}_`).join(' · ');
   if (name === 'bar') {
     const b = parseBar(body);
@@ -493,7 +496,7 @@ export function checkComponentBlocks(md) {
   const out = [];
   const src = String(md ?? '').split('\n');
   for (let i = 0; i < src.length; i++) {
-    const open = src[i].match(/^```(\w+)(?:[ \t]+(.*))?$/);
+    const open = src[i].match(/^```([\w-]+)(?:[ \t]+(.*))?$/); // sow-516: a block name may be hyphenated (table-of-contents)
     if (!open) continue;
     const name = open[1];
     const meta = (open[2] || '').trim();
@@ -578,6 +581,7 @@ export function checkComponentBlocks(md) {
     if (name === 'bars') for (const m of barsWarnings(text, meta)) warn(m);
     if (name === 'footnotes') for (const m of footnotesWarnings(text, meta, { rest: src.slice(j + 1).join('\n'), whole: md })) warn(m);
     if (name === 'dialog') for (const m of dialogWarnings(text, meta)) warn(m);
+    if (isContentsName(name)) for (const m of contentsWarnings(text, meta, { whole: md })) warn(m);
     i = j;
   }
   return out;
@@ -723,5 +727,6 @@ ${s} .gbti-audio-row .gbti-audio-link{flex-basis:100%;margin-left:0}
 ${s} .gbti-dialog p{padding-left:22px;font-size:18px}
 ${s} .gbti-dialog-large p{font-size:21px}
 }
-${barWidthCss(s)}`;
+${barWidthCss(s)}
+${contentsCss(s, t)}`; // sow-516: last, with its own phone block, so no earlier rule moves
 }

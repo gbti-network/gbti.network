@@ -9,7 +9,8 @@ import { bareTweetLine } from '../../client/src/tweet-embed.mjs'; // sow-261: a 
 import { splitImageSuffix, imageLayoutClasses } from '../../client/src/image-attrs.mjs'; // ![a](b){full} -> class="img-full"
 import { splitListSuffix, listStyleClass } from '../../client/src/list-attrs.mjs';
 import { DATA_BLOCKS, renderDataBlock, sortListPlaceholder, audioBaseFor, parseFaq, faqItemOpen, FAQ_OPEN, FAQ_ITEM_CLOSE, FAQ_CLOSE } from '../../client/src/content-blocks.mjs';
-import { parseCards, cardsOpen, cardOpen, cardClose, cardBodyHtml, CARD_MEDIA_OPEN, CARD_MEDIA_CLOSE, CARDS_CLOSE } from '../../client/src/content-cards.mjs'; // sow-497 // sow-453: tags, bar, facts, button      // - a {square} -> <ul class="list-square"> (sow-322)
+import { parseCards, cardsOpen, cardOpen, cardClose, cardBodyHtml, CARD_MEDIA_OPEN, CARD_MEDIA_CLOSE, CARDS_CLOSE } from '../../client/src/content-cards.mjs';
+import { isContentsName, parseContents, contentsOpen, tileOpen, tileText, TILE_CLOSE, CONTENTS_MEDIA_OPEN, CONTENTS_MEDIA_CLOSE, CONTENTS_CLOSE } from '../../client/src/content-contents.mjs'; // sow-516 // sow-497 // sow-453: tags, bar, facts, button      // - a {square} -> <ul class="list-square"> (sow-322)
 import { parseRow, ROW_MAX, ROW_OPEN, ROW_ITEM_OPEN, ROW_ITEM_CLOSE, rowClose } from '../../client/src/content-row.mjs'; // sow-506: ```row
 
 const CALLOUT_VARIANTS = ['info', 'note', 'warning', 'tip'];
@@ -254,6 +255,27 @@ function cardsNodes(value, meta) {
   return out;
 }
 
+// sow-516: the picture contents block, built like cards: raw HTML around a REAL image node per tile, so each picture is
+// resized and served from /_astro/ like any body image. The tiles link to the ids Astro gives the headings afterwards.
+function contentsNodes(value, meta) {
+  const p = parseContents(value, meta);
+  const tiles = p.tiles.filter((t) => t.text);
+  if (!tiles.length) return null;
+  const out = [];
+  let html = contentsOpen(p);
+  for (const t of tiles) {
+    html += tileOpen(t);
+    if (t.image) {
+      out.push({ type: 'html', value: html + CONTENTS_MEDIA_OPEN });
+      out.push({ type: 'image', url: t.image.src, alt: t.image.alt, title: null });
+      html = CONTENTS_MEDIA_CLOSE;
+    }
+    html += tileText(t) + TILE_CLOSE;
+  }
+  out.push({ type: 'html', value: html + CONTENTS_CLOSE });
+  return out;
+}
+
 // sow-506: a ```row block, built like cards: raw HTML around a REAL image node per item, so each picture is resized and
 // served from /_astro/ with its width and height (which balanceImageRows reads to give the pictures one height).
 function rowNodes(value) {
@@ -297,6 +319,10 @@ export function remarkContentBlocks() {
         }
         if (n && n.type === 'code' && n.lang === 'cards') {
           const rep = cardsNodes(n.value, n.meta);
+          if (rep) { node.children.splice(i, 1, ...rep); i += rep.length - 1; continue; }
+        }
+        if (n && n.type === 'code' && isContentsName(n.lang)) {
+          const rep = contentsNodes(n.value, n.meta);
           if (rep) { node.children.splice(i, 1, ...rep); i += rep.length - 1; continue; }
         }
         if (n && n.type === 'code' && n.lang === 'row') {

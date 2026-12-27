@@ -58,12 +58,22 @@ export function parsePublishedFile(rawFileText) {
   return { ok: true, fm, body: text.slice(m[0].length) };
 }
 
+/** sow-516: the item's public address as a full https URL with no fragment, or null. */
+export function articleUrlFor(item) {
+  const u = String(item?.url ?? '').trim().replace(/#.*$/, '');
+  if (/^https:\/\/[^\s<>"']+$/i.test(u)) return u;
+  if (/^\/(?!\/)[^\s<>"']*$/.test(u)) return `https://gbti.network${u}`;
+  return null;
+}
+
 /** sow-452: site-only fences (```directory, a sortable list) mean nothing on dev.to or Hashnode, where they would
  *  show as a code block. Drop them; the entries after them read in their source order. */
 export function stripSiteOnlyFences(body, item = null) {
   // sow-483: an uploaded recording (`./audio/<file>`) links to the route serving it, which needs the item.
   const audioBase = item ? audioBaseFor(contentPathFor(item)) : null;
-  return dataBlocksToMarkdown(embedFencesToLinks(String(body)), { audioBase }).replace(/^```directory[^\n]*\n[\s\S]*?^```[ \t]*\n?/gm, '').replace(/\n{3,}/g, '\n\n');
+  // sow-516: a picture contents block links each section back to it on the gbti.network article.
+  const articleUrl = articleUrlFor(item);
+  return dataBlocksToMarkdown(embedFencesToLinks(String(body)), { audioBase, articleUrl }).replace(/^```directory[^\n]*\n[\s\S]*?^```[ \t]*\n?/gm, '').replace(/\n{3,}/g, '\n\n');
 }
 
 /** sow-453: ```tags, ```bar, ```facts and ```button as plain markdown (an italic line, a bold figure, a list, a link).

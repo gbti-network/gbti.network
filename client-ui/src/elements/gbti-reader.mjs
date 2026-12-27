@@ -22,6 +22,7 @@ import { maskedPathOf, displayUrlOf, loadPartnerLinks } from '../../../client/sr
 import { imageLayoutProseCss } from '../image-layout-ui.mjs'; // {full} / {left wrap} image layout classes
 import { dataBlocksCss } from '../../../client/src/content-blocks.mjs';
 import { enhanceAudioCards } from '../../../client/src/audio-card.mjs'; // an ```audio card's play button and progress line // sow-453: tags, bar, facts, button
+import { stampHeadingIds } from '../../../client/src/heading-slug.mjs'; // sow-516: the site's heading ids, so a picture contents tile lands on its section
 import { balanceImageRows } from '../../../client/src/content-row.mjs'; // sow-506: a ```row block's pictures share one height
 import { listStyleProseCss } from '../list-style-ui.mjs'; // sow-322: {square} / {lower-alpha} list marker styles
 import { resolveAsset, resolveMarkdownAssets } from '../assets.mjs';
@@ -687,7 +688,7 @@ class GbtiReader extends GbtiElement {
     if (proj) wireProjectView(this.root, proj);
     // An inline style, not [hidden]: the cover's own display rule outranks [hidden] inside a shadow root.
     if (tweet) wireTweets(this.root, { onReady: () => { const c = this.$('img.cover'); if (c) c.style.display = 'none'; } });
-    if (resolved) { this._enhanceCode(); enhanceAudioCards(this.root); balanceImageRows(this.root); this._wireFollow(it); this._wireCopyAll(); this._wireFootnotes(); if (this._skill) wireSkillPage(this.root); }
+    if (resolved) { this._enhanceCode(); enhanceAudioCards(this.root); balanceImageRows(this.root); this._wireFollow(it); this._wireCopyAll(); stampHeadingIds(this.$('.body')); this._wireFootnotes(); if (this._skill) wireSkillPage(this.root); }
   }
 
   // GFM footnote anchors live inside this shadow root, where the browser's own fragment navigation cannot
