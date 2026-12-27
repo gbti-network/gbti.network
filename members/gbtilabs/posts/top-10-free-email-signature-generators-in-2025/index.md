@@ -377,4 +377,4 @@ Follow us for more content like this.
 - [LinkedIn](https://www.linkedin.com/company/gbti-network/posts/)
 - [YouTube](https://www.youtube.com/channel/UCh4FjB6r4oWQW-QFiwqv-UA)
 - [Dev.to](https://dev.to/gbti)
-- [Blog](https://gbti.network/membership)
+- [Blog](https://gbti.network/articles/)

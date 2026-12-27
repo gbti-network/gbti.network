@@ -57,6 +57,6 @@ Really simple stuff! We hope a lot of developers use this tool in their project.
 
 Install it from the [VS Code marketplace](https://marketplace.visualstudio.com/items?itemName=GBTI.snapshots-for-ai) or [Open VSX Registry](https://open-vsx.org/extension/GBTI/snapshots-for-ai) and start engineering code context for your LLM interactions. The extension is completely free, and your support through sponsorship helps us continue developing tools that make developers’ lives easier.
 
-## Join our membership community for opportunities
+## Follow the GBTI Network
 
-We’re thrilled to announce that the GBTI Network is now accepting new members! Visit our [membership page](https://gbti.network/membership/) to learn more about the benefits and application process.
+You can follow what the GBTI Network publishes with a [free account](https://gbti.network/login/).

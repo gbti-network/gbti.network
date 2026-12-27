@@ -2202,6 +2202,6 @@ https://www.youtube.com/@elliottrichmondwp?sub_confirmation=1
 
 The GBTI Network offers publishing and networking opportunities to content creators and product developers across the internet. We publish a digest of all weekly member-submitted content every Tuesday. The email digest is 100% free to subscribe to.
 
-If you are looking for a private community of individuals who enjoy keeping each other informed, please check out our [membership](https://gbti.network/membership) options.
+If you would like to follow the people who publish here, please [create a free account](https://gbti.network/login/).
 
 We also provide a powerful and informative <a href="https://chromewebstore.google.com/detail/gbti-network-extension/iffjdmifgnjgkdjoodapjciddibmifka" rel="noopener" target="_blank">Chrome extension</a> that's worth taking a look at.

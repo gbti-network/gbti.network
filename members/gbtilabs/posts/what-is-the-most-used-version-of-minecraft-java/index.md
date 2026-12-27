@@ -173,7 +173,7 @@ label: See the plugin
 
 ## Thanks for reading!
 
-The GBTI Network offers publishing and networking opportunities to content creators and product developers across the internet. Every Tuesday we send a free digest of the week's member-submitted content. If you are looking for a private community of people who keep each other informed, see our [membership](https://gbti.network/membership/) options. We also make a [Chrome extension](https://gbti.network/extension/) for following the network from your browser.
+The GBTI Network offers publishing and networking opportunities to content creators and product developers across the internet. Every Tuesday we send a free digest of the week's member-submitted content. To follow the people who publish here, [create a free account](https://gbti.network/login/). We also make a [Chrome extension](https://gbti.network/extension/) for following the network from your browser.
 
 [^1]: [bStats global charts](https://bstats.org/global/bukkit): bStats collects usage statistics from Minecraft servers, and its charts give the share of servers on each Minecraft version, server software and Java runtime, read several times a day from 17 October 2026 to 24 October 2026.
 

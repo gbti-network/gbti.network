@@ -63,4 +63,4 @@ Thanks for paying attention!
 
 ![](./images/tobi-or-mardara-naruto.webp)
 
-_Consider becoming a [network member](https://gbti.network/membership) for access to more private resources, members only content, premium plugins, assets, and more._
+_Create a [free account](https://gbti.network/login/) to save what you find here and follow the people who publish it._

@@ -245,7 +245,7 @@ Please use the button below to access our example super secret passphrase MCP se
 
 If you do download or fork the repo, please consider giving it a ⭐ on GitHub to let me know you appreciated the share.
 
-Also, if you like this article, please consider supporting the [GBTI Network](https://gbti.network/) directly by [joining our professional network](https://gbti.network/membership/).
+Also, if you like this article, please consider supporting the [GBTI Network](https://gbti.network/) by [creating a free account](https://gbti.network/login/).
 
 —
 

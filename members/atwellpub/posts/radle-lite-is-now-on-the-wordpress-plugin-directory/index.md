@@ -21,7 +21,7 @@ Wow, I am so excited to finally see the release of a limited feature version of 
 
 > [Radle Lite](https://wordpress.org/plugins/radle-lite/)
 
-[Radle](https://gbti.network/projects/radle/) has been the first WordPress plugin that I have published exclusively for the [GBTI Network](https://gbti.network/membership/). After some time, a lite version has finally been prepared and published under the [GBTI WordPress profile](https://profiles.wordpress.org/gbti/) on the [WordPress plugin directory](https://wordpress.org/plugins/). At the time it shipped with almost all features the full version had, minus a few bells and whistles like advanced comment sorting, caching controls, user badges and thread level controls. Those remaining features have since been folded in, so the free plugin now carries the complete feature set.
+[Radle](https://gbti.network/projects/radle/) has been the first WordPress plugin that I have published exclusively for the [GBTI Network](https://gbti.network/). After some time, a lite version has finally been prepared and published under the [GBTI WordPress profile](https://profiles.wordpress.org/gbti/) on the [WordPress plugin directory](https://wordpress.org/plugins/). At the time it shipped with almost all features the full version had, minus a few bells and whistles like advanced comment sorting, caching controls, user badges and thread level controls. Those remaining features have since been folded in, so the free plugin now carries the complete feature set.
 
 Radle’s functionality has helped this website to offload discussion to our [Reddit subredit](https://www.reddit.com/r/GBTI_network/), rather than relying on the traditional WordPress comments system. This integration also helps expand the reach of content, offering our readers potentially more familiar way to keep track of news and new content all the while hoping to encourage discussion through the familiarity of the Reddit platform.
 
@@ -67,6 +67,6 @@ Radle now represents the quality of product that this shop can make and ship and
 
 Alone, I plan to publish at least 1 more small-to-medium sized WordPress plugin this year, and if things go well, I’ll also publish a larger one that I have been working on for quite some time. Also do not forget that the GBTI Network is developing into a co-op profit-share model where its members will have a chance to give back and earn distributions for participation. In reality, the co-op is our best product in development. We will see and I am looking forward to the future.  
   
-For now, we’ll continue to provide our best work for [GBTI Network Members](https://gbti.network/membership/), and where it makes sense we will release that work free on the WordPress plugin directory, as we have now done with Radle in full.  
+For now, we’ll continue to provide our best work for [GBTI Network Members](https://gbti.network/members/), and where it makes sense we will release that work free on the WordPress plugin directory, as we have now done with Radle in full.  
   
 Thanks for reading.

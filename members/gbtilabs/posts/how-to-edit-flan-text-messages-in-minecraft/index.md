@@ -149,7 +149,7 @@ If you are not using an English translation, consider creating datapacks for oth
 
 ## Looking for a new SMP?
 
-If you made it this far, we would love to invite you to our members only Minecraft SMP! Come play with other programmers and product developers on our anarchy server today. [Click here](https://gbti.network/membership) to become a network member.
+If you made it this far, we would love to invite you to our members only Minecraft SMP! Come play with other programmers and product developers on our anarchy server today. Members can connect through the [welcome steps](https://gbti.network/welcome/).
 
 Our SMP is family friendly and a great place to meet people and plan your next adventure. We hope to see you there!
 
@@ -161,4 +161,4 @@ Also check out our [Traveler’s Series Mods](https://modrinth.com/collection/At
 
 Our network connects Minecraft server administrators with [talented Minecraft developers](https://gbti.network/hire/minecraft-developers/).
 
-Join [our network](https://gbti.network/membership) for help with your next big project. 🙏 Thanks for reading!
+Join [our network](https://gbti.network/login/) with a free account. 🙏 Thanks for reading!

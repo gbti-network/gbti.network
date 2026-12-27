@@ -61,4 +61,4 @@ Anyone can enjoy the [Advanced Taxonomy Manager](https://gbti.network/projects/b
 
 > [Advanced Taxonomy Manager on WordPress.org](https://wordpress.org/plugins/better-category-manager/)
 
-Thanks for reading and paying attention! Please consider becoming a [network member](https://gbti.network/membership) to support our work!
+Thanks for reading and paying attention! Please consider [creating a free account](https://gbti.network/login/) to follow our work!
