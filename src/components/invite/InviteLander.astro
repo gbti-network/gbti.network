@@ -12,9 +12,11 @@
 // interpolates the tier label but leaves a superlative about the tier hardcoded, so any such sentence
 // belongs in a page's campaign data, never here.
 //
-// The SOW-119 mechanics under the skin, per the 2026-07-18 QA feedback: NO secret token links. A shared link
-// carries a plain visible ?coupon=<CODE>, which prefills the coupon; with no parameter the field is
-// hand-editable. The CTA is the same Turnstile-gated /signup/start flow as /membership/, plus the coupon.
+// ONE LINK, ONE PERSON (sow-510, owner 2026-12-28). A link carries its invitation as ?coupon=<CODE>, and the page asks the
+// Worker whether it can still be accepted BEFORE offering a sign-in. Shared codes closed on 2026-12-29 and people still hold
+// them, so an old link gets a page that says so, with a way forward, instead of a sign-in that makes a free account and
+// looks as if it worked. With no code in the link the field is typed by hand and checked on the press. The sign-in is the
+// Turnstile-gated /signup/start, carrying the code.
 //
 // Two claim-card styles are kept, because two designs shipped: `classic` (the chip with an applied badge, the
 // original design) and `panel` (the sow-230 design: the applied panel that replaces the entry, a tier line
@@ -31,6 +33,7 @@ import { REF_COOKIE, REF_VIA_COOKIE } from '../../lib/referral';
 import { TOUCH_CAPTURE_ENABLED, TOUCH_SID_COOKIE } from '../../lib/touch.mjs';
 import { TURNSTILE_SITE_KEY, SIGNUP_BASE } from '../../lib/membership';
 import { markSvg } from '../../../scripts/lib/brand-mark.mjs';
+import { CLOSED_INVITE } from '../../lib/invite-claim-core.mjs';
 
 export interface Benefit { label: string; description?: string }
 export interface Props {
@@ -100,7 +103,18 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
 
     <!-- ================= HERO ================= -->
     <div class="ci-hero">
-      <div class="ci-hero-in">
+      <!-- sow-510: what somebody holding a link that has closed sees instead of the offer. -->
+      <div class="ci-hero-in ci-closed" data-invite-closed hidden>
+        <div>
+          <h1>{CLOSED_INVITE.heading}</h1>
+          <p class="lead">{CLOSED_INVITE.message} {CLOSED_INVITE.maker}</p>
+          <div class="ci-cta-row">
+            <a href="/submit-project/" class="btn-primary">Submit your project</a>
+            <a href="/login/" class="btn-ghost">I already joined, sign in</a>
+          </div>
+        </div>
+      </div>
+      <div class="ci-hero-in" data-invite-offer>
         <div>
           <div class="ci-h1-row">
             <span class="ci-h1-mark" aria-hidden="true" set:html={headMark}></span>
@@ -123,7 +137,7 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
             <div class="ci-meta">{hero.meta.map((m) => <span>{m}</span>)}</div>
           )}
         </div>
-        <!-- STICKY on desktop: the claim card is the only place the coupon is confirmed, so it stays on screen
+        <!-- STICKY on desktop: the claim card is the only place the invitation is confirmed, so it stays on screen
              while the reader scrolls. Below the hero breakpoint the grid is one column and sticky is dropped. -->
         <div id="claim" class="ci-claim">
           <!-- sow-442: shown to someone who pressed the button, went to GitHub and came back without finishing. -->
@@ -131,7 +145,7 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
             <svg class="ci-back-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
             <div>
               <div class="ci-back-h">Welcome back</div>
-              <p class="ci-back-b">You left GitHub before it finished. <span data-claim-back-coupon>Your coupon is still applied, so press</span><span data-claim-back-plain hidden>Press</span> the button again whenever you are ready.</p>
+              <p class="ci-back-b">You left GitHub before it finished. <span data-claim-back-coupon>Your invitation is still applied, so press</span><span data-claim-back-plain hidden>Press</span> the button again whenever you are ready.</p>
             </div>
           </div>
           {panel && (
@@ -148,28 +162,29 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
                    field otherwise, because a visitor on a bare link must still be able to type a code. -->
               <div class="ci-applied" data-coupon-applied hidden>
                 <div class="ci-applied-body">
-                  <div class="ci-applied-label">Coupon applied</div>
+                  <div class="ci-applied-label">Invitation applied</div>
                   <div class="ci-applied-code" data-coupon-code></div>
                 </div>
                 <span class="ci-applied-tick" aria-hidden="true">&#10003;</span>
               </div>
               <div class="ci-entry" data-coupon-entry>
-                <div class="ci-coupon-label">Coupon</div>
+                <div class="ci-coupon-label">Your invitation</div>
                 <div class="ci-chip" data-coupon-chip>
-                  <input id="ci-coupon" type="text" autocomplete="off" spellcheck="false" placeholder="Enter your coupon code" aria-label="Coupon code" />
+                  <input id="ci-coupon" type="text" autocomplete="off" spellcheck="false" placeholder="Enter the code from your invitation" aria-label="Invitation code" />
                 </div>
               </div>
             </Fragment>
           ) : (
             <Fragment>
               <div class="ci-rule"></div>
-              <div class="ci-coupon-label">Coupon</div>
+              <div class="ci-coupon-label">Your invitation</div>
               <div class="ci-chip" data-coupon-chip>
-                <input id="ci-coupon" type="text" autocomplete="off" spellcheck="false" placeholder="Enter your coupon code" aria-label="Coupon code" />
+                <input id="ci-coupon" type="text" autocomplete="off" spellcheck="false" placeholder="Enter the code from your invitation" aria-label="Invitation code" />
                 <span class="applied" data-coupon-applied hidden>&#10003; applied</span>
               </div>
             </Fragment>
           )}
+          <p class="ci-code-note" data-code-note role="status" hidden></p>
           <div class="signup-cta">
             <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-callback="gbtiTurnstileOk" data-expired-callback="gbtiTurnstileReset" data-error-callback="gbtiTurnstileFail" data-theme="auto"></div>
             <button id="signup-go" type="button" class="btn-primary btn-claim" disabled>
@@ -251,9 +266,8 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
 
 <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script define:vars={{ signupBase: SIGNUP_BASE, refCookie: REF_COOKIE, viaCookie: REF_VIA_COOKIE, sidCookie: TOUCH_SID_COOKIE, touchEnabled: TOUCH_CAPTURE_ENABLED }}>
-  // The SOW-119 mechanics under the design skin, for BOTH claim styles: a visible ?coupon=CODE prefills the
-  // field; the classic chip shows an applied badge while the value matches, the panel style swaps the entry
-  // for the applied panel. The CTA is the same Turnstile-gated /signup/start navigation as /membership/.
+  // For BOTH claim styles: ?coupon=CODE prefills the field once the Worker says it is open; the classic chip shows an
+  // applied badge while the value matches, the panel style swaps the entry for the applied panel.
   (function () {
     function cookie(name) {
       var c = document.cookie.split('; ').find(function (x) { return x.indexOf(name + '=') === 0; });
@@ -268,12 +282,40 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
     var closeEcho = document.querySelector('[data-coupon-echo]');
     var shared = (new URLSearchParams(location.search).get('coupon') || '').trim().toUpperCase();
     var hasShared = Boolean(shared) && /^[A-Z0-9]{3,32}$/.test(shared);
+    // 'open', 'closed', or 'unknown' when there is no answer to trust (a limit, an outage, five seconds of silence). The same
+    // question src/lib/invite-claim-core.mjs asks for the article dialog; this script is inline, so it asks for itself.
+    var asked = {};
+    function stateOf(code) {
+      code = String(code || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{3,32}$/.test(code)) return Promise.resolve('closed');
+      if (!asked[code]) {
+        asked[code] = Promise.race([
+          fetch(signupBase + '/invite/state?code=' + encodeURIComponent(code), { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (b) { return b && b.ok === true && typeof b.open === 'boolean' ? (b.open ? 'open' : 'closed') : 'unknown'; })
+            .catch(function () { return 'unknown'; }),
+          new Promise(function (done) { setTimeout(function () { done('unknown'); }, 5000); }),
+        ]).then(function (s) { if (s === 'unknown') delete asked[code]; return s; });
+      }
+      return asked[code];
+    }
+    var codeNote = document.querySelector('[data-code-note]');
+    function say(text) { if (codeNote) { codeNote.textContent = text; codeNote.hidden = !text; } }
     function syncApplied() {
       var match = hasShared && input && input.value.trim().toUpperCase() === shared;
       if (chip) chip.classList.toggle('locked', Boolean(match));
       if (applied && !appliedCode) applied.hidden = !match; // the classic badge follows the field
     }
-    if (hasShared && input) {
+    // The link has closed: the offer, everything that repeats it and every link to it give way to the page that says so.
+    function showClosed() {
+      var root = document.querySelector('.ci');
+      if (root) root.classList.add('is-closed');
+      document.querySelectorAll('[data-invite-offer]').forEach(function (el) { el.hidden = true; });
+      var panel = document.querySelector('[data-invite-closed]');
+      if (panel) panel.hidden = false;
+    }
+    function applyShared() {
+      if (!input) return;
       input.value = shared;
       if (appliedCode) {
         appliedCode.textContent = shared;
@@ -285,6 +327,14 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
       }
       if (closeEcho) closeEcho.textContent = shared;
       if (closeWrap) closeWrap.hidden = false;
+    }
+    if (hasShared && input) {
+      if (entry) entry.hidden = true; // the link brought a code, so nobody has to type one while it is checked
+      say('Checking your invitation.');
+      stateOf(shared).then(function (s) {
+        say('');
+        if (s === 'closed') showClosed(); else applyShared();
+      });
     }
 
     var btn = document.getElementById('signup-go');
@@ -369,7 +419,22 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
     // same tap, so a second tap while the phone is still navigating, or Back and another tap, can never send a
     // redeemed token to /signup/start again (2026-09-15: a colleague's first tap was accepted and the next two,
     // seconds later, carried the same token and read as a broken signup). The sign-in page already did this.
+    //
+    // sow-510: and only for a code that can still be accepted, because without one this press makes a free account.
+    var checking = false;
     if (btn) btn.addEventListener('click', function () {
+      var typed = input && input.value ? input.value.trim() : '';
+      if (!typed) { say('Enter the code from your invitation first.'); if (input) input.focus(); return; }
+      if (checking || !btn.dataset.token) return;
+      checking = true;
+      stateOf(typed).then(function (s) {
+        checking = false;
+        if (s === 'closed') { say('That code is not an open invitation. Check it, or ask the person who sent it for a new one.'); return; }
+        say('');
+        claim();
+      });
+    });
+    function claim() {
       var token = btn.dataset.token;
       if (!token) return;
       window.gbtiTurnstileReset();
@@ -382,7 +447,7 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
       var via = cookie(viaCookie); if (via) u.searchParams.set('via', via);
       if (touchEnabled) { var sid = cookie(sidCookie); if (sid) u.searchParams.set('sid', sid); }
       window.location.href = u.toString();
-    });
+    }
     // Back/forward cache restores this page whole: enabled button, stale token, and no expiry callback (the page
     // was frozen, not running), so the normal way back from GitHub would replay a spent token. Force a fresh check.
     window.addEventListener('pageshow', function (e) {
@@ -507,6 +572,13 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
   .ci .ci-hero { background: var(--ci-hero); border-bottom: 1px solid var(--ci-navline); }
   .ci .ci-hero-in { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: 1fr 400px; gap: 56px; padding: 72px 40px 76px; }
   @media (max-width: 960px) { .ci .ci-hero-in { grid-template-columns: minmax(0, 1fr); padding: 48px 24px 56px; } }
+  .ci [data-invite-offer][hidden], .ci .ci-closed[hidden] { display: none; }
+  .ci .ci-closed { grid-template-columns: minmax(0, 1fr); }
+  .ci .ci-closed h1 { max-width: 16ch; }
+  .ci .ci-closed .lead { max-width: 56ch; }
+  /* Everything below the hero that repeats the offer: the FAQ about the invite, the closing band, the nav button. */
+  .ci.is-closed .ci-faq, .ci.is-closed .ci-close, .ci.is-closed a[href="#claim"], .ci.is-closed a[href="#faq"] { display: none; }
+  .ci .ci-code-note { margin: 14px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ci-mute2); }
   .ci .ci-hero h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(40px, 6vw, 64px); line-height: 1.02; letter-spacing: -0.02em; color: var(--ci-fg); margin: 0 0 24px; text-wrap: balance; }
   /* The cup beside the headline: two line heights tall and level with the first line, so on a phone, where the
      headline runs to three or four lines, it still stops at two (pick B, 2026-12-16). Sized off the h1's own font
@@ -523,7 +595,7 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
   .ci .ci-meta { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--ci-line); }
   .ci .ci-meta span { color: var(--ci-mute); font-size: 13.5px; font-family: var(--f-mono); }
 
-  /* STICKY: the claim card is the only place the coupon is confirmed. `align-self: start` is what lets
+  /* STICKY: the claim card is the only place the invitation is confirmed. `align-self: start` is what lets
      position:sticky work inside the grid; below the breakpoint the grid is one column and sticky is dropped. */
   .ci .ci-claim { background: var(--ci-panel); border: 1px solid var(--ci-line); border-radius: 7px; padding: 28px 26px; align-self: start; position: sticky; top: 88px; }
   @media (max-width: 960px) { .ci .ci-claim { position: static; } }

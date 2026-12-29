@@ -140,12 +140,10 @@ test('6: this account\'s own pending claim is publishing', () => {
     'publishing is reported whatever the membership says meanwhile');
 });
 
-test('7 (amendment 6): a not-paying account is offered redeem ONLY when a redemption would grant a year', () => {
-  const free = { status: 'none', source: 'stripe' };
+test('7 (amendment 6): an account that is not a member is offered redeem ONLY when signing in would make it one', () => {
+  const free = { status: 'none', source: 'none' };
   assert.equal(decide({ effective: free, yearRefusal: null }), CLAIM_STATE.redeem);
-  assert.equal(decide({ effective: free, yearRefusal: 'grant_expired' }), CLAIM_STATE.year_used, 'owner decision 5: told the year is used');
-  assert.equal(decide({ effective: free, yearRefusal: 'locked' }), CLAIM_STATE.year_used, 'used before an erasure is still used');
-  for (const reason of ['cap_reached', 'not_redeemable', 'grant_corrupt', 'no_terms', 'unreadable', 'grant_active', 'bound_elsewhere']) {
+  for (const reason of ['not_redeemable', 'unreadable', 'grant_active', 'bound_elsewhere', 'anything else']) {
     assert.equal(decide({ effective: free, yearRefusal: reason }), CLAIM_STATE.year_unavailable, reason);
   }
   assert.equal(decide({ effective: free, yearRefusal: undefined }), CLAIM_STATE.year_unavailable, 'a caller that did not ask is never told redeem');
@@ -153,7 +151,7 @@ test('7 (amendment 6): a not-paying account is offered redeem ONLY when a redemp
     CLAIM_STATE.year_unavailable, 'a link this account already redeemed is not offered again');
 });
 
-test('8: paying through a free year the merge gate cannot see yet is pending_grant (trap 2)', () => {
+test('8: a member through a grant the merge gate cannot see yet is pending_grant (trap 2)', () => {
   assert.equal(decide({ effective: { status: 'paid', source: 'coupon' } }), CLAIM_STATE.pending_grant);
   assert.equal(decide({ effective: { status: 'paid', source: 'coupon' }, invite: invite({ redeemedAt: NOW.toISOString(), redeemedBy: SAM }) }),
     CLAIM_STATE.pending_grant, 'the usual path: redeemed at sign-in, the fold not landed yet');
@@ -166,6 +164,6 @@ test('9: otherwise ready, including a redeemed-by-self invite once the grant is 
 
 test('every state the decision can return is a CLAIM_STATE, and the route-only states are named too', () => {
   const values = new Set(Object.values(CLAIM_STATE));
-  for (const s of ['inactive', 'claimed', 'wrong_account', 'not_permitted', 'preview_only', 'publishing', 'redeem', 'year_used',
+  for (const s of ['inactive', 'claimed', 'wrong_account', 'not_permitted', 'preview_only', 'publishing', 'redeem',
     'year_unavailable', 'pending_grant', 'pending_folder', 'ready', 'claim_failed']) assert.ok(values.has(s), s);
 });

@@ -5,7 +5,7 @@
 //      deferred Discord leg), and the second returns `already: true`. If newRedemptionRecord returned a record
 //      for an `already` re-run, the owner would get a duplicate notice on every coupon signup. Revert the
 //      `already === true` guard and the "already re-run" test goes red.
-//   2. couponRedemptionNotice projects the real grant facts. Revert the `until`/`tier` interpolation and the
+//   2. couponRedemptionNotice projects the real grant facts. Drop the `tier` or `login` interpolation and the
 //      field assertions go red.
 
 import { test } from 'node:test';
@@ -16,7 +16,7 @@ const NEW_GRANT = {
   code: 'CODEABLEYEAR',
   campaign: 'CODEABLEYEAR',
   tier: 'member',
-  until: '2027-08-25T00:00:00.000Z',
+  life: true,
   redeemedAt: '2026-08-25T00:00:00.000Z',
   login: 'octocat',
   already: false,
@@ -26,7 +26,7 @@ test('newRedemptionRecord: a NEW grant yields a record carrying the grant facts'
   const r = newRedemptionRecord(NEW_GRANT, { githubId: 12345, login: 'ignored-because-grant-has-one' });
   assert.equal(r.code, 'CODEABLEYEAR');
   assert.equal(r.tier, 'member');
-  assert.equal(r.until, '2027-08-25T00:00:00.000Z');
+  assert.equal('until' in r, false, 'there is no end date to report');
   assert.equal(r.login, 'octocat');       // the grant's own login wins
   assert.equal(r.githubId, '12345');      // stringified from the identity
 });
@@ -35,15 +35,15 @@ test('newRedemptionRecord: an ALREADY re-run (the Discord leg) yields null, so t
   assert.equal(newRedemptionRecord({ ...NEW_GRANT, already: true }, { githubId: 12345 }), null);
 });
 
-test('newRedemptionRecord: null grant, or a grant with no `until`, yields null (fail safe)', () => {
+test('newRedemptionRecord: null grant, or one that is not live, yields null (fail safe)', () => {
   assert.equal(newRedemptionRecord(null, { githubId: 1 }), null);
   assert.equal(newRedemptionRecord(undefined, { githubId: 1 }), null);
-  assert.equal(newRedemptionRecord({ code: 'X', already: false }, { githubId: 1 }), null); // no until
+  assert.equal(newRedemptionRecord({ code: 'X', already: false }, { githubId: 1 }), null); // neither for life nor dated
 });
 
 test('newRedemptionRecord: falls back campaign->code, login->identity, tier->member', () => {
   const r = newRedemptionRecord(
-    { code: 'HUDSINVITE', until: '2027-01-01T00:00:00.000Z', already: false },
+    { code: 'HUDSINVITE', life: true, already: false },
     { githubId: 7, login: 'hudson' },
   );
   assert.equal(r.campaign, 'HUDSINVITE'); // campaign absent -> the code
@@ -51,7 +51,7 @@ test('newRedemptionRecord: falls back campaign->code, login->identity, tier->mem
   assert.equal(r.tier, 'member');         // tier absent -> member
 });
 
-test('couponRedemptionNotice: subject + text carry code, member, tier, until', () => {
+test('couponRedemptionNotice: subject + text carry code, member and tier, and no end date', () => {
   const r = newRedemptionRecord(NEW_GRANT, { githubId: 12345 });
   const { subject, text } = couponRedemptionNotice(r);
   assert.match(subject, /CODEABLEYEAR/);
@@ -59,7 +59,7 @@ test('couponRedemptionNotice: subject + text carry code, member, tier, until', (
   assert.match(text, /CODEABLEYEAR/);
   assert.match(text, /octocat \(github_id 12345\)/);
   assert.match(text, /member/);
-  assert.match(text, /2027-08-25T00:00:00\.000Z/);
+  assert.doesNotMatch(text, /until|free|\byear\b/i);
 });
 
 test('couponRedemptionNotice: MUTATION - a different tier shows in the text', () => {
@@ -84,7 +84,7 @@ test('couponRedemptionNotice: no em/en dashes in the owner-facing copy (writing 
 
 test('the record carries the running count when redeemCoupon supplies it', () => {
   const rec = newRedemptionRecord(
-    { code: 'CODEABLEYEAR', until: '2027-08-26T00:00:00.000Z', redemptionCount: 7, already: false },
+    { code: 'CODEABLEYEAR', life: true, redemptionCount: 7, already: false },
     { githubId: '12345' },
   );
   assert.equal(rec.redemptionCount, 7);
@@ -92,29 +92,29 @@ test('the record carries the running count when redeemCoupon supplies it', () =>
 
 test('the count reaches the email body, aligned with the other fields', () => {
   const rec = newRedemptionRecord(
-    { code: 'CODEABLEYEAR', until: '2027-08-26T00:00:00.000Z', redemptionCount: 7, already: false },
+    { code: 'CODEABLEYEAR', life: true, redemptionCount: 7, already: false },
     { githubId: '12345' },
   );
   const { text } = couponRedemptionNotice(rec);
-  assert.match(text, /^Total: {6}7 redemptions of this code, including this one$/m);
+  assert.match(text, /^Total: {6}7 members through this campaign, including this one$/m);
 });
 
 test('OMITTED, not guessed, when the count is absent: an older caller must not print a number', () => {
   const rec = newRedemptionRecord(
-    { code: 'HUDSINVITE', until: '2027-08-26T00:00:00.000Z', already: false },
+    { code: 'HUDSINVITE', life: true, already: false },
     { githubId: '12345' },
   );
   assert.equal(rec.redemptionCount, 0);
   const { text } = couponRedemptionNotice(rec);
   assert.doesNotMatch(text, /Total:/);
-  assert.doesNotMatch(text, /redemptions of this code/);
+  assert.doesNotMatch(text, /through this campaign/);
   assert.match(text, /Code: {7}HUDSINVITE/, 'the rest of the notice is unaffected');
 });
 
 test('a nonsense count is treated as absent rather than printed', () => {
   for (const bad of [0, -3, NaN, 'lots', null, undefined]) {
     const rec = newRedemptionRecord(
-      { code: 'X', until: '2027-01-01T00:00:00.000Z', redemptionCount: bad, already: false },
+      { code: 'X', life: true, redemptionCount: bad, already: false },
       { githubId: '1' },
     );
     assert.doesNotMatch(couponRedemptionNotice(rec).text, /Total:/, `count ${String(bad)} must not print`);
@@ -130,29 +130,29 @@ test('couponRedemptionNotice: the self-test says so in the subject and refuses t
   const record = { code: 'SELF-TEST', login: 'nobody', githubId: '0', tier: 'member', until: '(not a real grant)' };
   const { subject, text } = couponRedemptionNotice(record, { selfTest: true });
   assert.match(subject, /^\[alarm self-test\]/, 'must be filterable on the subject line alone');
-  assert.doesNotMatch(subject, /^Coupon redeemed:/);
+  assert.doesNotMatch(subject, /^Invitation accepted:/);
   assert.match(text, /THIS IS NOT A REDEMPTION/);
   assert.match(text, /No grant was written and no member was touched/);
-  assert.doesNotMatch(text, /A free-year coupon was just redeemed/);
+  assert.doesNotMatch(text, /Somebody just became a member/);
 });
 
 test('couponRedemptionNotice: the self-test drops the act-on-it instructions a real notice carries', () => {
   const record = { code: 'SELF-TEST', login: 'nobody', githubId: '0' };
   const { text } = couponRedemptionNotice(record, { selfTest: true });
   // Telling the owner to deactivate a code, in an email about nothing, is how a control gets acted on wrongly.
-  assert.doesNotMatch(text, /active: false/);
-  assert.doesNotMatch(text, /standing record of every coupon redemption/);
+  assert.doesNotMatch(text, /remove the membership/);
+  assert.doesNotMatch(text, /standing record/);
   assert.match(text, /ABSENCE is the signal/, 'must say what a missing self-test means');
 });
 
 test('couponRedemptionNotice: the default is a REAL notice, unchanged by the flag existing', () => {
-  const record = { code: 'CODEABLEYEAR', login: 'octocat', githubId: '583231', tier: 'member', until: '2027-08-26', redemptionCount: 3 };
+  const record = { code: 'CODEABLEYEAR', login: 'octocat', githubId: '583231', tier: 'member', life: true, redemptionCount: 3 };
   const plain = couponRedemptionNotice(record);
   const explicit = couponRedemptionNotice(record, { selfTest: false });
   assert.deepEqual(plain, explicit, 'omitting the options must equal passing selfTest: false');
-  assert.equal(plain.subject, 'Coupon redeemed: CODEABLEYEAR by octocat');
-  assert.match(plain.text, /A free-year coupon was just redeemed/);
-  assert.match(plain.text, /3 redemptions of this code/);
+  assert.equal(plain.subject, 'Invitation accepted: octocat is now a member (CODEABLEYEAR)');
+  assert.match(plain.text, /Somebody just became a member through an invitation/);
+  assert.match(plain.text, /3 members through this campaign/);
   assert.doesNotMatch(plain.text, /self-test/i);
 });
 
@@ -171,23 +171,22 @@ test('couponRedemptionNotice: the default is a REAL notice, unchanged by the fla
 test('html: the real notice renders every field the text carries, in the same shape', () => {
   const record = {
     code: 'CODEABLEYEAR', campaign: 'CODEABLEYEAR', tier: 'creator',
-    until: '2027-08-25T00:00:00.000Z', redeemedAt: '2026-08-25T00:00:00.000Z',
+    life: true, redeemedAt: '2026-08-25T00:00:00.000Z',
     login: 'octocat', githubId: '12345', redemptionCount: 7,
   };
   const { html } = couponRedemptionNotice(record);
   assert.match(html, /^<!doctype html>/);
-  assert.match(html, /Coupon redeemed/);
-  assert.match(html, /A free-year coupon was just redeemed\./);
-  for (const label of ['Code', 'Member', 'Tier', 'Free until', 'Redeemed', 'Total redemptions']) {
+  assert.match(html, /Invitation accepted/);
+  assert.match(html, /Somebody just became a member through an invitation\./);
+  for (const label of ['Code', 'Member', 'Tier', 'Redeemed', 'Members through this campaign']) {
     assert.ok(html.includes(`>${label}</td>`), `the ${label} row must render`);
   }
   assert.match(html, /CODEABLEYEAR/);
   assert.match(html, /octocat \(github_id 12345\)/);
   assert.match(html, /creator/);
-  assert.match(html, /2027-08-25T00:00:00\.000Z/);
   assert.match(html, /7, including this one/);
   // The act-on-it guidance, which is the whole reason the owner reads this notice.
-  assert.match(html, /active: false in house\/coupons\.yml/);
+  assert.match(html, /remove the membership or ban the account in Admin/);
 });
 
 test('html: a campaign identical to the code is omitted, exactly as the text omits it', () => {
@@ -200,7 +199,7 @@ test('html: a campaign identical to the code is omitted, exactly as the text omi
 
 test('html: an absent redemption count is omitted rather than guessed at, as in the text', () => {
   const { html, text } = couponRedemptionNotice({ code: 'X', login: 'a', githubId: '1' });
-  assert.ok(!html.includes('Total redemptions'), 'no count row when no count was supplied');
+  assert.ok(!html.includes('Members through this campaign'), 'no count row when no count was supplied');
   assert.ok(!html.includes('including this one'));
   assert.doesNotMatch(text, /Total:/, 'and the text still agrees with it');
 });
@@ -229,8 +228,8 @@ test('html: the self-test leads with an unmistakable alert band and drops the ac
   const band = html.indexOf('border-left:4px solid');
   assert.ok(band > -1, 'the warning must render as an alert band');
   assert.ok(band < html.indexOf('THIS IS NOT A REDEMPTION') + 400, 'and the warning must be the text inside it');
-  assert.ok(!html.includes('A free-year coupon was just redeemed'));
-  assert.ok(!html.includes('active: false'), 'never tell the owner to deactivate a code in an email about nothing');
+  assert.ok(!html.includes('Somebody just became a member'));
+  assert.ok(!html.includes('remove the membership'), 'never tell the owner to act in an email about nothing');
   assert.match(html, /ABSENCE is the signal/);
 });
 

@@ -68,38 +68,25 @@ test('listComments falls back to the reader walk when the index fetch fails', as
   _resetCommentsIndexCache();
 });
 
-// ---- the Worker tier rule (SOW-089): comment envelopes join the share trial carve-out; content stays paid.
-// The worker-membership-content harness pattern: inject fetchUser + Stripe; REAL envelopes prove full decrypt.
+// ---- the Worker rule: comments, shares and content all open for a member and for nobody else (sow-510 dropped the trial).
+// The worker-membership-content harness pattern: inject fetchUser; REAL envelopes prove full decrypt.
 const KEY = generateEpochKey();
-const freshMirror = (over = {}) => ({ generatedAt: new Date().toISOString(), roles: {}, bans: over.bans ?? { bans: [] }, grandfathered: { grandfathered: [] } });
-const ENV = (mirror = freshMirror()) => ({ STRIPE_SECRET_KEY: 'rk_test', MEMBER_CONTENT_KEY: KEY, MEMBER_CONTENT_KID: '1', SIGNUP_KV: { get: async (k) => (k === 'overrides:mirror' ? mirror : null) } });
-const CUSTOMERS = {
-  paid: { id: 'c', metadata: { github_id: '1' }, subscriptions: { data: [{ status: 'active', created: 1 }] } },
-  trialing: { id: 'c', metadata: { github_id: '1', trial_started_at: new Date(Date.now() - 5 * 86400e3).toISOString() }, subscriptions: { data: [] } },
-  expired: { id: 'c', metadata: { github_id: '1', trial_started_at: new Date(Date.now() - 120 * 86400e3).toISOString() }, subscriptions: { data: [] } },
-};
-const depsFor = (kind) => ({ fetchUser: async () => ({ githubId: '1', githubLogin: 'u1' }), makeStripe: () => ({ findCustomerByGithubId: async () => CUSTOMERS[kind] ?? null }) });
+const freshMirror = (over = {}) => ({ generatedAt: new Date().toISOString(), roles: {}, bans: over.bans ?? { bans: [] }, grandfathered: { grandfathered: [{ github_id: '1' }] } });
+const ENV = (mirror = freshMirror()) => ({ MEMBER_CONTENT_KEY: KEY, MEMBER_CONTENT_KID: '1', SIGNUP_KV: { get: async (k) => (k === 'overrides:mirror' ? mirror : null) } });
+const as = (githubId) => ({ fetchUser: async () => ({ githubId, githubLogin: 'u' + githubId }) });
 const POST = (body) => new Request('https://signup.gbti.network/membership/decrypt', { method: 'POST', headers: { Authorization: 'Bearer g' }, body: JSON.stringify(body) });
 
-test('decrypt tiers: trial reads comment + share envelopes fully, never content; banned/expired locked', async () => {
-  const commentEnv = await encryptAsset({ plaintext: 'member reply', key: KEY, assetId: 'comment:c1:body', kid: '1' });
-  const shareEnv = await encryptAsset({ plaintext: 'a share', key: KEY, assetId: 'share:s1:body', kid: '1' });
-  const contentEnv = await encryptAsset({ plaintext: 'paid body', key: KEY, assetId: 'prompt:x:body', kid: '1' });
-  // trial fully decrypts comment + share envelopes
-  const c = await membershipDecrypt(POST(commentEnv), ENV(), depsFor('trialing'));
-  assert.equal(c.status, 200);
-  assert.equal(c.body.text, 'member reply');
-  assert.equal((await membershipDecrypt(POST(shareEnv), ENV(), depsFor('trialing'))).status, 200);
-  // trial is refused CONTENT at the gate
-  assert.equal((await membershipDecrypt(POST(contentEnv), ENV(), depsFor('trialing'))).status, 403);
-  // paid decrypts content as before
-  assert.equal((await membershipDecrypt(POST(contentEnv), ENV(), depsFor('paid'))).status, 200);
-  // a banned account is locked even for comments (the mirror ban overrides)
+test('decrypt: a member opens comments, shares and content; anybody else opens none of them', async () => {
+  const envs = {};
+  for (const [name, assetId] of [['comment', 'comment:c1:body'], ['share', 'share:s1:body'], ['content', 'prompt:x:body']]) {
+    envs[name] = await encryptAsset({ plaintext: name, key: KEY, assetId, kid: '1' });
+    const r = await membershipDecrypt(POST(envs[name]), ENV(), as('1'));
+    assert.equal(r.status, 200, name);
+    assert.equal(r.body.text, name);
+    assert.equal((await membershipDecrypt(POST(envs[name]), ENV(), as('9'))).status, 403, name);
+  }
   const banned = ENV(freshMirror({ bans: { bans: [{ github_id: '1' }] } }));
-  assert.equal((await membershipDecrypt(POST(commentEnv), banned, depsFor('paid'))).status, 403);
-  // an expired trial is locked
-  assert.equal((await membershipDecrypt(POST(commentEnv), ENV(), depsFor('expired'))).status, 403);
-  // a content envelope RELABELED as a comment fails GCM (422): the carve-out cannot be forged
-  const forged = { ...contentEnv, aad: 'comment:x:body' };
-  assert.equal((await membershipDecrypt(POST(forged), ENV(), depsFor('trialing'))).status, 422);
+  assert.equal((await membershipDecrypt(POST(envs.comment), banned, as('1'))).status, 403, 'a ban locks comments too');
+  // an envelope relabelled as something else fails its integrity check
+  assert.equal((await membershipDecrypt(POST({ ...envs.content, aad: 'comment:x:body' }), ENV(), as('1'))).status, 422);
 });

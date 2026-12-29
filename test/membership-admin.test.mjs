@@ -150,7 +150,7 @@ test('sow-229: statuses endpoint returns tiers (from the subscription price) and
   // a KV that answers BOTH the auth mirror get and the redemption list/get (the Worker binding shape)
   const kv = {
     async get(key) {
-      if (key === 'redemption:CODEABLEYEAR:190312419') return { until: '2027-08-16T00:00:00Z', tier: 'creator', login: 'metacast' };
+      if (key === 'redemption:CODEABLEYEAR:190312419') return { life: true, tier: 'creator', login: 'metacast' };
       return mirror; // OVERRIDES_KV_KEY (the auth path)
     },
     async list({ prefix } = {}) {
@@ -162,7 +162,7 @@ test('sow-229: statuses endpoint returns tiers (from the subscription price) and
   assert.equal(r.status, 200);
   assert.equal(r.body.statuses['2'], 'paid');
   assert.equal(r.body.tiers['2'], 'creator'); // derived from the active subscription's price
-  assert.deepEqual(r.body.pendingGrants['190312419'], { code: 'CODEABLEYEAR', until: '2027-08-16T00:00:00Z', tier: 'creator' });
+  assert.deepEqual(r.body.pendingGrants['190312419'], { code: 'CODEABLEYEAR', tier: 'creator' });
 });
 
 test('sow-229: a KV list failure omits pendingGrants without failing the roster', async () => {

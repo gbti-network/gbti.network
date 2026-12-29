@@ -163,10 +163,10 @@
 
       const coupons = s.coupons;
       const invites = s.invites;
-      const couponSec = sec('Coupons and invites', coupons, (d) => {
+      const couponSec = sec('Invitations', coupons, (d) => {
         const nodes: Node_[] = [rows([
-          ['Coupon lock', d.grant ? d.grant.code + ', ' + (d.grant.active ? 'active' : 'ended') + ' (until ' + when(d.grant.until) + ')' : 'None'],
-          ['Codes redeemed', d.redeemed.length ? d.redeemed.join(', ') : 'None'],
+          ['Membership from an invitation', d.grant ? d.grant.code + (d.grant.active ? '' : ', ended') : 'None'],
+          ['Codes used', d.redeemed.length ? d.redeemed.join(', ') : 'None'],
         ])];
         if (!invites?.ok) nodes.push(el('p', 'ml-unread', 'Could not read invites: ' + (invites?.reason || 'could not read') + '.'));
         else {

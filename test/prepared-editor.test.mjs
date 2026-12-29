@@ -152,7 +152,7 @@ test('preparedCampaigns: read once per editor, and a failure is an empty list ra
   assert.deepEqual(await preparedCampaigns(ed), []);
   assert.deepEqual(await preparedCampaigns(ed), []);
   assert.equal(calls, 1);
-  assert.deepEqual(activeCampaigns([{ code: 'spring', freeDays: 365 }, { code: 'OLD', active: false }, { code: 'SPRING' }, null]), [{ code: 'SPRING', freeDays: 365 }]);
+  assert.deepEqual(activeCampaigns([{ code: 'spring', freeDays: 365 }, { code: 'OLD', active: false }, { code: 'SPRING' }, null]), [{ code: 'SPRING' }]);
 });
 
 // ---- opening a listing -----------------------------------------------------------------------------------------
@@ -371,7 +371,8 @@ test('preparedCardHtml escapes every value, and shows the link only for a saved,
   assert.doesNotMatch(html, /<img src=x/);
   assert.doesNotMatch(html, /<script>/);
   assert.doesNotMatch(html, /data-prep-copy/, 'no link before the first save');
-  assert.match(html, /365 free days/);
+  assert.match(html, /SPRING/);
+  assert.doesNotMatch(html, /free day|365/, 'a campaign is a label');
   const saved = preparedCardHtml({ ...blankPrepared(), id: ID, link: 'https://gbti.network/claim/?code=C', state: 'prepared', inviteState: 'issued', campaign: 'SPRING' }, []);
   assert.match(saved, /data-prep-copy/);
   assert.match(saved, /data-prep-open/);

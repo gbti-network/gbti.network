@@ -2,8 +2,8 @@
 // and deliberately shaped like it: authorizeAdmin runs FIRST (token or cookie -> github_id -> role from the
 // fresh KV overrides mirror, fail closed), then KV.
 //
-// The split this module depends on: a CAMPAIGN (house/coupons.yml, git-native, admin PR) says what an
-// invite is WORTH (freeDays, tier); an INVITE (KV) says who we handed one to. An invite never carries its
+// The split this module depends on: a CAMPAIGN (coupons:config in KV) says where somebody came from and which
+// tier they join at; an INVITE (KV) says who we handed one to. An invite never carries its
 // own terms, so there is exactly one place to change what a campaign gives.
 //
 // KV keys:
@@ -64,9 +64,7 @@ export async function mintUniqueInvite(kv, campaign, randomBytes = null, { confi
     let candidate;
     try { candidate = mintInviteCode(campaign, rand(MINT_BYTES)); }
     catch (e) { return { ok: false, status: 400, error: 'unmintable', message: e?.message || 'this campaign cannot mint an invite code' }; }
-    // Two collisions to rule out, and BOTH matter. A previously issued invite is the obvious one. A
-    // CAMPAIGN code is the subtle one: if a minted code equalled a campaign name, redemption would resolve
-    // it as the shared campaign and the invite would silently stop being single-use.
+    // A code already issued, or one that spells a campaign's name: two different things must never share a name.
     if (couponByCode(cfg, candidate, now)) continue;
     if (await readInvite(kv, candidate)) continue;
     return { ok: true, code: candidate };
@@ -80,9 +78,8 @@ export async function mintUniqueInvite(kv, campaign, randomBytes = null, { confi
  * POST /membership/admin/invites -> mint ONE invite against a campaign.
  * Body: { campaign, note?, expiresAt? }
  *
- * The campaign must be REDEEMABLE right now (couponByCode applies active + expiresAt), because issuing a
- * link against a switched-off campaign would hand someone a URL that fails at redemption with no
- * explanation. Fail closed: an unknown or inactive campaign is a 400, never a silently unusable invite.
+ * The campaign must be ACTIVE: it is the label this person is counted under, and one switched off is one the owner has
+ * finished with. An unknown or inactive campaign is a 400.
  */
 export async function membershipInviteCreate(request, env, { authorize = authorizeAdmin, now = new Date(), randomBytes = null, ...deps } = {}) {
   const auth = await authorize(request, env, deps);

@@ -24,6 +24,7 @@ import { inviteSummary } from './invites.mjs';
 import {
   rolesFromParsed, bansFromParsed, grandfathersFromParsed, newsEditorsFromParsed, roleOf, effectiveStatus, grandfatherActive,
 } from './overrides-core.mjs';
+import { memberGrantLive } from './member-grant.mjs';
 import { safeSearchEmail, safeSearchLogin } from '../clients/stripe.mjs';
 
 const GITHUB_ID_RE = /^\d{1,20}$/;
@@ -110,12 +111,11 @@ export function summarizeCustomer(customer, membership = null) {
 }
 
 /**
- * The member's standing from the overrides mirror plus the Stripe-derived status: the effective status and where it
- * comes from (ban > staff > grandfather > Stripe), the staff role, the ban WITH its reason (this is a superadmin-only
- * view; the public admin list strips reasons), and the grandfather grant. `stripe` is null when Stripe was unreadable,
- * and then the effective status is only reported when an override decides it without Stripe.
+ * The member's standing by the gates' own rule (ban > staff > member list > their own grant): the effective status and
+ * where it comes from, the staff role, the ban WITH its reason (this is a superadmin-only view; the public admin list
+ * strips reasons), and the entry on the member list. `ownGrant` is the `coupon-grant:<id>` record, or null.
  */
-export function summarizeStanding(mirror, githubId, stripe = null, now = new Date()) {
+export function summarizeStanding(mirror, githubId, ownGrant = null, now = new Date()) {
   const id = String(githubId);
   const overrides = {
     roles: rolesFromParsed(mirror?.roles),
@@ -125,8 +125,7 @@ export function summarizeStanding(mirror, githubId, stripe = null, now = new Dat
   const role = roleOf(id, overrides.roles);
   const ban = overrides.bans.get(id) || null;
   const grant = overrides.grandfathers.get(id) || null;
-  let effective = effectiveStatus(id, stripe?.status ?? 'unknown', overrides, now);
-  if (!stripe && effective.source === 'stripe') effective = { status: 'unknown', source: 'stripe-unreadable' };
+  const effective = effectiveStatus(id, ownGrant, overrides, now);
   return {
     mirrorGeneratedAt: mirror?.generatedAt ?? null,
     effectiveStatus: effective.status,
@@ -154,7 +153,7 @@ export function summarizeApplication(raw) {
   };
 }
 
-/** The one-per-member coupon lock plus every code this account redeemed (read from the redemption KEYS alone). */
+/** The account's own grant plus every invitation it accepted (read from the redemption KEYS alone). */
 export function summarizeCoupons(grantRaw, redemptionKeyNames = [], githubId, now = new Date()) {
   const id = String(githubId);
   const redeemed = [];
@@ -164,9 +163,7 @@ export function summarizeCoupons(grantRaw, redemptionKeyNames = [], githubId, no
   }
   let grant = null;
   if (grantRaw && typeof grantRaw === 'object') {
-    const until = grantRaw.until ? new Date(grantRaw.until) : null;
-    const active = Boolean(until) && !Number.isNaN(until.getTime()) && now.getTime() < until.getTime();
-    grant = { code: grantRaw.code ?? null, until: grantRaw.until ?? null, active };
+    grant = { code: grantRaw.code ?? null, until: grantRaw.until ?? null, active: memberGrantLive(grantRaw, now) };
   }
   return { grant, redeemed: redeemed.sort() };
 }

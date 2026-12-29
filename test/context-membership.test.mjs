@@ -26,15 +26,13 @@ test('membership() stays sync and reads the cache', () => {
   assert.equal(ctx.membership(), 'trialing');
 });
 
-test('membershipResolved: the heal seeds couponUntil from the oracle (and clears a stale one)', async () => {
-  // SOW-119 QA: this seed site used to drop couponUntil (the one host left behind), so the npm host's
-  // /api/status could report a coupon end date for a member who had converted to a real subscription.
-  const store = fakeStore({ membership: 'unknown', githubToken: 'tok', identity: { githubId: '7', login: 'x' }, couponUntil: '2026-01-01T00:00:00.000Z' });
+test('membershipResolved: the heal stores the real answer once a sign-in-time check failed', async () => {
+  const store = fakeStore({ membership: 'unknown', githubToken: 'tok', identity: { githubId: '7', login: 'x' } });
   const ctx = buildContext(store);
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ status: 'paid', couponUntil: null }) });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ status: 'paid', effectiveStatus: 'paid' }) });
   try {
     assert.equal(await ctx.membershipResolved(), 'paid');
-    assert.equal(store._m.get('couponUntil'), null, 'the stale coupon date is overwritten by the heal');
+    assert.equal(store._m.get('membership'), 'paid');
   } finally { globalThis.fetch = realFetch; }
 });

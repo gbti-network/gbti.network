@@ -361,13 +361,6 @@ export async function tiePage(kv, rec, { listingId, by, now }) {
   try { await kv.put(submissionKey(rec.id), JSON.stringify(r.next)); return true; } catch { return false; }
 }
 
-/** Refusals that mean the maker could not claim. An active grant is not one: that account is already a member. */
-const LINK_PROBLEM = {
-  [COUPON_REFUSAL.capReached]: 'The campaign on this page has no invitations left, so the link would not work. Revoke it in Invitations and send it again under another campaign.',
-  [COUPON_REFUSAL.grantExpired]: 'The account this page is reserved for has already used an invitation, so the link would refuse it.',
-  [COUPON_REFUSAL.locked]: 'The account this page is reserved for has already used an invitation, so the link would refuse it.',
-};
-
 /**
  * Why the link on this page would refuse the maker, as a response, or null when it would not. It asks what the claim
  * page itself asks (publicReadable, then couponRedemptionCheck), so a link we send is one that works when it is sent.
@@ -380,10 +373,11 @@ async function linkProblem(env, kv, listing, now) {
   }
   if (listing.recipientMember === true || invite.redeemedBy) return null;
   // An untied page is asked about as an account that holds nothing, which is what a new maker is.
-  const { reason } = await couponRedemptionCheck({ kv, code: listing.code, githubId: holder ?? '0', now, lockSecret: env?.COUPON_LOCK_KEY ?? null });
+  const { reason } = await couponRedemptionCheck({ kv, code: listing.code, githubId: holder ?? '0', now });
+  // An active grant is not a problem: that account is already a member, and a member claims with the same link.
   if (reason === null || reason === COUPON_REFUSAL.grantActive) return null;
   if (reason === COUPON_REFUSAL.unreadable) return bad(503, 'unavailable', 'The invitation could not be checked, so nothing was sent. Try again shortly.');
-  return bad(409, 'link_refused', LINK_PROBLEM[reason] || 'The invitation on this page cannot be used right now. Check the Invitations tab.');
+  return bad(409, 'link_refused', 'The invitation on this page cannot be used right now. Check the Invitations tab.');
 }
 
 export async function membershipSubmissionsGet(request, env, { authorize = authorizeSuperadmin, kv = env?.SIGNUP_KV, limit = 200, ...deps } = {}) {

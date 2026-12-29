@@ -26,7 +26,6 @@ import {
   parseDiscordUserMap,
 } from '../scripts/reconcile.mjs';
 import { buildRepoIndex, githubLoginFromUrl, githubLoginFromProfile } from '../scripts/lib/repo-content.mjs';
-import { deriveStatusFromCustomer } from '../membership/derive-status.mjs';
 import { NOW, DAY, file, ofKind, noOverrides } from './lib/reconcile-fixtures.mjs';
 
 // ---- CLI helper: flipStatus toggles the frontmatter line both directions, leaves others intact ----
@@ -51,53 +50,31 @@ test('parseArgs defaults to dry-run; --apply enacts; --dry-run wins over --apply
   assert.deepEqual(parseArgs(['--apply', '--dry-run']), { apply: false, dryRun: true });
 });
 
-// ---- CLI helper: memberEntryFor wires Stripe customer + overrides into a planner entry ----
-test('memberEntryFor derives status, resolves username via members-index, and reads metadata', () => {
-  const trialStartedAt = new Date(NOW.getTime() - 10 * DAY).toISOString();
+// ---- CLI helper: memberEntryFor joins a Stripe Customer (the address book) to the member list (the decision) ----
+test('memberEntryFor takes the status from the member list, and the email and Discord id from Stripe', () => {
   const customer = {
     id: 'cus_1',
-    email: 'paid@example.com',
-    metadata: { github_id: '700', github_login: 'paula', discord_user_id: 'd700', trial_started_at: trialStartedAt },
+    email: 'paula@example.com',
+    metadata: { github_id: '700', github_login: 'paula', discord_user_id: 'd700', trial_started_at: new Date(NOW.getTime() - 10 * DAY).toISOString() },
     subscriptions: { data: [{ status: 'active', created: 1 }] },
   };
-  const overrides = {
-    roles: new Map(),
-    bans: new Map(),
-    grandfathers: new Map(),
-    membersIndex: new Map([['700', 'paula-folder']]),
-  };
+  const overrides = { ...noOverrides(), membersIndex: new Map([['700', 'paula-folder']]) };
   const entry = memberEntryFor(customer, overrides, NOW);
   assert.equal(entry.githubId, '700');
   assert.equal(entry.username, 'paula-folder'); // members-index wins over github_login
   assert.equal(entry.discordUserId, 'd700');
-  assert.equal(entry.email, 'paid@example.com');
-  assert.equal(entry.derived, 'paid');
-  assert.equal(entry.effective.status, 'paid');
-  assert.equal(entry.converted, true);
-  // sanity: derive directly matches
-  assert.equal(deriveStatusFromCustomer(customer, NOW), 'paid');
+  assert.equal(entry.email, 'paula@example.com');
+  assert.equal(entry.effective.status, 'none', 'sow-510: a live subscription makes nobody a member');
+  const member = memberEntryFor(customer, { ...overrides, grandfathers: new Map([['700', { github_id: '700' }]]) }, NOW);
+  assert.deepEqual(member.effective, { status: 'paid', source: 'grandfather' });
 });
 
-test('sow-185: memberEntryFor resolves the effective TIER override-aware (Stripe price, grandfather, default)', () => {
-  const ov = (over = {}) => ({ roles: new Map(), bans: new Map(), grandfathers: new Map(), membersIndex: new Map(), ...over });
-  const paidCustomer = (priceId) => ({ id: 'c', metadata: { github_id: '710' }, subscriptions: { data: [{ status: 'active', created: 1, ...(priceId ? { items: { data: [{ price: { id: priceId } }] } } : {}) }] } });
-  const priceMap = new Map([['price_m', 'member'], ['price_c', 'creator']]);
-  // 2026-08-11: with NO price map, a paid sub now resolves to `none`, not `creator`. The empty-map default
-  // was the sow-185 fail-open and has been removed. This is inert for reconcile: the ONLY consumer of a
-  // member entry's tier is the Creator Discord badge (reconcile-plan.mjs:185), and that sits behind
-  // shouldSyncCreatorRole, which itself requires a NON-empty price map. Verified by execution: with the role
-  // id set and no price env it returns false, so nothing reads this value in reconcile's real env.
-  assert.equal(memberEntryFor(paidCustomer(), ov(), NOW).tier, 'none');
-  // with the map: a member-priced sub -> member, a creator-priced sub -> creator
-  assert.equal(memberEntryFor(paidCustomer('price_m'), ov(), NOW, { priceTierMap: priceMap }).tier, 'member');
-  assert.equal(memberEntryFor(paidCustomer('price_c'), ov(), NOW, { priceTierMap: priceMap }).tier, 'creator');
-  // a grandfathered member (no sub) -> member by default (owner Q15 flip); an explicit tier grant wins
-  const noSub = { id: 'c', metadata: { github_id: '720' } };
-  assert.equal(memberEntryFor(noSub, ov({ grandfathers: new Map([['720', { github_id: '720' }]]) }), NOW, { priceTierMap: priceMap }).tier, 'member');
-  assert.equal(memberEntryFor(noSub, ov({ grandfathers: new Map([['720', { github_id: '720', tier: 'creator' }]]) }), NOW, { priceTierMap: priceMap }).tier, 'creator'); // the escape hatch keeps a comp at creator
-  assert.equal(memberEntryFor(noSub, ov({ grandfathers: new Map([['720', { github_id: '720', tier: 'member' }]]) }), NOW, { priceTierMap: priceMap }).tier, 'member');
-  // a non-paid (expired) account -> tier none
-  assert.equal(memberEntryFor(noSub, ov(), NOW, { priceTierMap: priceMap }).tier, 'none');
+test('sow-185: memberEntryFor resolves the TIER from the grant, member unless it says otherwise', () => {
+  const tier = (grant) => memberEntryFor({ id: 'c', metadata: { github_id: '720' } }, { ...noOverrides(), grandfathers: new Map(grant ? [['720', { github_id: '720', ...grant }]] : []) }, NOW).tier;
+  assert.equal(tier({}), 'member');
+  assert.equal(tier({ tier: 'creator' }), 'creator');
+  assert.equal(tier({ tier: 'member' }), 'member');
+  assert.equal(tier(null), 'none');
 });
 
 test('memberEntryFor resolves the folder via repoIndex byGithubLogin (login != folder name)', () => {
@@ -111,9 +88,6 @@ test('memberEntryFor resolves the folder via repoIndex byGithubLogin (login != f
   };
   const entry = memberEntryFor(customer, overrides, NOW, { repoIndex });
   assert.equal(entry.username, 'frankfolder'); // resolved through the login -> folder map, not the raw login
-  // 2026-08-11: no sub AND no trial clock now resolves 'none', not 'expired'. The assertion the test
-  // actually cares about is unchanged (NOT paid, fail closed); only the word for it moved, because the trial
-  // is retired and nothing expired for a member who never had anything.
   assert.equal(entry.effective.status, 'none');
 });
 

@@ -201,12 +201,8 @@ test('the bot check is on demand, and a token is spent and dropped in the same t
   assert.match(click, /buildClaimSigninUrl\(\{/, 'the sign-in URL comes from the tested builder');
 });
 
-test('the free-year line binds to the tier registry, never to words typed into the page', () => {
-  const dialog = read(DIALOG);
-  assert.match(dialog, /import \{ tierDisplay \} from '\.\.\/\.\.\/lib\/tiers';/);
-  assert.match(dialog, /tierDisplay\('member'\)/);
-  assert.match(dialog, /tierDisplay\('creator'\)/);
-  assert.match(dialog, /data-tiers=\{JSON\.stringify\(tierData\)\}/);
+test('the line about what an invitation does comes from the tested core, and the page types no tier name or price', () => {
+  assert.match(read(SCRIPT), /v\.tier \? membershipLine\(listing\) : null/);
   for (const f of [...ASTRO, CORE, SCRIPT]) {
     const src = read(f);
     assert.doesNotMatch(src, /Network Supporter|Curator|\$\s?50\b|\$\s?150\b/, `${f} types a tier name or price`);

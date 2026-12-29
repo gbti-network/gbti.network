@@ -9,9 +9,13 @@ import { effectiveStatus } from '../../membership/overrides.mjs';
 export const NOW = new Date('2026-06-02T00:00:00Z');
 export const DAY = 24 * 60 * 60 * 1000;
 
-/** Build an effective-status object the way the CLI does, so the test mirrors production wiring. */
-export function effective(githubId, derived, { bans = new Map(), grandfathers = new Map() } = {}) {
-  return effectiveStatus(githubId, derived, { bans, grandfathers }, NOW);
+/**
+ * Build an effective-status object the way the CLI does, so the test mirrors production wiring. `'paid'` puts the account on
+ * the member list; any other word leaves it off, because what Stripe once said about somebody decides nothing (sow-510).
+ */
+export function effective(githubId, word, { bans = new Map(), grandfathers = new Map() } = {}) {
+  const list = word === 'paid' ? new Map([...grandfathers, [String(githubId), { github_id: String(githubId) }]]) : grandfathers;
+  return effectiveStatus(githubId, null, { bans, grandfathers: list }, NOW);
 }
 
 /** Repo entry helper: files with their current status. */

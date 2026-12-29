@@ -67,29 +67,28 @@ test('grantTier: an invalid or none tier falls back to member (validate-content 
 });
 
 test('resolveEffectiveTier: ban -> none (denied by status: banned anyway)', () => {
-  assert.equal(resolveEffectiveTier({ source: 'ban', status: 'banned' }), TIER.none);
+  assert.equal(resolveEffectiveTier({ source: 'ban' }), TIER.none);
 });
 
 test('resolveEffectiveTier: staff -> creator (superadmins do NOT ride the tierless flip down; staff bypasses grantTier)', () => {
-  assert.equal(resolveEffectiveTier({ source: 'staff', status: 'paid' }), TIER.creator);
+  assert.equal(resolveEffectiveTier({ source: 'staff' }), TIER.creator);
 });
 
 test('resolveEffectiveTier: grandfather -> the grant tier, default member (owner Q15; the 15 tierless comps drop to member)', () => {
-  assert.equal(resolveEffectiveTier({ source: 'grandfather', status: 'paid', grant: {} }), TIER.member);
-  assert.equal(resolveEffectiveTier({ source: 'grandfather', status: 'paid', grant: { tier: 'member' } }), TIER.member);
-  assert.equal(resolveEffectiveTier({ source: 'grandfather', status: 'paid', grant: { tier: 'creator' } }), TIER.creator);
+  assert.equal(resolveEffectiveTier({ source: 'grandfather', grant: {} }), TIER.member);
+  assert.equal(resolveEffectiveTier({ source: 'grandfather', grant: { tier: 'member' } }), TIER.member);
+  assert.equal(resolveEffectiveTier({ source: 'grandfather', grant: { tier: 'creator' } }), TIER.creator);
 });
 
-test('resolveEffectiveTier: stripe paid -> the stripe tier; non-paid -> none', () => {
-  assert.equal(resolveEffectiveTier({ source: 'stripe', status: 'paid', stripeTier: TIER.member }), TIER.member);
-  assert.equal(resolveEffectiveTier({ source: 'stripe', status: 'paid', stripeTier: TIER.creator }), TIER.creator);
-  assert.equal(resolveEffectiveTier({ source: 'stripe', status: 'trialing', stripeTier: TIER.member }), TIER.none);
-  assert.equal(resolveEffectiveTier({ source: 'stripe', status: 'expired', stripeTier: TIER.creator }), TIER.none);
-  assert.equal(resolveEffectiveTier({ source: 'stripe', status: 'paid', stripeTier: 'bogus' }), TIER.none); // junk tier fails closed
+test('resolveEffectiveTier: an own grant takes its own tier; a Stripe price decides nothing (sow-510)', () => {
+  assert.equal(resolveEffectiveTier({ source: 'coupon', grant: { life: true } }), TIER.member);
+  assert.equal(resolveEffectiveTier({ source: 'coupon', grant: { life: true, tier: 'creator' } }), TIER.creator);
+  assert.equal(resolveEffectiveTier({ source: 'stripe', stripeTier: TIER.creator }), TIER.none);
+  assert.equal(resolveEffectiveTier({ source: 'none', grant: { tier: 'creator' } }), TIER.none, 'a grant that has ended keeps no tier');
 });
 
 test('resolveEffectiveTier: unknown source and empty input fail closed to none', () => {
-  assert.equal(resolveEffectiveTier({ source: 'wat', status: 'paid' }), TIER.none);
+  assert.equal(resolveEffectiveTier({ source: 'wat' }), TIER.none);
   assert.equal(resolveEffectiveTier({}), TIER.none);
   assert.equal(resolveEffectiveTier(), TIER.none);
 });

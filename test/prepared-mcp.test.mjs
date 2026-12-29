@@ -352,7 +352,7 @@ test('the touched client modules and this test stay at or under 900 lines', () =
 test('the new client code never logs: the invitation code is a bearer secret and the message is about a person', () => {
   const ops = read('client/src/operations-admin.mjs');
   const from = ops.indexOf('export async function prepareListingOp');
-  const to = ops.indexOf('export async function refreshCouponUntil');
+  const to = ops.indexOf('export async function listSubmissionsOp');
   assert.ok(from > 0 && to > from, 'the prepare block was found');
   assert.doesNotMatch(ops.slice(from, to), /\bconsole\./);
   const tx = read('client/src/member-admin-client.mjs');

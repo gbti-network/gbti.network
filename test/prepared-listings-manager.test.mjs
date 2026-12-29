@@ -87,7 +87,7 @@ test('row facts: who it greets, the tie, the campaign, and what has happened, ne
   assert.ok(preparedRowMeta(row({ bound: true, boundLogin: null })).includes('Tied to one GitHub account'));
   assert.ok(preparedRowMeta(row({ state: 'publishing', prNumber: 812 })).includes('Pull request #812 is open'));
   assert.ok(preparedRowMeta(row({ state: 'claimed', claimedAt: '2026-10-02T09:00:00.000Z', claimedLogin: 'sam' })).includes('Claimed 2026-10-02 by @sam'));
-  assert.ok(preparedRowMeta(row({ redeemedByLogin: 'sam' })).includes('Free year taken by @sam'));
+  assert.ok(preparedRowMeta(row({ redeemedByLogin: 'sam' })).includes('@sam became a member with it'));
   assert.ok(preparedRowMeta(row({ priorCodes: ['A1', 'B2'] })).some((m) => m.startsWith('Sent again 2 times')));
   const all = JSON.stringify(preparedRowMeta(row({ message: 'SECRET MESSAGE', body: 'SECRET BODY' })));
   assert.ok(!all.includes('SECRET'), 'a row fact never repeats the message or the body');

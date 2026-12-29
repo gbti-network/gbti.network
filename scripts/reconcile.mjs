@@ -28,7 +28,6 @@ import { createGoogleCalendarClient } from '../clients/google-calendar.mjs';    
 import { stripeModeNote } from '../membership/stripe-mode.mjs';                       // sow-314 follow-up
 import { runShoptalkSweep, describeSweep } from './lib/shoptalk-sweep.mjs';            // sow-314
 import { readPlaced, writePlaced, readOptedOut, readSeen, writeSeen, readPreferred } from './lib/shoptalk-state.mjs'; // sow-314, sow-466
-import { createResendClient } from '../clients/resend.mjs';
 import { STATUS } from '../membership/derive-status.mjs';
 import { loadOverrides, loadOverridesRaw, ROLE } from '../membership/overrides.mjs';
 import { buildRepoIndex } from './lib/repo-content.mjs';
@@ -38,7 +37,7 @@ import { applyOverridesSource, overrideFilesPresent } from './lib/overrides-sour
 import { syncFavoriteCounts, readCountsFromDisk, readFavoritedByFromDisk, readMembersIndexFromDisk } from './lib/favorite-counts.mjs';
 import { syncOutboundClicks, readClicksFromDisk } from './lib/outbound-clicks.mjs'; // sow-289: the daily outbound click rollup
 import { outboundRows } from './lib/outbound-links-store.mjs'; // sow-289: the paths the rollup queries, from the store, never a prefix
-import { syncCouponGrants, readGrandfatheredFromDisk, readCouponsFromDisk, listCouponRedemptions, planCouponGrants } from './lib/coupon-grants.mjs'; // SOW-119 (+ sow-218: pre-apply, sow-185: explicit tier)
+import { syncCouponGrants, readCouponsFromDisk, listCouponRedemptions, planCouponGrants, grantEntry } from './lib/coupon-grants.mjs'; // SOW-119 (+ sow-218: pre-apply, sow-185: explicit tier)
 import { syncEnrollments } from './lib/enroll-members.mjs'; // SOW-157: hosted-member index enrollment
 import { syncStarterProfiles } from './lib/starter-profiles.mjs'; // sow-439: a starter profile page for every paying member
 import { syncFollowerIndex } from './lib/follower-index.mjs'; // SOW-186 phase 3: build/heal followers:<github_id> from the forward graph
@@ -47,7 +46,7 @@ import { syncFollowerIndex } from './lib/follower-index.mjs'; // SOW-186 phase 3
 import { gatherMembers, gatherOverrideOnlyMembers, gatherTargetedMember, shouldSyncCreatorRole } from './lib/reconcile-members.mjs';
 import { describe, enactPlan, surfaceConflicts } from './lib/reconcile-enact.mjs';
 export {
-  resolveUsername, memberEntryFor, couponGrantFor, parseDiscordUserMap, resolveDiscordRoles, shouldSyncCreatorRole,
+  resolveUsername, memberEntryFor, parseDiscordUserMap, resolveDiscordRoles, shouldSyncCreatorRole,
   gatherMembers, gatherOverrideOnlyMembers, gatherTargetedMember,
 } from './lib/reconcile-members.mjs';
 export { flipStatus, surfaceConflicts, enactPlan } from './lib/reconcile-enact.mjs';
@@ -61,13 +60,12 @@ export function parseArgs(argv) {
   return { apply: apply && !argv.includes('--dry-run'), dryRun };
 }
 
-/** Build the clients from env. Returns { stripe, github, discord, resend }. */
+/** Build the clients from env. Returns { stripe, github, discord }. */
 export function buildClients(env, fetchImpl = globalThis.fetch) {
   const stripe = createStripeClient({ apiKey: env.STRIPE_SECRET_KEY, fetch: fetchImpl });
   const github = createGitHubClient({ token: env.GITHUB_BOT_TOKEN, repo: env.GITHUB_CONTENT_REPO, fetch: fetchImpl });
   const discord = env.DISCORD_BOT_TOKEN ? createDiscordClient({ botToken: env.DISCORD_BOT_TOKEN, fetch: fetchImpl }) : null;
-  const resend = env.RESEND_API_KEY ? createResendClient({ apiKey: env.RESEND_API_KEY, fetch: fetchImpl }) : null;
-  return { stripe, github, discord, resend };
+  return { stripe, github, discord };
 }
 
 /**
@@ -97,8 +95,7 @@ export function targetedGithubId(env = process.env) {
  * Mutates `overrides.grandfathers`, which is the same Map `effectiveStatus` consults, so a fresh invitee
  * resolves effective-paid on the first run: they get @Member, they enroll into members-index, and they can
  * publish. It only ever ADDS a grant the fold is about to write anyway, so it cannot grant anything the next
- * run would take back, and it never overwrites an entry that already exists (planCouponGrants skips those,
- * including a hand-set bounded comp).
+ * run would take back, and it never overwrites the entry of somebody who is a member already (planCouponGrants).
  *
  * Exported for tests. Returns the number of grants applied.
  */
@@ -141,9 +138,7 @@ export async function applyPendingCouponGrants({
   for (const g of grants) {
     overrides.grandfathers.set(String(g.githubId), {
       github_id: String(g.githubId),
-      reason: `coupon:${g.code}`,
-      until: g.until,
-      ...(g.tier ? { tier: g.tier } : {}),
+      ...grantEntry(g),
     });
   }
   if (grants.length) {
@@ -209,7 +204,7 @@ async function main() {
   // rather than aborting a run that has content flips and role syncs to do.
   await applyPendingCouponGrants({ overrides, env, now });
 
-  const { stripe, github, discord, resend } = buildClients(env);
+  const { stripe, github, discord } = buildClients(env);
 
   const targetId = targetedGithubId(env);
   let members;
@@ -444,7 +439,7 @@ async function main() {
     }
   }
 
-  // SOW-119: fold coupon redemptions (KV) into house/grandfathered.yml as until-bounded grants, BEFORE the
+  // Copy accepted invitations (KV redemptions) into the member list, with no end date (sow-510), BEFORE the
   // member gathering has to see them next run (the Worker fast-path covers the gap in the meantime). Dry
   // run reports intent; apply lists KV + opens one auto-merged PR for any missing grant.
   if (dryRun) {
@@ -468,14 +463,9 @@ async function main() {
       });
       console.log(
         r.synced
-          ? `reconcile: folded ${r.additions} coupon redemption(s) into grandfather grants in KV${r.conversions ? `, ${r.conversions} converted from permanent comp (SOW-142)` : ''}.`
+          ? `reconcile: added ${r.additions} accepted invitation(s) to the member list in KV.`
           : `reconcile: coupon-grants sync SKIPPED (${r.reason}).`,
       );
-      if (r.skippedBounded?.length) {
-        for (const s of r.skippedBounded) {
-          console.log(`reconcile: coupon fold SKIPPED bounded non-coupon grant for ${s.githubId} (reason: ${s.reason}; until: ${s.until}): owner call, never rewritten silently.`);
-        }
-      }
     } catch (e) {
       console.error('reconcile: coupon-grants sync FAILED:', e?.message ?? e);
       process.exitCode = 1;
@@ -652,7 +642,7 @@ async function main() {
   let counts = {};
   let failures = [];
   try {
-    ({ counts, failures } = await enactPlan(actions, { github, discord, resend }, env));
+    ({ counts, failures } = await enactPlan(actions, { github, discord }, env));
   } catch (e) {
     console.error('reconcile: enact FAILED:', e?.message ?? e);
     process.exitCode = 1;

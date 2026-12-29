@@ -20,13 +20,13 @@ import MemberLookup from '../components/admin/MemberLookup.astro'; // sow-331
       <div data-admin-body hidden>
         <div class="sec-head">
           <h1 class="h1">Admin tools</h1>
-          <p class="lead">Moderate content, manage member status, and assign roles across the co-op. Every action opens a gated pull request that auto-merges; the SOW-005 gate re-checks your role.</p>
+          <p class="lead">Moderate content, manage members, and assign roles. Changes to members, invitations and campaigns take effect at once. Changes to content, roles and settings open a pull request that merges by itself.</p>
         </div>
         <nav class="adm-tabs" role="tablist" aria-label="Admin sections" data-admin-tabs hidden>
           <button type="button" role="tab" data-tab="admin" aria-selected="false">Admin tools</button>
           <button type="button" role="tab" data-tab="quotes" data-min="admin" aria-selected="false" hidden>Splash quotes</button>
           <button type="button" role="tab" data-tab="news-sources" data-min="admin" aria-selected="false" hidden>News sources</button>
-          <button type="button" role="tab" data-tab="coupons" data-min="admin" aria-selected="false" hidden>Coupons</button>
+          <button type="button" role="tab" data-tab="coupons" data-min="admin" aria-selected="false" hidden>Campaigns</button>
           <button type="button" role="tab" data-tab="submissions" data-min="superadmin" aria-selected="false" hidden>Submissions</button>{/* sow-510 */}
           <button type="button" role="tab" data-tab="invitations" data-min="superadmin" aria-selected="false" hidden>Invitations</button>{/* sow-481 */}
           <button type="button" role="tab" data-tab="community" data-min="superadmin" aria-selected="false" hidden>Community</button>{/* sow-494 */}
@@ -56,7 +56,7 @@ import MemberLookup from '../components/admin/MemberLookup.astro'; // sow-331
           <gbti-news-source-manager></gbti-news-source-manager>
         </div>
         <div class="adm-card" data-panel="coupons" hidden>
-          <h2 class="h2">Coupons</h2>
+          <h2 class="h2">Campaigns</h2>
           <gbti-coupon-manager></gbti-coupon-manager>
         </div>
         {/* sow-510: SUPERADMIN. Projects makers sent through /submit-project/, private to them and to us. Same gating as the
@@ -65,7 +65,7 @@ import MemberLookup from '../components/admin/MemberLookup.astro'; // sow-331
           <h2 class="h2">Submissions</h2>
           <gbti-submissions></gbti-submissions>
         </div>
-        {/* sow-481: the prepared listings (invitations) left the Coupons tab for their own. SUPERADMIN: the tab carries
+        {/* sow-481: the prepared listings (invitations) left the Campaigns tab for their own. SUPERADMIN: the tab carries
             data-min="superadmin" and the module is imported in the superadmin block below, so an admin sees neither. */}
         <div class="adm-card" data-panel="invitations" hidden>
           <h2 class="h2">Invitations</h2>

@@ -17,21 +17,17 @@
 //
 // What a readable listing shows is publicListingView: the project, the greeting and the personal message, the
 // suggested note, the preparer's login, the tied account's login (sow-434, for the example profile's GitHub link),
-// and the campaign's tier and length (left out for an invitation tied to an existing member, sow-480). Never the
+// and whether accepting makes them a member (false for an invitation tied to an existing one, sow-480). Never the
 // administration note (that lives on the invite and is not read into the answer), never a code, never an account
 // number, so never the number a tie is stored by.
-//
-// THE CAMPAIGN IS READ FOR ITS TERMS ONLY, WITHOUT THE ACTIVE GATE (sow-231 trap 1, sow-427 trap 6): switching a
-// campaign off closes its walk-up code, and must not void a prepared invitation already in someone's inbox. A
-// registry that cannot be read leaves the tier and length null; the page then omits that line rather than guess.
 //
 // No logging: the code is a bearer secret, and everything in the answer is about a person.
 
 import { rateLimit } from './abuse.mjs';
 import { readInvite } from './invites-store.mjs';
-import { readCouponsConfig } from './coupons.mjs';
+import { resolveRedeemable } from './coupons.mjs';
 import { readListing, readListingImage } from './prepared-store.mjs';
-import { COUPON_CODE_RE, couponsFromParsed, normalizeCouponCode } from '../../membership/coupons.mjs';
+import { COUPON_CODE_RE, normalizeCouponCode } from '../../membership/coupons.mjs';
 import { isListingId, isListingImageName, publicReadable, publicListingView, invitationTitle } from '../../membership/prepared-listings.mjs';
 
 /** The per-IP limits on the two public reads. An image page load asks for several images, so its limit is wider. */
@@ -77,15 +73,7 @@ async function readable(request, env, { kv, now, limiter, limit, ipFallback = ''
 export async function inviteListingRead(request, env, { kv = env?.SIGNUP_KV, now = new Date(), limiter = rateLimit } = {}) {
   const r = await readable(request, env, { kv, now, limiter, limit: LISTING_READ_LIMIT });
   if (r.res) return r.res;
-  let terms = null;
-  // sow-480: an invitation tied to an existing member grants no year, so its terms are not read at all
-  // (publicListingView drops them for such a listing regardless; this only saves the registry read).
-  const config = r.listing.recipientMember === true ? null : await readCouponsConfig(kv, now instanceof Date ? now : new Date(now));
-  if (config) {
-    const c = couponsFromParsed(config).get(normalizeCouponCode(r.invite.campaign));
-    if (c) terms = { tier: c.tier, freeDays: c.freeDays };
-  }
-  return { status: 200, body: { ok: true, listing: publicListingView(r.listing, terms) } };
+  return { status: 200, body: { ok: true, listing: publicListingView(r.listing) } };
 }
 
 /**
@@ -114,4 +102,29 @@ export async function inviteTitleRead(request, env, { kv = env?.SIGNUP_KV, now =
   const title = invitationTitle({ recipientName: r.listing.recipientName, title: r.listing.frontmatter?.title ?? r.listing.title });
   if (!title) return inactiveResponse();
   return { status: 200, body: { ok: true, title } };
+}
+
+/** The per-IP limit on "is this invitation still open", asked once by each visit to an invitation page. */
+export const INVITE_STATE_LIMIT = Object.freeze({ limit: 30, windowSeconds: 600, prefix: 'rl:invite-state:' });
+
+/**
+ * GET /invite/state?code= (sow-510): can this link still make somebody a member? `{ ok: true, open }`, and nothing else.
+ *
+ * Shared links closed on 2026-12-28, and people still hold them, so the invitation pages ask BEFORE offering a sign-in
+ * that would only produce a free account. The answer is one bit: a shared code, a used, revoked or expired link and a
+ * code that never existed all read `open: false`, so it cannot be used to learn which codes were real. A page that gets
+ * no answer (a limit, an outage) says nothing, and the sign-in decides, as it always did.
+ */
+export async function inviteStateRead(request, env, { kv = env?.SIGNUP_KV, now = new Date(), limiter = rateLimit } = {}) {
+  if (!kv) return { status: 503, body: { ok: false, error: 'unavailable' } };
+  const code = normalizeCouponCode(new URL(request.url).searchParams.get('code'));
+  if (!COUPON_CODE_RE.test(code)) return { status: 200, body: { ok: true, open: false } };
+  let rl;
+  try { rl = await limiter({ kv, ip: request.headers.get('CF-Connecting-IP') || '', ...INVITE_STATE_LIMIT, now: msOf(now) }); } catch { rl = null; }
+  if (!rl?.allowed) return { status: 429, body: { ok: false, error: 'rate_limited' } };
+  try {
+    return { status: 200, body: { ok: true, open: Boolean(await resolveRedeemable(kv, code, now instanceof Date ? now : new Date(now))) } };
+  } catch {
+    return { status: 503, body: { ok: false, error: 'unavailable' } };
+  }
 }

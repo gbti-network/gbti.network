@@ -3,15 +3,8 @@
 // limit; reconcile.mjs re-exports every name here, so existing importers keep working. No top-level side
 // effects: every function takes its clients, overrides and env as arguments.
 
-import { deriveStatusFromCustomer, deriveMembershipFromCustomer, STATUS } from '../../membership/derive-status.mjs';
 import { effectiveStatus, roleOf } from '../../membership/overrides.mjs';
 import { buildEnvPriceTierMap, resolveEffectiveTier } from '../../membership/tier-gate.mjs'; // sow-185: price map + override-aware tier
-
-/** Has this customer converted to a paid (active/past_due) subscription? Used to skip the day-87 reminder. */
-function isConverted(customer) {
-  const derived = deriveStatusFromCustomer(customer);
-  return derived === STATUS.paid;
-}
 
 /**
  * Resolve the on-disk folder (username) a Stripe customer owns. Authoritative and fail-closed.
@@ -55,18 +48,14 @@ export function resolveUsername(githubId, githubLogin, overrides, repoIndex) {
  * passed in by gatherMembers (the set of managed roles the member currently holds, from Discord
  * getMember); it defaults to empty so the planner stays idempotent when the Discord client is absent.
  */
-export function memberEntryFor(customer, overrides, now, { repoIndex = null, discordRoles = [], priceTierMap = null } = {}) {
+export function memberEntryFor(customer, overrides, now, { repoIndex = null, discordRoles = [] } = {}) {
   const meta = customer.metadata ?? {};
   const githubId = String(meta.github_id ?? '');
   const githubLogin = meta.github_login ?? null;
-  const derived = deriveStatusFromCustomer(customer, now);
-  const effective = effectiveStatus(githubId, derived, overrides, now);
-  // sow-185: resolve the effective TIER (override-aware) for the Content-Creator Discord badge. stripeTier comes
-  // from the subscription's price id; the override source wins (staff/grandfather -> creator). INERT until the
-  // price env is mapped. With no price env the map is empty and tierForPrice now fails closed to `none`
-  // (2026-08-11); nothing consumes this tier unless shouldSyncCreatorRole is true, which needs that same env.
-  const stripeTier = deriveMembershipFromCustomer(customer, { priceTierMap, now }).tier;
-  const tier = resolveEffectiveTier({ source: effective.source, status: effective.status, stripeTier, grant: overrides.grandfathers.get(githubId) });
+  // The Customer says WHO this is (their Discord id, their address), never WHETHER they are a member (sow-510). Grants the
+  // Worker wrote since the last run are already in `overrides` (applyPendingCouponGrants).
+  const effective = effectiveStatus(githubId, null, overrides, now);
+  const tier = resolveEffectiveTier({ source: effective.source, grant: overrides.grandfathers.get(githubId) });
   const username = resolveUsername(githubId, githubLogin, overrides, repoIndex);
   return {
     githubId,
@@ -74,23 +63,11 @@ export function memberEntryFor(customer, overrides, now, { repoIndex = null, dis
     discordUserId: meta.discord_user_id ?? null,
     email: customer.email ?? null,
     username,
-    derived,
     effective,
-    tier, // sow-185: the effective paid tier (drives the Content-Creator Discord badge)
+    tier, // sow-185: the effective tier (drives the Content-Creator Discord badge)
     role: roleOf(githubId, overrides.roles),
-    trialStartedAt: meta.trial_started_at ?? null,
-    converted: isConverted(customer),
     discordRoles,
-    couponGrant: couponGrantFor(githubId, overrides), // SOW-119: feeds the coupon-expiry reminder
   };
-}
-
-/** SOW-119: extract a coupon grant ({ code, until }) from the member's grandfather entry, if any. */
-export function couponGrantFor(githubId, overrides) {
-  const entry = overrides?.grandfathers?.get?.(String(githubId));
-  const reason = String(entry?.reason ?? '');
-  if (!entry || !entry.until || !reason.startsWith('coupon:')) return null;
-  return { code: reason.slice('coupon:'.length), until: entry.until };
 }
 
 /**
@@ -175,13 +152,12 @@ export function shouldSyncCreatorRole(env = {}) {
 export async function gatherMembers(stripe, overrides, now, { repoIndex = null, discord = null, env = {} } = {}) {
   const members = [];
   const guildId = env.DISCORD_GUILD_ID ?? null;
-  const priceTierMap = buildEnvPriceTierMap(env); // sow-185: built once; INERT (legacy $150 -> creator) until the $5 price is mapped
   for await (const customer of stripe.listCustomers()) {
     const meta = customer.metadata ?? {};
     if (!meta.github_id) continue; // not a membership customer
     const githubId = String(meta.github_id);
     const discordRoles = await resolveDiscordRoles(discord, guildId, meta.discord_user_id ?? null, env);
-    const entry = memberEntryFor(customer, overrides, now, { repoIndex, discordRoles, priceTierMap });
+    const entry = memberEntryFor(customer, overrides, now, { repoIndex, discordRoles });
 
     // NO "unresolved folder" WARNING HERE, deliberately. Removed 2026-08-11; do not re-add it.
     //
@@ -210,11 +186,11 @@ export async function gatherMembers(stripe, overrides, now, { repoIndex = null, 
  * managed Discord role is still synced. gatherMembers iterates Stripe customers only, so a complimentary
  * co-op member granted access who never ran the paid signup (no Stripe customer) would otherwise never be
  * enumerated, and their Member role never assigned. `seen` is the set of github_ids already produced from
- * Stripe (skip those: their Stripe metadata is authoritative for trial/discord ids). discord_user_id is
+ * Stripe (skip those: their Stripe metadata is authoritative for the Discord id). discord_user_id is
  * resolved from the DISCORD_MENTION_OVERRIDES login->id map (kept out of the public repo). A member whose
  * discord_user_id does not resolve still yields an entry (so a later content reconcile can find their
  * folder), but with no discordUserId the planner emits no Discord action for them. Effective status comes
- * from the overrides alone (derived 'none', no Stripe): grandfather -> paid -> Member role; ban -> Locked.
+ * from the overrides alone: grandfather -> paid -> Member role; ban -> Locked.
  */
 export async function gatherOverrideOnlyMembers(overrides, now, { seen = new Set(), repoIndex = null, discord = null, env = {} } = {}) {
   const members = [];
@@ -229,12 +205,12 @@ export async function gatherOverrideOnlyMembers(overrides, now, { seen = new Set
     seen.add(githubId);
     const login = e?.login ?? null;
     const discordUserId = login ? (userMap.get(String(login).toLowerCase()) ?? null) : null;
-    const effective = effectiveStatus(githubId, 'none', overrides, now);
+    const effective = effectiveStatus(githubId, null, overrides, now);
     // sow-185: resolve the tier for the Content-Creator Discord badge. These override-only members have NO
     // Stripe subscription, so the tier comes entirely from the override (grandfather -> the grant's tier,
     // default member (owner Q15); staff -> creator; ban -> none). Mirrors memberEntryFor so the Stripe-customer path and
     // this override-only path agree, and so a grandfathered creator is not stripped of @Creator every run.
-    const tier = resolveEffectiveTier({ source: effective.source, status: effective.status, grant: overrides.grandfathers.get(githubId) });
+    const tier = resolveEffectiveTier({ source: effective.source, grant: overrides.grandfathers.get(githubId) });
     const username = resolveUsername(githubId, login, overrides, repoIndex);
     const discordRoles = await resolveDiscordRoles(discord, guildId, discordUserId, env);
     members.push({
@@ -243,12 +219,9 @@ export async function gatherOverrideOnlyMembers(overrides, now, { seen = new Set
       discordUserId,
       email: null,
       username,
-      derived: 'none',
       effective,
       tier, // sow-185: keep the Content-Creator badge consistent with the Stripe-customer path + the Worker
       role: roleOf(githubId, overrides.roles),
-      trialStartedAt: null,
-      converted: false,
       discordRoles,
     });
   }
@@ -267,5 +240,5 @@ export async function gatherTargetedMember(stripe, overrides, now, githubId, { r
     return [];
   }
   const discordRoles = await resolveDiscordRoles(discord, env.DISCORD_GUILD_ID ?? null, customer.metadata?.discord_user_id ?? null, env);
-  return [memberEntryFor(customer, overrides, now, { repoIndex, discordRoles, priceTierMap: buildEnvPriceTierMap(env) })];
+  return [memberEntryFor(customer, overrides, now, { repoIndex, discordRoles })];
 }

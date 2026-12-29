@@ -1,19 +1,18 @@
-// SOW-005 PR-gate tests. Drives the pure core evaluatePR() with fixture PR-event payloads, a fake
-// Stripe client, and in-memory overrides Maps. No network, no secrets, no GitHub. Confirms the gate
+// SOW-005 PR-gate tests. Drives the pure core evaluatePR() with fixture PR-event payloads and
+// in-memory overrides Maps. sow-510: the gate has no Stripe client; the member list is the whole answer. No network, no secrets, no GitHub. Confirms the gate
 // reuses decide() and fails closed.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { evaluatePR, parseEvent, STATUS_CONTEXT, shouldAutoClose, shouldAutoMerge, CLOSE_LABELS, CLOSE_NUDGE } from '../scripts/pr-gate.mjs';
-import { buildPriceTierMap } from '../membership/tiers.mjs';
 
 // ---- fixtures --------------------------------------------------------------
 
 // github_id -> username folder map (house/members-index.yml shape, already parsed).
 const MEMBERS_INDEX = new Map([
   ['100', 'octocat'], // paid member
-  ['200', 'trialer'], // trialing member
+  ['200', 'signedin'], // a free account that has a folder
   ['300', 'badactor'], // member who tries to escalate
   ['900', 'adminuser'], // admin
 ]);
@@ -22,37 +21,14 @@ const MEMBERS_INDEX = new Map([
 const ROLES = new Map([['900', 'admin']]);
 
 const EMPTY_BANS = new Map();
-const EMPTY_GRANDFATHERS = new Map();
+/** The members: 100 and 300. Nobody else here is one. */
+const MEMBERS = new Map([['100', { github_id: '100', reason: 'coupon:CODEABLE7F3Q' }], ['300', { github_id: '300' }]]);
 
-function overrides({ roles = ROLES, bans = EMPTY_BANS, grandfathers = EMPTY_GRANDFATHERS } = {}) {
+function overrides({ roles = ROLES, bans = EMPTY_BANS, grandfathers = MEMBERS } = {}) {
   return { roles, bans, grandfathers, membersIndex: MEMBERS_INDEX };
 }
 
-// A fake Stripe client honoring the deriveStatus() contract: findCustomerByGithubId(id) -> customer|null.
-// `customers` maps github_id -> customer object (or a function to throw).
-function fakeStripe(customers) {
-  return {
-    async findCustomerByGithubId(githubId) {
-      const entry = customers[String(githubId)];
-      if (typeof entry === 'function') return entry(); // lets a fixture throw
-      return entry ?? null;
-    },
-  };
-}
-
-// Customer shapes: an active subscription = paid; a card-less customer inside the 90-day window = trialing.
 const NOW = new Date('2026-06-02T00:00:00Z');
-// 2026-08-11: the paid fixture now carries a PRICE ID, and the tests pass a matching PRICE_MAP.
-//
-// Before, it carried neither, and these tests passed only because tierForPrice granted `creator` on an empty
-// map. That default has been removed as a fail-open, and its removal made these tests deny. They were not
-// asserting the gate's real behaviour; they were asserting the bug. Production passes the ids via
-// pr-membership-gate.yml, so a fixture WITH a price and a map is the faithful mirror of the real gate.
-const LEGACY_PRICE = 'price_legacy150';
-const PRICE_MAP = buildPriceTierMap({ priceTiers: { [LEGACY_PRICE]: 'creator' } }) // sow-185: this fixture wants a CREATOR price. It used to lean on the legacy seed, which the owner
-  // ruled to MEMBER on 2026-09-02, so it now says creator outright instead of inheriting a default.;
-const paidCustomer = { id: 'cus_paid', metadata: { github_id: '100' }, subscriptions: { data: [{ status: 'active', created: 1, items: { data: [{ price: { id: LEGACY_PRICE } }] } }] } };
-const trialCustomer = { id: 'cus_trial', metadata: { github_id: '200', trial_started_at: '2026-05-01T00:00:00Z' }, subscriptions: { data: [] } };
 
 // A PR-event payload fixture (the pull_request_target event shape the gate reads).
 function event({ number = 1, authorId, headSha = 'sha-' + number }) {
@@ -61,14 +37,12 @@ function event({ number = 1, authorId, headSha = 'sha-' + number }) {
 
 // ---- core decision matrix --------------------------------------------------
 
-test('paid member editing only their own folder -> success + paid (auto-merge)', async () => {
+test('a member editing only their own folder -> success + paid (auto-merge)', async () => {
   const ev = event({ authorId: 100 });
   const d = await evaluatePR({
     author: ev.pull_request.user.id,
     paths: ['members/octocat/posts/hello/index.md'],
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 100: paidCustomer }),
     now: NOW,
   });
   assert.equal(d.check, 'pass');
@@ -77,14 +51,10 @@ test('paid member editing only their own folder -> success + paid (auto-merge)',
   assert.equal(d.status, 'paid');
 });
 
-// 2026-10-16: editorial review is retired. The fixture above is a CREATOR price, which the old `held-for-review`
-// branch never touched, so it could not see the hold. This one is the supporter the hold was aimed at: a MEMBER-tier
-// author whose PR the publishing app did NOT open (the opener is the member, not the bot), read through the same
+// 2026-10-16: editorial review is retired. The hold was aimed at a plain MEMBER-tier author whose PR the publishing app
+// did NOT open (the opener is the member, not the bot), read through the same
 // parseEvent the gate runs. Every reviewed content type must pass and auto-merge.
-test('member-tier supporter, own-folder content PR opened by hand (not the app) -> success + paid + auto-merge', async () => {
-  const MEMBER_PRICE = 'price_supporter';
-  const priceTierMap = buildPriceTierMap({ priceTiers: { [MEMBER_PRICE]: 'member' } });
-  const supporter = { id: 'cus_sup', metadata: { github_id: '100' }, subscriptions: { data: [{ status: 'active', created: 1, items: { data: [{ price: { id: MEMBER_PRICE } }] } }] } };
+test('member-tier author, own-folder content PR opened by hand (not the app) -> success + paid + auto-merge', async () => {
   const handOpened = { number: 9, pull_request: { number: 9, user: { id: 100 }, head: { sha: 'h9', ref: 'my-post', repo: { id: 2, owner: { id: 100 } } }, base: { repo: { id: 1 } } } };
   const ev = parseEvent(handOpened, '999');
   assert.equal(ev.botOpened, false);
@@ -94,7 +64,7 @@ test('member-tier supporter, own-folder content PR opened by hand (not the app) 
     ['members/octocat/prompts/ask/index.md'],
     ['members/octocat/shares/20261016120000-x.md'],
   ]) {
-    const d = await evaluatePR({ author: ev.author, paths, overrides: overrides(), priceTierMap, stripe: fakeStripe({ 100: supporter }), now: NOW });
+    const d = await evaluatePR({ author: ev.author, paths, overrides: overrides(), now: NOW });
     assert.equal(d.tier, 'member', paths[0]);
     assert.equal(d.check, 'pass', paths[0]);
     assert.equal(d.label, 'paid', `${paths[0]}: never held-for-review`);
@@ -103,20 +73,22 @@ test('member-tier supporter, own-folder content PR opened by hand (not the app) 
   }
 });
 
-test('trial member content PR -> failure + rejected-not-paid (publishing is paid-only)', async () => {
+test('an account that is not a member -> rejected, even with a folder of its own', async () => {
   const ev = event({ authorId: 200 });
-  const d = await evaluatePR({
-    author: ev.pull_request.user.id,
-    paths: ['members/trialer/profile.md'],
-    overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 200: trialCustomer }),
-    now: NOW,
-  });
+  const d = await evaluatePR({ author: ev.pull_request.user.id, paths: ['members/signedin/profile.md'], overrides: overrides(), now: NOW });
   assert.equal(d.check, 'fail');
-  assert.equal(d.label, 'rejected-not-paid');
+  assert.equal(d.label, 'rejected-not-a-member');
   assert.equal(d.autoMerge, false);
-  assert.equal(d.status, 'trialing');
+  assert.equal(d.status, 'none');
+});
+
+test('sow-510: a grant for life passes, one that has ended does not, and a ban beats both', async () => {
+  const paths = ['members/octocat/posts/hello/index.md'];
+  const gate = (over) => evaluatePR({ author: 100, paths, overrides: overrides(over), now: NOW });
+  assert.equal((await gate({ grandfathers: new Map([['100', { github_id: '100', until: null }]]) })).label, 'paid');
+  assert.equal((await gate({ grandfathers: new Map([['100', { github_id: '100', until: '2027-01-01' }]]) })).label, 'paid', 'a date still ahead');
+  assert.equal((await gate({ grandfathers: new Map([['100', { github_id: '100', until: '2026-01-01' }]]) })).check, 'fail');
+  assert.equal((await gate({ bans: new Map([['100', { github_id: '100' }]]) })).check, 'fail');
 });
 
 test('member touching house/roles.yml -> failure + rejected-escalation', async () => {
@@ -125,8 +97,6 @@ test('member touching house/roles.yml -> failure + rejected-escalation', async (
     author: ev.pull_request.user.id,
     paths: ['house/roles.yml'],
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 300: paidCustomer }), // paid does not matter: escalation hard-fails first
     now: NOW,
   });
   assert.equal(d.check, 'fail');
@@ -139,8 +109,6 @@ test("member editing another member's folder with no owner approval -> held cont
     author: ev.pull_request.user.id,
     paths: ['members/octocat/posts/steal/index.md'],
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 300: paidCustomer }),
     now: NOW,
   });
   assert.equal(d.check, 'fail');
@@ -159,8 +127,6 @@ test('contribution merges when the folder owner approved and is paid', async () 
     author: ev.pull_request.user.id,
     paths: ['members/octocat/posts/improve/index.md'],
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 300: paidCustomer }),
     now: NOW,
     resolveOwner,
   });
@@ -176,8 +142,6 @@ test('contribution stays held when the owner approved but is not paid', async ()
     author: ev.pull_request.user.id,
     paths: ['members/octocat/posts/improve/index.md'],
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 300: paidCustomer }),
     now: NOW,
     resolveOwner,
   });
@@ -191,8 +155,6 @@ test('admin disabling another member (status flip) -> success', async () => {
     author: ev.pull_request.user.id,
     paths: ['members/octocat/posts/hello/index.md'],
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({}), // admin has no Stripe customer; membership-exempt
     now: NOW,
   });
   assert.equal(d.check, 'pass');
@@ -209,31 +171,12 @@ test('admin editing only their OWN folder -> success + auto-merge (staff own-fol
     author: ev.pull_request.user.id,
     paths,
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({}), // admin has no Stripe customer; staff is paid-equivalent
     now: NOW,
   });
   assert.equal(d.check, 'pass');
   assert.equal(d.autoMerge, true); // own-folder staff content is auto-merge eligible
   assert.equal(d.role, 'admin');
   assert.equal(shouldAutoMerge(d, paths), true); // ...and the actuator fires for it
-});
-
-test('Stripe lookup throws -> failure (fail closed, treated as unpaid)', async () => {
-  const ev = event({ authorId: 100 });
-  const d = await evaluatePR({
-    author: ev.pull_request.user.id,
-    paths: ['members/octocat/posts/hello/index.md'],
-    overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 100: () => { throw new Error('stripe 503'); } }),
-    now: NOW,
-  });
-  // A known member whose Stripe lookup errors folds to status 'none', which reads as not-a-member.
-  // The merge is correctly blocked; main() will NOT auto-close because the lookup was unhealthy.
-  assert.equal(d.check, 'fail');
-  assert.equal(d.label, 'rejected-not-a-member');
-  assert.equal(d.status, 'none');
 });
 
 // ---- additional fail-closed / override coverage ----------------------------
@@ -244,8 +187,6 @@ test('banned author -> failure + banned, overriding paid status', async () => {
     author: ev.pull_request.user.id,
     paths: ['members/octocat/posts/hello/index.md'],
     overrides: overrides({ bans: new Map([['100', { github_id: '100' }]]) }),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({ 100: paidCustomer }),
     now: NOW,
   });
   assert.equal(d.check, 'fail');
@@ -263,8 +204,6 @@ test('sow-323: a grandfathered author (tierless -> member) publishes, and is sti
     author: ev.pull_request.user.id,
     paths: ['members/octocat/profile.md'],
     overrides: overrides({ grandfathers: new Map([['100', { github_id: '100' }]]) }),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({}), // no customer; grandfather still confers effective-paid, but the tier is now member
     now: NOW,
   });
   assert.equal(d.check, 'pass');
@@ -277,8 +216,6 @@ test('unmapped author (no folder, no customer) -> rejected-not-a-member, never d
     author: ev.pull_request.user.id,
     paths: ['members/someoneelse/posts/x/index.md'],
     overrides: overrides(),
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({}),
     now: NOW,
   });
   // A visitor with no customer is not a member; the members-only gate rejects before anything else.
@@ -286,13 +223,11 @@ test('unmapped author (no folder, no customer) -> rejected-not-a-member, never d
   assert.equal(d.label, 'rejected-not-a-member');
 });
 
-test('shouldAutoClose closes a non-member OR a non-paid trial content PR, only on a healthy Stripe lookup', () => {
-  assert.equal(shouldAutoClose('rejected-not-a-member', true), true);
-  assert.equal(shouldAutoClose('rejected-not-a-member', false), false); // outage: never close
-  assert.equal(shouldAutoClose('rejected-not-paid', true), true); // trial publish attempt: closed with an upgrade nudge
-  assert.equal(shouldAutoClose('rejected-not-paid', false), false); // outage: never close
-  assert.equal(shouldAutoClose('contribution-pending-owner', true), false); // a held PAID contribution is never closed
-  assert.equal(shouldAutoClose('paid', true), false);
+test('shouldAutoClose closes a content PR from somebody who is not a member, and nothing else', () => {
+  // It used to ask whether the Stripe lookup was healthy, so an outage never closed anybody's work. The list this reads now
+  // is loaded before any decision, and the gate stops there when it cannot be read (test/pr-gate-*.test.mjs).
+  for (const label of ['rejected-not-a-member', 'rejected-not-paid']) assert.equal(shouldAutoClose(label), true, label);
+  for (const label of ['contribution-pending-owner', 'paid', 'admin-review', 'rejected-escalation', '', undefined]) assert.equal(shouldAutoClose(label), false, String(label));
 });
 
 test('shouldAutoMerge: a passing own-folder member PR auto-merges; a protected-path or non-pass PR never does', () => {
@@ -338,8 +273,6 @@ test('bot author (botId) is treated as admin and is membership-exempt', async ()
     author: ev.pull_request.user.id,
     paths: ['members/octocat/posts/hello/index.md'],
     overrides: overrides({ roles: new Map() }), // bot not even in roles.yml here
-    priceTierMap: PRICE_MAP,
-    stripe: fakeStripe({}),
     botId: 4242,
     now: NOW,
   });

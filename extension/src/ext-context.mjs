@@ -41,11 +41,6 @@ export function buildExtContext(store) {
     membership() {
       return store.get('membership') ?? 'unknown';
     },
-    /** SOW-119 QA: the coupon-grant end date (ISO) cached at login/resolution; null when the paid status
-     *  is not coupon-sourced. Drives the extension expiry countdown. */
-    couponUntil() {
-      return store.get('couponUntil') ?? null;
-    },
     /** sow-185: the resolved paid TIER (none|member|creator) cached at resolution. Presentation-only (the
      *  real creator gate is authorizeCreator server-side); drives the page signal + any creator-tier UI.
      *  Fail-closed to 'none' when unresolved, matching the Worker's own default. */
@@ -66,8 +61,8 @@ export function buildExtContext(store) {
       if (!membershipFlight) {
         devlog('membership', 'resolving via oracle + house overrides');
         membershipFlight = resolveMembership({ githubId: String(id.githubId), token: t, signupBase: SIGNUP_BASE, readFile: (p) => this.reader.readFile(p) })
-          .then(({ stripeStatus, membership, couponUntil, paidTier, folder }) => {
-            store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? 'none' });
+          .then(({ stripeStatus, membership, paidTier, folder }) => {
+            store.set({ stripeStatus, membership, paidTier: paidTier ?? 'none' });
             // sow-428: keep the stored folder (GBTI name) in step with the members index.
             const cur = store.get('identity');
             if (folder && cur && cur.githubId === id.githubId && cur.username !== folder) store.set({ identity: { ...cur, username: folder } });

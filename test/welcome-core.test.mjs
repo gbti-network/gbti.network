@@ -3,35 +3,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { phaseLabel, shuffle, excludeSelf, paginate, resumeStep, accountKey, socialPrefill } from '../client-ui/src/welcome-core.mjs';
 
-test('phaseLabel maps paid/trialing and never throws (unknown + lapsed -> neutral)', () => {
-  assert.equal(phaseLabel('paid').phase, 'paid');
-  assert.equal(phaseLabel('paid').upgrade, false);
-  assert.equal(phaseLabel('trialing').phase, 'trial');
-  assert.equal(phaseLabel('trialing').upgrade, false, 'sow-510: there is nothing to upgrade to');
-  for (const s of ['unknown', 'expired', 'cancelled', 'none', 'banned', undefined, null, 'weird']) {
+test('phaseLabel: a member is told so, and everybody else gets a neutral line that sells nothing', () => {
+  const member = phaseLabel('paid');
+  assert.equal(member.phase, 'paid');
+  assert.equal(member.upgrade, false);
+  assert.doesNotMatch(`${member.title} ${member.body}`, /until|\byear\b|days|bill/i, 'no length and no end date');
+  assert.equal(phaseLabel('none').phase, 'free');
+  assert.equal(phaseLabel('none').upgrade, false);
+  for (const s of ['trialing', 'unknown', 'expired', 'cancelled', 'banned', undefined, null, 'weird']) {
     const r = phaseLabel(s);
     assert.equal(r.phase, 'neutral', `${s} -> neutral`);
     assert.equal(r.upgrade, false);
     assert.ok(r.title && r.body, 'always has copy');
   }
-});
-
-// SOW-119 QA (2026-07-21): a coupon member is oracle-paid but did NOT pay. A live couponUntil reframes the
-// banner with its end date; expired/malformed grants fall through to plain paid.
-test('phaseLabel: a live coupon grant names its end date and bills nothing', () => {
-  const now = new Date('2026-07-21T12:00:00Z').valueOf();
-  const r = phaseLabel('paid', { couponUntil: '2027-07-21T12:00:00Z', now });
-  assert.equal(r.phase, 'coupon');
-  assert.equal(r.upgrade, false);
-  assert.equal(r.title, 'You are a member');
-  assert.match(r.body, /July 21, 2027/, 'names the end date');
-  assert.match(r.body, /nothing bills automatically/i);
-  // expired or malformed grants fall through to the plain paid banner
-  assert.equal(phaseLabel('paid', { couponUntil: '2026-01-01T00:00:00Z', now }).phase, 'paid');
-  assert.equal(phaseLabel('paid', { couponUntil: 'not-a-date', now }).phase, 'paid');
-  assert.equal(phaseLabel('paid', { couponUntil: null, now }).phase, 'paid');
-  // couponUntil never upgrades a non-paid status
-  assert.equal(phaseLabel('trialing', { couponUntil: '2027-07-21T12:00:00Z', now }).phase, 'trial');
 });
 
 test('shuffle is a permutation (no drops/dupes), deterministic for a fixed rng, and pure', () => {

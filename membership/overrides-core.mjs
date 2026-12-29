@@ -1,8 +1,10 @@
 // Pure, node-free overrides logic: roles, bans, grandfather grants, the github_id -> username map, and the
-// effective-status precedence (ban > staff > grandfather > Stripe). Split out of overrides.mjs (which adds the
+// effective-status precedence (ban > staff > member grant; sow-510: Stripe has no part). Split out of overrides.mjs (which adds the
 // node:fs I/O wrappers) so the SAME logic runs in the Cloudflare Worker (SOW-015 GET /membership/key), which
 // cannot import node:fs. overrides.mjs re-exports everything here, so existing importers are unchanged.
 // See .data/specs/roles-and-capabilities.md for the precedence rules.
+
+import { dateAhead, memberGrantLive } from './member-grant.mjs';
 
 export const ROLE = Object.freeze({
   member: 'member',
@@ -168,24 +170,35 @@ export function grandfatherActive(githubId, grandfathers, now = new Date()) {
   if (!entry) return false;
   const until = entry.until;
   if (until === undefined || until === null || until === '') return true;
-  const untilDate = new Date(until);
-  if (Number.isNaN(untilDate.getTime())) return false; // FAIL CLOSED: an unparseable `until` expires the grant
-  return now.getTime() < untilDate.getTime();
+  return dateAhead(until instanceof Date ? until.toISOString() : String(until), now); // FAIL CLOSED: an unreadable `until` ends the grant
 }
 
 /**
- * Resolve effective status from the Stripe-derived status plus git-native overrides.
- * Returns { status, source } where status is one of:
- *   banned | paid | trialing | expired | cancelled | none
- * Precedence: ban (deplatform) > staff (paid-equivalent) > grandfather (paid, no sub) > Stripe-derived.
- * Staff (moderator/admin/superadmin) never pay and their content stays published; this matches the gate,
- * which exempts staff from the membership check. A ban still overrides everything. `roles` is optional:
- * callers that do not pass it (the gate, which handles staff via decide()) simply skip the staff tier.
+ * WHO IS A MEMBER, and why. Returns { status, source }:
+ *   banned / ban           a ban beats everything
+ *   paid / staff           moderators, admins and superadmins
+ *   paid / grandfather     a live entry in the durable member list
+ *   paid / coupon          a live grant the Worker wrote that the daily job has not copied into that list yet
+ *   none / none            everybody else: a free account
+ *
+ * 'paid' MEANS "MEMBER" (sow-510). The word stays because every gate, the site and installed extensions read it.
+ *
+ * NO PAYMENT RECORD ENTERS HERE, and that is the point of the second argument being a RECORD. It used to be the
+ * Stripe-derived status. A donation that repeats is a Stripe subscription, so reading Stripe would make a donor a
+ * member, which the owner ruled out ("No, acceptance only"). A caller that still passes a status word gets
+ * memberGrantLive('paid'), which is false: the mistake withholds membership instead of granting it.
+ *
+ * `roles` is optional: the gate applies staff itself, in decide(), so it leaves them out here.
+ *
+ * @param {string|number} githubId
+ * @param {object|null} grant   the `coupon-grant:<id>` record, when the caller read one (membership/member-grant.mjs)
+ * @param {{ bans: Map, grandfathers: Map, roles?: Map }} overrides
  */
-export function effectiveStatus(githubId, derived, overrides, now = new Date()) {
+export function effectiveStatus(githubId, grant, overrides, now = new Date()) {
   const { bans, grandfathers, roles } = overrides;
   if (isBanned(githubId, bans)) return { status: 'banned', source: 'ban' };
   if (roles && isPrivilegedRole(roleOf(githubId, roles))) return { status: 'paid', source: 'staff' };
   if (grandfatherActive(githubId, grandfathers, now)) return { status: 'paid', source: 'grandfather' };
-  return { status: derived, source: 'stripe' };
+  if (memberGrantLive(grant, now)) return { status: 'paid', source: 'coupon' };
+  return { status: 'none', source: 'none' };
 }

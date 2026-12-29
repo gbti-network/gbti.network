@@ -28,73 +28,50 @@ import { newRedemptionRecord } from '../../membership/coupon-notify.mjs'; // sow
 import { discordRoleTarget, discordCreatorTarget, MANAGED_ACCESS_ROLES } from '../../membership/discord-roles.mjs'; // sow-218
 import { resolveEffectiveTier, grantTier } from '../../membership/tier-gate.mjs'; // sow-185: override-aware paid tier
 import { TIER } from '../../membership/tiers.mjs'; // sow-185 (2026-08-24): a coupon's own tier decides its badge
-import { deriveMembershipFromCustomer } from '../../membership/derive-status.mjs';
 import { effectiveStatus } from '../../membership/overrides-core.mjs';
 // sow-480: the fresh overrides mirror is read by one function, shared with the invitation recipient check.
 import { readFreshOverrides } from './prepared-recipient.mjs';
-import { readInvite } from './invites-store.mjs'; // sow-427: is the code a prepared listing's invitation?
+import { memberGrantLive } from '../../membership/member-grant.mjs'; // sow-510: a grant for life has no date to read
 import { wlog } from './wlog.mjs'; // SOW-124: Worker diagnostic logger (redacted, retained via [observability])
 
 /**
  * sow-218: WHICH managed Discord role this member should hold, resolved from what they actually are, and
  * sow-356: WHETHER they may be added to the guild at all.
  *
- * `eligible` is not `access !== 'locked'`, and the difference is the point. `locked` is also what every failure
- * path answers, so reusing it as the join decision would refuse a PAYING member whenever the overrides copy is
- * stale or unreadable: today that only delays their role until the next daily sync, and it must not become a
- * lockout. So when the mirror cannot be trusted, Stripe paid or a live invite still joins (with Locked, exactly as
- * before). `reason` names the refusal for the caller's message: 'free', 'lapsed', 'banned'.
+ * `eligible` is separate from `access` because a stale or unreadable member list is not the same fact as "not a member".
+ * With no list to trust, somebody holding a live grant of their own still joins; anybody else is refused with the reason
+ * 'unknown', and the caller can say so. `reason` names the refusal: 'free', 'banned' or 'unknown'.
  *
  * Signup used to hand every linking member ONE hardcoded role. That is wrong for everyone it does not describe,
  * and the correction only arrived on the next daily reconcile: a paying subscriber, a grandfathered member, a
  * superadmin and a Codeable invitee all got Locked, and because a coupon grant folds into grandfathered.yml
  * AFTER roles are computed in the same run, an invitee waited up to TWO daily cycles.
  *
- * Costs one KV read. The Stripe derivation is free: runSignup already fetched the customer with its
- * subscriptions expanded (clients/stripe.mjs expands them on searchCustomerByGithubId), and
- * deriveMembershipFromCustomer is pure over that object.
- *
- * The mirror read is REQUIRED, not a nicety. Without folding ban > staff > grandfather, a banned member whose
- * Stripe still says paid would be handed the member role, which is a worse fail-open than the bug being fixed.
+ * The mirror read is REQUIRED, not a nicety: without it a banned account holding a grant would be handed the member role.
  * A stale, absent or unreadable mirror therefore resolves to `locked`, which is exactly the previous behaviour,
  * so every failure path degrades into the status quo rather than into something new.
  *
- * A live coupon grant counts as paid here. It is the whole point of the invite, and it is authoritative before
- * the fold lands: the same fast path membership-status.mjs uses to report a fresh redeemer as paid.
+ * A live grant of their own counts here before the daily job copies it into the member list, exactly as it does for
+ * membership-status.mjs. sow-510: Stripe has no part in it.
  */
 
 /**
- * sow-427 (owner decision 5): "a paying member claims straight away with no free year involved". True when `code`
- * is a PREPARED LISTING's invitation and this account already pays: Stripe says paid, or a fresh overrides mirror
- * says staff or grandfathered (both count as paying). runSignup then skips the redemption, so the invitation stays
- * issued and the claim runs issued, then claim pending, then claimed, exactly as it does for a paying member who
- * was already signed in.
- *
- * Why it matters: the claim page's sign-in always carries the code, because a signed-out visitor could be anyone.
- * Redeeming it for a paying account spent the invitation and a campaign slot, alerted the owner to a redemption
- * that was not one, and once folded put a member-tier grant AHEAD of Stripe for a year (or replaced a permanent
- * grandfather entry with a one-year one).
- *
- * Only a listing invitation is affected; a plain invite or a walk-up code redeems exactly as before. Skipping never
- * grants anything, so every doubt answers false and the redemption runs as it always did: no listing id, an
- * unreadable invite, a stale or unreadable mirror for an account Stripe does not call paid.
+ * True when this account must not use up an invitation: it is a member already, or it is banned. runSignup then leaves
+ * the invitation unused, so a member who opens a prepared page claims it with the link intact (sow-427), and nobody's
+ * single-use link is spent on an account it changes nothing for. Skipping never grants anything, so every doubt (a stale
+ * or unreadable list) answers false and the redemption decides for itself.
  */
-export async function payingListingClaimant({ kv, githubId, customer, code, priceTierMap = null, now = new Date() } = {}) {
-  if (!kv || !code || !githubId) return false;
+export async function needsNoInvitation({ kv, githubId, now = new Date() } = {}) {
+  if (!kv || !githubId) return false;
   try {
-    const invite = await readInvite(kv, code);
-    if (!invite?.listingId) return false;
-    const { status } = deriveMembershipFromCustomer(customer, { priceTierMap, now });
-    if (status === 'paid') return true;
     const overrides = await readFreshOverrides(kv, now);
-    if (!overrides) return false;
-    return effectiveStatus(String(githubId), status, overrides, now).status === 'paid';
+    return Boolean(overrides) && effectiveStatus(String(githubId), null, overrides, now).status !== 'none';
   } catch {
     return false;
   }
 }
 
-export async function resolveSignupRole({ kv, githubId, customer, couponGrant = null, priceTierMap = null, now = new Date() }) {
+export async function resolveSignupRole({ kv, githubId, couponGrant = null, now = new Date() }) {
   // sow-356: the join answer per resolved role. A role of member or trial is in the community by definition.
   // `refusal` is the reason to give IF the answer is no; an eligible member always reads 'eligible', because a
   // caller that logs or displays the reason must not be handed a refusal for someone who was let in.
@@ -105,20 +82,15 @@ export async function resolveSignupRole({ kv, githubId, customer, couponGrant = 
   // READ THE EXISTING GRANT, do not rely on one redeemed in THIS run. `couponGrant` is only populated when a
   // coupon code came in with the request, which happens on the coupon signup and never again. A member who
   // redeemed weeks ago and links Discord later arrives with no code, so trusting only the in-run value made an
-  // invitee look like whatever Stripe alone said.
-  //
-  // That is not hypothetical: it is the bug the owner caught. The test account still carried a `trial_started_at`
-  // from a signup predating the trial retirement, so with no grant in hand it derived `trialing`, and
-  // discordRoleTarget mapped that to the Applicant role. A Codeable invitee was handed the retired trial role
-  // instead of Member plus Creator.
+  // invitee look like a free account.
   //
   // readCouponGrant is the same KV fast path membership-status.mjs uses to report a coupon member as paid, and
-  // it already returns null for an expired window.
+  // it already returns null for a grant that has ended.
   let grant = couponGrant;
   if (!grant && kv) {
     try { grant = await readCouponGrant(kv, githubId, now); } catch { grant = null; }
   }
-  const couponLive = Boolean(grant?.until && new Date(grant.until).getTime() > now.getTime());
+  const couponLive = memberGrantLive(grant, now);
   // OWNER RULING 2026-08-24: "coupons ... should only offer membership rather than creator". The badge now comes
   // from the COUPON'S OWN tier instead of a hardcoded true, and grantTier defaults a tierless record to member
   // (the same default house/coupons.yml and house/grandfathered.yml already carry).
@@ -132,20 +104,11 @@ export async function resolveSignupRole({ kv, githubId, customer, couponGrant = 
   //      expired (`already: true`). Reading tier without it would leak a badge from a lapsed creator grant.
   const couponCreator = couponLive && grantTier(grant) === TIER.creator;
   try {
-    const { status, tier: stripeTier } = deriveMembershipFromCustomer(customer, { priceTierMap, now });
-    // sow-356: with no trustworthy mirror we cannot fold ban, staff or grandfathered, so the ROLE stays as it was
-    // (member for a live invite, else locked) while the JOIN falls back to what Stripe alone says. A paying member
-    // still reaches the community; a free account still does not.
-    const blind = () => ({
-      access: couponLive ? 'member' : 'locked',
-      creator: couponCreator,
-      eligible: couponLive || status === 'paid' || status === 'trialing',
-      reason: couponLive || status === 'paid' || status === 'trialing' ? 'eligible' : (status === 'none' ? 'free' : 'lapsed'),
-    });
     const overrides = await readFreshOverrides(kv, now);
-    if (!overrides) return blind();
+    // With no list to trust we cannot see a ban, a role or a grant made by hand, so this account's own grant decides.
+    if (!overrides) return { access: couponLive ? 'member' : 'locked', creator: couponCreator, ...joinable(couponLive ? 'member' : 'locked', 'unknown') };
 
-    const eff = effectiveStatus(String(githubId), status, overrides, now);
+    const eff = effectiveStatus(String(githubId), grant, overrides, now);
     // A BAN outranks a coupon, exactly as it does everywhere else. Checked before the coupon is honoured so a
     // banned account cannot buy its way back in with an invite code.
     if (eff.status === 'banned') return { access: 'locked', creator: false, eligible: false, reason: 'banned' };
@@ -157,12 +120,11 @@ export async function resolveSignupRole({ kv, githubId, customer, couponGrant = 
     // naive fix inverted that, and `creator: false` calls removeRole, so a Discord link would have STRIPPED a
     // badge granted by hand.
     // NOTE the rename: this is `gfGrant`, not `grant`. See the temporal dead zone comment above.
-    const gfGrant = overrides.grandfathers.get(String(githubId));
-    const tier = resolveEffectiveTier({ source: eff.source, status: eff.status, stripeTier, grant: gfGrant });
+    const gfGrant = eff.source === 'coupon' ? grant : overrides.grandfathers.get(String(githubId));
+    const tier = resolveEffectiveTier({ source: eff.source, grant: gfGrant });
     const creator = couponCreator || discordCreatorTarget(tier);
-    if (couponLive) return { access: 'member', creator, ...joinable('member', 'eligible') };
     const access = discordRoleTarget(eff.status);
-    return { access, creator, ...joinable(access, eff.status === 'none' ? 'free' : 'lapsed') };
+    return { access, creator, ...joinable(access, 'free') };
   } catch {
     // Any failure withholds the grant rather than handing one out, and withholds the guild join with it.
     return { access: 'locked', creator: false, eligible: false, reason: 'unknown' };
@@ -182,14 +144,13 @@ export async function resolveSignupRole({ kv, githubId, customer, couponGrant = 
  *
  * `known` separates "we looked and the answer is no" from "we could not look". The invite treats both as a
  * refusal (fail closed, the project rule for every membership check). The link start continues on an unknown,
- * because the callback resolves again with the Customer in hand and refuses there: a Stripe hiccup should cost
- * a paying member an extra click, not the ability to join at all.
+ * because the callback resolves again and refuses there: a store hiccup should cost a member an extra click, not the
+ * ability to join at all.
  */
-export async function discordJoinEligibility({ kv, stripe, githubId, priceTierMap = null, now = new Date() }) {
+export async function discordJoinEligibility({ kv, githubId, now = new Date() }) {
   try {
-    const customer = await stripe.findCustomerByGithubId(String(githubId));
-    const { eligible, reason } = await resolveSignupRole({ kv, githubId, customer, priceTierMap, now });
-    return { known: true, eligible, reason };
+    const { eligible, reason } = await resolveSignupRole({ kv, githubId, now });
+    return { known: eligible || reason !== 'unknown', eligible, reason };
   } catch {
     return { known: false, eligible: false, reason: 'unknown' };
   }
@@ -298,7 +259,7 @@ export function buildRefreshMetadata({ githubLogin, discordUserId }) {
  * @param {Date}   [a.now]      injectable clock (trial_started_at source).
  * @returns {Promise<{ customerId:string, created:boolean, referredBy:string|null }>}
  */
-export async function runSignup({ identity, stripe, discord, kv, config, refCode, via, touchSession, coupon, couponLockSecret = null, resolveReferral: resolver, now = new Date() }) {
+export async function runSignup({ identity, stripe, discord, kv, config, refCode, via, touchSession, coupon, resolveReferral: resolver, now = new Date() }) {
   const { githubId, githubLogin, discordUserId, email, discordAccessToken } = identity;
   if (!githubId) throw new Error('runSignup: githubId is required');
   // SOW: Discord is now DEFERRED + optional. A GitHub-only signup creates the trial Customer with no
@@ -324,12 +285,10 @@ export async function runSignup({ identity, stripe, discord, kv, config, refCode
   // Customer with no grant yet. Both self-heal on the retry, because redeemCoupon returns the existing grant and
   // the Customer create is keyed idempotently.
   //
-  // sow-427: an account that already pays, arriving on a prepared listing's invitation, claims with no free year
-  // (owner decision 5), so the code is not redeemed and the invitation stays issued for the claim.
+  // An account that is a member already, or banned, leaves the invitation unused (needsNoInvitation).
   let couponGrant = null;
-  const skipForClaim = Boolean(coupon && kv) && await payingListingClaimant({ kv, githubId, customer: existing, code: coupon, priceTierMap: config?.priceTierMap ?? null, now });
-  if (coupon && kv && !skipForClaim) {
-    couponGrant = await redeemCoupon({ kv, code: coupon, githubId, login: githubLogin, now, lockSecret: couponLockSecret });
+  if (coupon && kv && !(await needsNoInvitation({ kv, githubId, now }))) {
+    couponGrant = await redeemCoupon({ kv, code: coupon, githubId, login: githubLogin, now });
   }
 
   // OWNER RULING 2026-09-17 (sow-356): "Free users should not be added to the discord." The community is a paid
@@ -341,7 +300,7 @@ export async function runSignup({ identity, stripe, discord, kv, config, refCode
   // Nobody already in the guild is affected. This gates the JOIN alone; the daily role sync still swaps roles for
   // everyone present, and lapsed members keep their Locked role and stay, exactly as before.
   const joinDecision = hasDiscord
-    ? await resolveSignupRole({ kv, githubId, customer: existing, couponGrant, priceTierMap: config.priceTierMap ?? null, now })
+    ? await resolveSignupRole({ kv, githubId, couponGrant, now })
     : null;
   const joinAllowed = Boolean(joinDecision?.eligible);
   // What the Customer record is allowed to remember. Null on a refusal, so the member can link for real the day
@@ -498,7 +457,6 @@ export async function runSignup({ identity, stripe, discord, kv, config, refCode
     // and why. `discordLinked` above is the one-bit summary; this is the detail behind it.
     discordOutcome,
     couponApplied: Boolean(couponGrant), // SOW-119
-    couponUntil: couponGrant?.until ?? null,
     // sow-279: the record to notify the owner on, non-null ONLY for a grant written in THIS run. redeemCoupon
     // is idempotent (`already: true` on the deferred Discord re-run), so this fires the owner notice exactly
     // once per member, from the GitHub leg. null for a plain signup, an already-held grant, or a failed redeem.

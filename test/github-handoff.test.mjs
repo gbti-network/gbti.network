@@ -75,7 +75,7 @@ test('Welcome back: this tab only, within 30 minutes of the press, never once si
   assert.match(s, /checkBack\(\);\n/, 'checked on load');
   assert.match(between(s, "window.addEventListener('pageshow', function (e) {", '});'), /checkBack\(\);/, 'and on a restore from the cache');
   assert.match(s, /<div class="ci-back" data-claim-back role="status" hidden>/);
-  assert.match(s, /You left GitHub before it finished\. <span data-claim-back-coupon>Your coupon is still applied, so press<\/span><span data-claim-back-plain hidden>Press<\/span> the button again whenever you are ready\./);
+  assert.match(s, /You left GitHub before it finished\. <span data-claim-back-coupon>Your invitation is still applied, so press<\/span><span data-claim-back-plain hidden>Press<\/span> the button again whenever you are ready\./);
   assert.match(s, /\.ci \.ci-back\[hidden\] \{ display: none; \}/, 'the flex box still hides');
 });
 

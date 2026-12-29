@@ -5,15 +5,15 @@
 // readers, and every one of them runs this file. Their visit has to cost nothing.
 //
 // WITH a coupon, the dialog opens over the page on arrival (owner, 2026-10-15: like a project claim), and
-// dismissing it leaves the strip, so an offer closed by accident is recoverable. Everything the dialog says
-// about the terms comes from the tier registry through tierLine(), never from this file.
+// dismissing it leaves the strip, so an offer closed by accident is recoverable. A link
+// that can no longer make anybody a member opens the same dialog saying so, before any sign-in is offered (sow-510).
 //
 // THE TOKEN IS SPENT AND DROPPED IN THE SAME TAP. The invite landers learned on 2026-09-15 that a second tap
 // while the phone was still navigating replays a spent token and reads as a failure, so the press clears the
 // token, shows a pending state, and asks the widget for a fresh one if the browser has not left in 15 seconds.
 // Nobody is left holding a dead button.
-import { buildClaimSigninUrl, tierLine } from './claim-core.mjs';
-import { couponFromSearch } from './invite-claim-core.mjs';
+import { buildClaimSigninUrl } from './claim-core.mjs';
+import { couponFromSearch, inviteState } from './invite-claim-core.mjs';
 import { turnstileGate } from './turnstile-gate';
 
 /** How long a press waits for the browser to leave before it offers itself again. */
@@ -28,16 +28,6 @@ function readCookie(name: string, doc: Document): string {
     }
   }
   return '';
-}
-
-function parseTiers(raw: string | undefined): Record<string, { label: string; priceAnnual: number }> {
-  if (!raw) return {};
-  try {
-    const v = JSON.parse(raw);
-    return v && typeof v === 'object' ? v : {};
-  } catch {
-    return {}; // unreadable registry data omits the terms line rather than guessing at an offer
-  }
 }
 
 export function startInviteClaim(doc: Document = document): void {
@@ -56,23 +46,11 @@ export function startInviteClaim(doc: Document = document): void {
   const tsHolder = root.querySelector<HTMLElement>('[data-invite-ts]');
   const waitNote = root.querySelector<HTMLElement>('[data-invite-wait]');
   const blockedNote = root.querySelector<HTMLElement>('[data-invite-blocked]');
-  const tierEl = root.querySelector<HTMLElement>('[data-invite-tier]');
   if (!dialog || !goBtn) return;
 
   const signupBase = root.dataset.signupBase ?? '';
-  const tier = root.dataset.tier ?? '';
-  const freeDays = Number(root.dataset.freeDays);
   let pending = false;
-
-  // The one line about the free year, from house/membership-tiers.yml through the build-time map. An unresolved
-  // tier leaves it hidden rather than inventing an offer.
-  if (tierEl) {
-    const line = tierLine(
-      { tier, freeDays: Number.isInteger(freeDays) ? freeDays : null },
-      parseTiers(root.dataset.tiers),
-    );
-    if (line) { tierEl.textContent = line; tierEl.hidden = false; }
-  }
+  let closed = false;
 
   const setPending = (on: boolean) => {
     pending = on;
@@ -105,20 +83,20 @@ export function startInviteClaim(doc: Document = document): void {
   const openDialog = () => {
     if (dialog.open) return;
     try { dialog.showModal(); } catch { /* already open, or no dialog support */ }
-    gate.ensure();
+    if (!closed) gate.ensure(); // a closed link offers no sign-in, so it needs no bot check
   };
   const closeDialog = () => {
     if (dialog.open) {
       try { dialog.close(); } catch { /* nothing to close */ }
     }
-    if (strip) strip.hidden = false; // the offer stays recoverable
+    if (strip && !closed) strip.hidden = false; // the offer stays recoverable
   };
 
   for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-invite-close]')) {
     btn.addEventListener('click', closeDialog);
   }
   // Escape closes a native dialog without firing our handler, so the strip has to be revealed on close itself.
-  dialog.addEventListener('close', () => { if (strip) strip.hidden = false; });
+  dialog.addEventListener('close', () => { if (strip && !closed) strip.hidden = false; });
   openBtn?.addEventListener('click', openDialog);
 
   goBtn.addEventListener('click', () => {
@@ -156,5 +134,10 @@ export function startInviteClaim(doc: Document = document): void {
     gate.refresh();
   });
 
-  openDialog();
+  // Asked before the dialog opens, so nobody is offered a sign-in that would only make a free account.
+  void inviteState({ signupBase, code: coupon }).then((state) => {
+    closed = state === 'closed';
+    for (const el of root.querySelectorAll<HTMLElement>('[data-invite-when]')) el.hidden = (el.dataset.inviteWhen === 'closed') !== closed;
+    openDialog();
+  });
 }

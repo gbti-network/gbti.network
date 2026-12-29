@@ -419,9 +419,8 @@ export async function runProbes({ env = process.env, fetch = globalThis.fetch, s
 
   // sow-279: THE COUPON ALARM, PROVEN END TO END RATHER THAN ASSUMED.
   //
-  // The owner ruling of 2026-08-11 replaced a redemption cap with manual moderation on three uncapped,
-  // publicly published free-year codes, and named this notice as the compensating control. A control that is
-  // the ONLY one has to be known working, not believed working: it was written, then sat unarmed, then sat
+  // An accepted invitation makes somebody a member for life the moment they sign in, and this notice is how the
+  // owner sees each one. A control that is the ONLY one has to be known working, not believed working: it was written, then sat unarmed, then sat
   // armed-but-undeployed, and at no point did anything go red. A rotated Resend key or an unverified sender
   // would put it back in that state just as silently.
   //

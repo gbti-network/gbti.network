@@ -67,22 +67,16 @@ const BANNED_ID = '424242';
 const BANNED_LOGIN = 'banneduser';
 const CREATOR_PRICE = 'price_creator';
 const bannedMirror = fresh({ bans: { bans: [{ github_id: BANNED_ID, reason: 'spam', at: '2026-08-01T00:00:00Z' }] } });
-const PRICE_TIER_MAP = buildPriceTierMap({ priceTiers: { [CREATOR_PRICE]: 'creator' } }) // sow-185: this fixture wants a CREATOR price. It used to lean on the legacy seed, which the owner
-  // ruled to MEMBER on 2026-09-02, so it now says creator outright instead of inheriting a default.;
-const paidCreatorStripe = {
-  async findCustomerByGithubId() {
-    return { subscriptions: { data: [{ status: 'active', items: { data: [{ price: { id: CREATOR_PRICE } }] } }] } };
-  },
-};
-const gateOverrides = () => ({
+const gateOverrides = (over = {}) => ({
   roles: new Map(),
   bans: new Map(),
   grandfathers: new Map(),
   membersIndex: new Map([[BANNED_ID, BANNED_LOGIN]]),
+  ...over,
 });
 const ownFolderPost = [`members/${BANNED_LOGIN}/posts/hello/index.md`];
 const gateDecision = (overrides) =>
-  evaluatePR({ author: BANNED_ID, paths: ownFolderPost, overrides, stripe: paidCreatorStripe, now: NOW, priceTierMap: PRICE_TIER_MAP });
+  evaluatePR({ author: BANNED_ID, paths: ownFolderPost, overrides, now: NOW });
 
 /** A repo root with NO house/ override files: the post-migration world Phase 3 creates. */
 function rootWithoutOverrideFiles() {
@@ -119,7 +113,7 @@ test('sow-213 ACCEPTANCE 1 (GATE): a ban that exists ONLY in KV makes the gate D
   assert.equal(mode, 'kv', 'with the git files absent the gate must be in KV-only mode, with no fallback');
 
   const d = await gateDecision(overrides);
-  assert.equal(d.status, 'banned', 'the KV-only ban must outrank the active Stripe subscription');
+  assert.equal(d.status, 'banned', 'the ban in KV must outrank everything else');
   assert.equal(d.check, 'fail', 'THE ACCEPTANCE CRITERION: the gate DENIES, it does not merely notice');
   assert.equal(d.label, 'banned', 'and it denies BECAUSE of the ban, not for some unrelated reason');
   assert.equal(d.autoMerge, false);
@@ -130,7 +124,9 @@ test('sow-213 ACCEPTANCE 1 (GATE): a ban that exists ONLY in KV makes the gate D
 // once the files are gone `readYaml` returns {} so the bans map is EMPTY. An empty bans map is
 // indistinguishable from "nobody is banned", which is the entire defect class this SOW exists to close.
 test('sow-213 ACCEPTANCE 1 (GATE), pre-change control: with no KV read the banned author is ADMITTED and AUTO-MERGED', async () => {
-  const d = await gateDecision(gateOverrides()); // empty bans: what loadOverrides yields once the file is gone
+  // Empty bans is what loadOverrides yields once the file is gone. The author is on the member list, which is the only
+  // thing that makes one (sow-510), and is the case that matters: somebody banned while they were a member.
+  const d = await gateDecision(gateOverrides({ grandfathers: new Map([[BANNED_ID, { github_id: BANNED_ID }]]) }));
 
   assert.notEqual(d.status, 'banned', 'the pre-change gate cannot see a KV-only ban');
   assert.equal(d.check, 'pass', 'THE FAIL-OPEN: a banned author passes the gate');
@@ -394,14 +390,14 @@ test('sow-213: the 48h boundary matches the WORKER exactly (inclusive), delibera
 
 // --- The hazard itself, demonstrated rather than asserted. --------------------------------------------------
 
-test('sow-213 THE HAZARD: with the git file absent, the trust core reports a BANNED author as paid', () => {
+test('sow-213 THE HAZARD: with the git file absent, the trust core reports a BANNED member as a member', () => {
   // This test PASSES TODAY and is not a regression guard. It is an executable statement of the fail-open the
   // rest of this file exists to close, and it is here because the honest version of "acceptance test 2 fails
   // before the fix" is that it does NOT: acceptance test 2 exercises a module that did not previously exist,
   // so its pre-change failure would be an import error, which proves nothing. This is the real proof.
   //
   // Measured, not reasoned: loadOverrides against a root with no house/bans.yml yields an empty bans map, and
-  // effectiveStatus then resolves a banned github_id to {status:'paid', source:'stripe'}. Silent, and in the
+  // effectiveStatus then resolves a banned member to 'paid'. Silent, and in the
   // permissive direction. If this test ever starts FAILING, the trust core has learned to distinguish "no
   // bans" from "no ban list", and the derived-mode machinery guarding it can be revisited.
   const root = path.join(os.tmpdir(), `sow213-empty-${process.pid}`);
@@ -409,7 +405,7 @@ test('sow-213 THE HAZARD: with the git file absent, the trust core reports a BAN
   try {
     const o = loadOverrides(root);
     assert.equal(o.bans.size, 0, 'a missing bans.yml reads as zero bans, not as an error');
-    const eff = effectiveStatus('424242', 'paid', { bans: o.bans, grandfathers: o.grandfathers }, new Date());
+    const eff = effectiveStatus('424242', { life: true }, { bans: o.bans, grandfathers: o.grandfathers }, new Date());
     assert.equal(eff.status, 'paid', 'THE FAIL-OPEN: a banned author is admitted when the source is absent');
     // Which is exactly why the mode resolver refuses to fall back once the files are gone.
     assert.equal(resolveOverridesMode({ gitPresent: false, credsPresent: false }), 'kv');

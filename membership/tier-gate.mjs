@@ -2,11 +2,8 @@
 // from the Worker / CI env. PURE, node-free, Worker+CI-safe (like membership/tiers.mjs and checkout-prices.mjs).
 //
 // The STATUS axis (paid / trialing / banned / ...) is resolved by membership/overrides-core.mjs effectiveStatus,
-// which folds ban > staff > grandfather > Stripe. This module adds ONLY the tier axis, and it resolves the tier
-// from that SAME effectiveStatus { status, source } so the overrides are never dropped. An account paid via an
-// OVERRIDE (grandfather or staff) has no Stripe subscription, so a Stripe-only resolver (deriveMembership) would
-// give it tier none and the creator gate would wrongly deny a grandfathered comp member or a superadmin. Reading
-// the source closes that hole. Fail closed to TIER.none everywhere.
+// which folds ban > staff > member grant. This module adds ONLY the tier axis, and it resolves the tier from that
+// SAME effectiveStatus { status, source }, so the two can never disagree. Fail closed to TIER.none everywhere.
 import { TIER, isTier, buildPriceTierMap } from './tiers.mjs';
 import { PRICE_ENV, BILLING_PERIODS } from './checkout-prices.mjs';
 
@@ -50,20 +47,14 @@ export function grantTier(grant) {
 }
 
 /**
- * Resolve the effective TIER from effectiveStatus's { status, source } plus the Stripe tier and (for a
- * grandfather) the grant entry. Never drops an override:
- *   ban         -> none (the account is denied by status: banned anyway)
- *   staff       -> creator (admins / superadmins hold full access; the owner path folds roles into source)
- *   grandfather -> the grant's tier (default member; owner Q15 2026-08-18)
- *   stripe      -> the Stripe subscription's tier WHEN currently paid, else none
- * Fail closed: an unknown source, or a non-paid stripe status, resolves to none.
+ * Resolve the effective TIER from effectiveStatus's { source } plus the grant behind it:
+ *   staff                  -> creator (admins / superadmins hold full access; the owner path folds roles into source)
+ *   grandfather or coupon  -> the grant's tier (default member; owner Q15 2026-08-18)
+ *   ban, none, unknown     -> none
+ * sow-510: a Stripe price no longer confers a tier, because nothing bought is a membership.
  */
-export function resolveEffectiveTier({ source, status, stripeTier = TIER.none, grant = null } = {}) {
-  switch (source) {
-    case 'ban': return TIER.none;
-    case 'staff': return TIER.creator;
-    case 'grandfather': return grantTier(grant);
-    case 'stripe': return status === 'paid' && isTier(stripeTier) ? stripeTier : TIER.none;
-    default: return TIER.none;
-  }
+export function resolveEffectiveTier({ source, grant = null } = {}) {
+  if (source === 'staff') return TIER.creator;
+  if (source === 'grandfather' || source === 'coupon') return grantTier(grant);
+  return TIER.none;
 }

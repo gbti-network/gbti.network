@@ -1,8 +1,8 @@
 // sow-427 C4: GET /membership/claim?code= (workers/signup/membership-claim.mjs), the state the claim page shows a
 // signed-in visitor, and the readiness mechanism for trap 2 (the page waits; the Worker nudges reconcile).
 //
-// The coupon checks behind `redeem`, `year_used` and `year_unavailable` run through the REAL couponRedemptionCheck
-// (the same decision redeemCoupon makes), and one test drives the REAL resolveEffective with a fake Stripe, so the
+// The checks behind `redeem` and `year_unavailable` run through the REAL couponRedemptionCheck
+// (the same decision redeemCoupon makes), and one test drives the REAL resolveEffective over a fake KV, so the
 // `source: 'coupon'` readiness rule is proven against the gate that produces it rather than against a stub.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,13 +73,11 @@ test('status: source coupon is pending_grant, re-firing ONE regate per window; p
   assert.equal(rec2.filter((x) => x.body?.event_type === 'enroll').length, 1);
 });
 
-test('status through the REAL resolveEffective: a fresh coupon grant (Stripe says none) is pending_grant', async () => {
-  const until = new Date(NOW.getTime() + 300 * 86400e3).toISOString();
-  const { kv } = seed({ redeemedBy: CLAIMANT, extra: { [couponGrantKey(CLAIMANT)]: JSON.stringify({ code: CODE, until, tier: 'member' }) } });
-  const r = await membershipClaimStatus(getReq(), env({ STRIPE_SECRET_KEY: 'rk_test' }), {
+test('status through the REAL resolveEffective: a grant not on the member list yet is pending_grant', async () => {
+  const { kv } = seed({ redeemedBy: CLAIMANT, extra: { [couponGrantKey(CLAIMANT)]: JSON.stringify({ code: CODE, life: true, tier: 'member' }) } });
+  const r = await membershipClaimStatus(getReq(), env(), {
     kv, fetchImpl: ghFake([]), now: NOW, getToken: async () => 'inst-token', limiter: async () => ({ allowed: true }),
     fetchUser: async () => ({ githubId: CLAIMANT, githubLogin: 'Sam-Dev' }),
-    makeStripe: () => ({ findCustomerByGithubId: async () => null }),
   });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.state, 'pending_grant', 'resolveEffective reports source coupon, which the merge gate cannot see yet');
@@ -96,22 +94,16 @@ test('status: tied to another account is wrong_account; the preparer is preview_
   assert.equal((await status(open.kv, { resolve: as(CLAIMANT, 'banned', 'ban') })).body.state, 'not_permitted');
 });
 
-test('status: a not-paying account learns whether the invitation would grant a year (the SAME check signup makes)', async () => {
-  // redeem: the campaign is live and this account never had a year.
-  const live = seed({ extra: { 'coupons:config': COUPONS(true) } });
-  assert.equal((await status(live.kv, { resolve: as(CLAIMANT, 'none', 'stripe') })).body.state, 'redeem');
-  // A retired campaign still grants through an issued invite (terms are read without the active gate, trap 6).
-  const retired = seed({ extra: { 'coupons:config': COUPONS(false) } });
-  assert.equal((await status(retired.kv, { resolve: as(CLAIMANT, 'none', 'stripe') })).body.state, 'redeem');
-  // year_used: an expired grant.
-  const used = seed({ extra: { 'coupons:config': COUPONS(true), [couponGrantKey(CLAIMANT)]: JSON.stringify({ code: 'OLD', until: '2025-01-01T00:00:00.000Z' }) } });
-  assert.equal((await status(used.kv, { resolve: as(CLAIMANT, 'expired', 'stripe') })).body.state, 'year_used');
-  // year_unavailable: the campaign is missing from the registry (no terms exist).
-  const missing = seed();
-  assert.equal((await status(missing.kv, { resolve: as(CLAIMANT, 'none', 'stripe') })).body.state, 'year_unavailable');
-  // year_unavailable: a grant record whose end date cannot be read.
-  const corrupt = seed({ extra: { 'coupons:config': COUPONS(true), [couponGrantKey(CLAIMANT)]: JSON.stringify({ code: 'OLD', until: 'garbage' }) } });
-  assert.equal((await status(corrupt.kv, { resolve: as(CLAIMANT, 'none', 'stripe') })).body.state, 'year_unavailable');
+test('status: an account that is not a member learns whether signing in would make it one (the SAME check signup makes)', async () => {
+  const ask = async (extra, over = {}) => (await status(seed({ extra, ...over }).kv, { resolve: as(CLAIMANT, 'none', 'none') })).body.state;
+  assert.equal(await ask({ 'coupons:config': COUPONS(true) }), 'redeem');
+  assert.equal(await ask({ 'coupons:config': COUPONS(false) }), 'redeem', 'a campaign that is off (trap 6)');
+  assert.equal(await ask({}), 'redeem', 'no campaign registry at all');
+  // Somebody who had a year once, or whose old record is damaged, used to be turned away here.
+  assert.equal(await ask({ [couponGrantKey(CLAIMANT)]: JSON.stringify({ code: 'OLD', until: '2025-01-01T00:00:00.000Z' }) }), 'redeem');
+  assert.equal(await ask({ [couponGrantKey(CLAIMANT)]: JSON.stringify({ code: 'OLD', until: 'garbage' }) }), 'redeem');
+  // A link this account already used, when the membership it gave was taken back.
+  assert.equal(await ask({}, { redeemedBy: CLAIMANT }), 'year_unavailable');
 });
 
 test('status: a publishing claim with an OPEN pull request stays publishing, and the page is told to wait', async () => {

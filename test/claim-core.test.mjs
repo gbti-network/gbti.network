@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   CLAIM_CODE_RE, NOTE_MAX, SETUP_PATIENCE_MS, POLL_GIVE_UP_MS, SERVER_STATES, PAGE_STATES, TERMINAL_STATES, POLLING_STATES,
   normalizeClaimCode, parseClaimQuery, claimReturnPath, buildClaimSigninUrl, claimStatusUrl, listingReadUrl,
-  listingImageUrl, pollDelayMs, greetingLine, preparedByLine, messageParagraphs, messageToNodes, tierLine, safeHref,
+  listingImageUrl, pollDelayMs, greetingLine, preparedByLine, messageParagraphs, messageToNodes, membershipLine, safeHref,
   isImageName, listingImageName, safeImagePayload, imageDataUrl, listingImageNames, bodyImageSrc, bodyLinkHref,
   relayFrameSrc, bodyFrameSrc, listingModel, statusFromResponse, postOutcome, postErrorMessage, welcomeHref,
   claimView, WELCOME_REDIRECT_MS,
@@ -21,7 +21,6 @@ import { readFileSync } from 'node:fs';
 import yaml from 'js-yaml';
 
 const BASE = 'https://signup.gbti.network';
-const TIERS = { member: { label: 'Network Supporter', priceAnnual: 50 }, creator: { label: 'Curator', priceAnnual: 150 } };
 
 /** A document stand-in with just what messageToNodes uses, so the test sees the exact node tree it builds. */
 function fakeDoc() {
@@ -143,16 +142,10 @@ test('the greeting names the person, or says Hello; the preparer line names only
   assert.equal(preparedByLine('<b>x</b>'), 'Prepared for you by GBTI Network.');
 });
 
-test('the free-year line comes from the registry data and is omitted when the tier or its terms are unknown', () => {
-  // Owner, 2026-12-17: the line states no duration and no price (sow-510). It still reads both, to fail closed.
-  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, TIERS), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
-  assert.equal(tierLine({ tier: 'member', freeDays: 90 }, TIERS), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.', 'no length is stated, whatever the grant');
-  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, { member: { label: 'Free', priceAnnual: 0 } }), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
-  assert.equal(tierLine({ tier: 'founder', freeDays: 365 }, TIERS), null, 'an unknown tier omits the line');
-  assert.equal(tierLine({ tier: 'member', freeDays: null }, TIERS), null, 'terms the Worker could not read omit it');
-  assert.equal(tierLine({ tier: null, freeDays: null }, TIERS), null);
-  assert.equal(tierLine({ tier: 'toString', freeDays: 365 }, TIERS), null, 'no prototype key is a tier');
-  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, {}), null);
+test('the line about what the invitation does shows only when the Worker says it does it', () => {
+  // Owner, 2026-12-17: it states no duration and no price (sow-510).
+  assert.equal(membershipLine({ grantsMembership: true }), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
+  for (const v of [{ grantsMembership: false }, { grantsMembership: 1 }, { tier: 'member', freeDays: 365 }, {}, null, undefined]) assert.equal(membershipLine(v), null, JSON.stringify(v));
 });
 
 // ---- links and images ------------------------------------------------------------------------------------------
@@ -383,7 +376,7 @@ test('only ready and claim_failed offer the note; only signed-out and redeem off
 
 test('nothing of the listing is on the inactive, claimed or failed-read pages', () => {
   for (const s of ['inactive', 'claimed', 'error', 'rate_limited', 'loading']) assert.equal(claimView(s).surface, 'panel', s);
-  for (const s of ['ready', 'redeem', 'signin', 'publishing', 'pending_grant', 'wrong_account', 'preview_only', 'year_used']) {
+  for (const s of ['ready', 'redeem', 'signin', 'publishing', 'pending_grant', 'wrong_account', 'preview_only', 'year_unavailable']) {
     assert.equal(claimView(s).surface, 'dialog', s);
   }
 });
@@ -440,14 +433,13 @@ test('the success view links the project only through safeHref, and the welcome 
   }
 });
 
-test('wrong account offers sign out; the used-invitation states point home; the preparer gets no claim control', () => {
+test('wrong account offers sign out; an invitation that cannot be accepted points home; the preparer gets no claim control', () => {
   assert.deepEqual(claimView('wrong_account').actions.map((a) => a.kind), ['signout']);
-  for (const s of ['year_used', 'year_unavailable']) {
-    // Membership is no longer sold (owner, 2026-12-17), so there is no membership page to send them to.
-    assert.deepEqual(claimView(s).actions.map((a) => [a.kind, a.href]), [['link', '/']]);
-    assert.match(claimView(s).text, /Reply to whoever sent you the link/);
-    assert.match(claimView(s).text, /link works once you are a member/);
-  }
+  // Membership is not sold (owner, 2026-12-17), so there is no membership page to send them to.
+  const refused = claimView('year_unavailable');
+  assert.deepEqual(refused.actions.map((a) => [a.kind, a.href]), [['link', '/']]);
+  assert.match(refused.text, /Reply to whoever sent you the link/);
+  assert.doesNotMatch(refused.text, /year/);
   const prev = claimView('preview_only');
   assert.equal(prev.note, false);
   assert.equal(prev.signin, null);
@@ -468,7 +460,7 @@ function everySentence() {
   for (const e of ['note_required', 'slug_taken', 'listing_invalid', 'too_large', 'listing_changed', 'author_disabled', 'rate_limited', 'session', 'other']) {
     out.push(postErrorMessage(e));
   }
-  out.push(tierLine({ tier: 'member', freeDays: 365 }, TIERS), tierLine({ tier: 'member', freeDays: 90 }, TIERS));
+  out.push(membershipLine({ grantsMembership: true }));
   out.push(greetingLine('Sam'), greetingLine(''), preparedByLine('sam'), preparedByLine(null));
   return out.filter(Boolean);
 }

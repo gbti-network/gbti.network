@@ -123,10 +123,8 @@ test('the maker gave no account and the reviewer tied the page: the email says w
 
 test('no invitation is sent when its link would refuse the maker', async () => {
   const cases = {
-    'the campaign has none left': [{ campaign: 'CAPPED' }, (w) => w.store.set(redemptionCountKey('CAPPED'), '2'), /no invitations left/, 'ada-real', CLAIM_STATE.year_unavailable],
     'another account already used the link': [{}, (w, s) => w.edit(inviteKey(s.code), (i) => ({ ...i, redeemedBy: '333', redeemedAt: NOW.toISOString() })), /another account has used it/, 'ada-real', CLAIM_STATE.inactive],
     'the invitation was revoked on its own': [{}, (w, s) => w.edit(inviteKey(s.code), (i) => ({ ...i, revokedAt: NOW.toISOString() })), /no longer works/, 'ada-real', CLAIM_STATE.inactive],
-    'their account used an earlier one': [{ githubLogin: 'ada-real' }, (w) => w.store.set(couponGrantKey('222'), JSON.stringify({ code: 'OLD', until: '2026-01-01T00:00:00.000Z' })), /already used an invitation/, 'ada-real', CLAIM_STATE.year_used],
   };
   for (const [name, [body, spoil, says, account, state]] of Object.entries(cases)) {
     const w = await world();
@@ -139,6 +137,21 @@ test('no invitation is sent when its link would refuse the maker', async () => {
     assert.match(r.message, says, name);
     assert.equal(w.invited(), undefined, `${name}: nothing was sent`);
     assert.equal(w.rec(id).invitedAt, null, name);
+  }
+});
+
+test('sow-510: an old limit, an old year or an erased account no longer stands in anybody\'s way', async () => {
+  const spoil = {
+    'a campaign that had a limit': (w) => w.store.set(redemptionCountKey('CAPPED'), '99'),
+    'a year that ended': (w) => w.store.set(couponGrantKey('222'), JSON.stringify({ code: 'OLD', until: '2026-01-01T00:00:00.000Z' })),
+  };
+  for (const [name, fn] of Object.entries(spoil)) {
+    const w = await world();
+    const id = await w.submit();
+    const s = await w.save({ submissionId: id, githubLogin: 'ada-real', campaign: 'CAPPED' });
+    fn(w);
+    assert.equal(await w.opens(s.code, 'ada-real'), CLAIM_STATE.redeem, name);
+    assert.equal((await w.answer({ op: 'invite', id })).status, 200, name);
   }
 });
 

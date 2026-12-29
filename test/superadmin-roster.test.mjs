@@ -26,14 +26,14 @@ test('buildRoster enumerates the union of index + overrides with override-derive
   assert.equal(by['3'].status, 'paid');
   assert.equal(by['3'].source, 'grandfather');
 
-  // expired grandfather -> not active, falls through to the unknown Stripe tier
+  // a grant that has ended -> not a member
   assert.equal(by['4'].grandfathered, false);
-  assert.equal(by['4'].status, 'unknown');
-  assert.equal(by['4'].source, 'stripe');
+  assert.equal(by['4'].status, 'none');
+  assert.equal(by['4'].source, 'none');
 
-  // plain member, no override -> unknown (live Stripe not available here)
+  // a folder and no grant -> not a member
   assert.equal(by['5'].role, 'member');
-  assert.equal(by['5'].status, 'unknown');
+  assert.equal(by['5'].status, 'none');
   assert.equal(by['5'].username, 'plain');
 
   // banned overrides everything
@@ -63,31 +63,21 @@ test('roster sorts staff -> grandfathered -> banned -> members', () => {
   for (let i = 1; i < bands.length; i++) assert.ok(order[bands[i]] >= order[bands[i - 1]], `band order at ${i}`);
 });
 
-test('stripeStatuses merge: real Stripe tier fills the non-override rows + enumerates pure-Stripe members', () => {
+test('stripeStatuses lists everybody who has signed in, and decides nothing about them (sow-510)', () => {
   const { roster, summary } = buildRoster({
     ...parsed,
-    stripeStatuses: { 5: 'paid', 4: 'trialing', 8: 'expired' }, // 8 is pure-Stripe (no override, no index entry)
+    stripeStatuses: { 5: 'paid', 4: 'trialing', 8: 'paid' }, // 8 has no grant, no role and no folder
   }, new Date('2026-06-17'));
   const by = Object.fromEntries(roster.map((r) => [r.githubId, r]));
-
-  // a plain member with a live paid sub -> status paid via stripe (not 'unknown')
-  assert.equal(by['5'].status, 'paid');
-  assert.equal(by['5'].source, 'stripe');
-  assert.equal(by['5'].stripeStatus, 'paid');
-
-  // expired grandfather (4) now falls through to the real Stripe tier (trialing), not 'unknown'
-  assert.equal(by['4'].grandfathered, false);
-  assert.equal(by['4'].status, 'trialing');
-
-  // a pure-Stripe member (id 8, absent from every override file) is now enumerated
-  assert.ok(by['8'], 'a Stripe-only member is listed');
-  assert.equal(by['8'].status, 'expired');
-  assert.equal(by['8'].username, null);
-
-  // an override still wins over Stripe: the banned id stays banned, staff stays paid-via-staff
+  for (const id of ['5', '4', '8']) {
+    assert.equal(by[id].status, 'none', `${id}: a subscription is not a membership`);
+    assert.equal(by[id].source, 'none');
+    assert.equal(by[id].tier, 'none');
+  }
+  assert.equal(by['8'].username, null, 'an account known only to Stripe is still listed');
   assert.equal(by['9'].status, 'banned');
   assert.equal(by['1'].source, 'staff');
-  assert.equal(summary.total, 7); // the 6 known + the pure-Stripe id 8
+  assert.equal(summary.total, 7); // the 6 known + 8
 });
 
 test('empty / missing inputs yield an empty roster, not a throw', () => {
@@ -115,7 +105,7 @@ test('buildRoster: a member present only via Stripe resolves to its github_login
   });
   const row = roster.find((r) => r.githubId === '88');
   assert.equal(row.username, 'trialer');
-  assert.equal(row.status, 'trialing');
+  assert.equal(row.status, 'none');
 });
 
 test('buildRoster: members-index wins over the roles login; an unknown member keeps the raw-id fallback (null username)', () => {
@@ -148,21 +138,6 @@ test('sow-229: buildRoster resolves tier per source (staff creator, grandfather 
   assert.equal(by['9'].tier, 'none');    // banned -> none
 });
 
-test('sow-229: a stripe-source paid member takes its stripeTiers tier; without the map it fails closed to none', () => {
-  const withTier = buildRoster({
-    membersIndex: { members: {} },
-    stripeStatuses: { 50: 'paid', 51: 'paid' },
-    stripeTiers: { 50: 'creator' }, // 51 is absent from the tier map
-  });
-  const a = Object.fromEntries(withTier.roster.map((r) => [r.githubId, r]));
-  assert.equal(a['50'].source, 'stripe');
-  assert.equal(a['50'].tier, 'creator');
-  assert.equal(a['51'].tier, 'none'); // paid but tier unknown -> fail closed to none, never creator
-
-  const noTier = buildRoster({ membersIndex: { members: {} }, stripeStatuses: { 50: 'paid' } });
-  assert.equal(noTier.roster.find((r) => r.githubId === '50').tier, 'none'); // no stripeTiers map at all -> none
-});
-
 test('sow-229: grant provenance (couponCode) and expiresInDays are surfaced', () => {
   const now = new Date('2026-06-17T00:00:00Z');
   const { roster } = buildRoster({
@@ -183,17 +158,17 @@ test('sow-229: grant provenance (couponCode) and expiresInDays are surfaced', ()
 
 test('sow-229: a pending KV grant is an annotation, not effective state, and is suppressed once folded', () => {
   const now = new Date('2026-08-16T00:00:00Z');
-  // metacast: a redemption in KV; the member is otherwise only a Stripe customer (trialing), NOT yet folded.
+  // metacast: a redemption in KV; the member list does not have them yet.
   const pending = buildRoster({
     membersIndex: { members: {} },
     stripeStatuses: { 190312419: 'trialing' },
-    pendingGrants: { 190312419: { code: 'CODEABLEYEAR', until: '2027-08-16T00:00:00Z', tier: 'creator' } },
+    pendingGrants: { 190312419: { code: 'CODEABLEYEAR', tier: 'creator' } },
   }, now);
   const row = pending.roster.find((r) => r.githubId === '190312419');
   assert.ok(row, 'a pure-pending member is enumerated');
-  assert.deepEqual(row.pendingGrant, { code: 'CODEABLEYEAR', until: '2027-08-16T00:00:00Z', tier: 'creator' });
-  assert.equal(row.status, 'trialing'); // effective status stays Stripe-derived
-  assert.equal(row.source, 'stripe');
+  assert.deepEqual(row.pendingGrant, { code: 'CODEABLEYEAR', tier: 'creator' });
+  assert.equal(row.status, 'none'); // the list is what the gates read, so this says what they would say
+  assert.equal(row.source, 'none');
   assert.equal(row.tier, 'none');       // NOT upgraded to creator by the pending grant (annotation only)
 
   // once folded (a `coupon:` reason exists in grandfathered.yml), the pending marker is suppressed and the
@@ -201,7 +176,7 @@ test('sow-229: a pending KV grant is an annotation, not effective state, and is 
   const folded = buildRoster({
     grandfathered: { grandfathered: [{ github_id: '190312419', login: 'metacast', until: '2027-08-16T00:00:00Z', reason: 'coupon:CODEABLEYEAR', tier: 'creator' }] },
     membersIndex: { members: { 190312419: 'metacast' } },
-    pendingGrants: { 190312419: { code: 'CODEABLEYEAR', until: '2027-08-16T00:00:00Z', tier: 'creator' } },
+    pendingGrants: { 190312419: { code: 'CODEABLEYEAR', tier: 'creator' } },
   }, now);
   const frow = folded.roster.find((r) => r.githubId === '190312419');
   assert.equal(frow.pendingGrant, null);         // folded -> no pending marker

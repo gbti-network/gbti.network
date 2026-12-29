@@ -22,7 +22,7 @@
 // screenshots, the contents rail, the byline and the author note card) live in claim-render.ts, under the same rules.
 import {
   parseClaimQuery, buildClaimSigninUrl, claimStatusUrl, listingReadUrl, listingImageUrl, pollDelayMs, greetingLine,
-  preparedByLine, messageToNodes, tierLine, safeHref, safeImagePayload, imageDataUrl, listingImageNames, bodyImageSrc,
+  preparedByLine, messageToNodes, membershipLine, safeHref, safeImagePayload, imageDataUrl, listingImageNames, bodyImageSrc,
   bodyLinkHref, bodyFrameSrc, relayFrameSrc, listingModel, statusFromResponse, postOutcome, postErrorMessage, claimView,
   exampleProfileHref, bylineIdentity, noteCardName, noteCardView, POLLING_STATES, POLL_GIVE_UP_MS, WELCOME_REDIRECT_MS, NOTE_MAX,
 } from './claim-core.mjs';
@@ -70,8 +70,6 @@ export function startClaimPage(doc: Document): void {
   // house/licenses.yml, read at build (sow-434): the License row is built from it as on the published page.
   let licenses: unknown = null;
   try { licenses = JSON.parse(root.dataset.licenses || 'null'); } catch { licenses = null; }
-  let tiers: Record<string, { label: string; priceAnnual: number }> = {};
-  try { tiers = JSON.parse(dialog.dataset.tiers || '{}') || {}; } catch { tiers = {}; }
 
   const panel = $('[data-claim-panel]');
   const listingEl = $('[data-claim-listing]');
@@ -291,7 +289,7 @@ export function startClaimPage(doc: Document): void {
       showIdentity();
       setText($('[data-claim-title]', dialog), v.title);
       setText($('[data-claim-text]', dialog), v.text);
-      const tier = v.tier ? tierLine({ tier: listing.tier, freeDays: listing.freeDays }, tiers) : null;
+      const tier = v.tier ? membershipLine(listing) : null;
       const tierEl = $('[data-claim-tier]', dialog);
       setText(tierEl, tier || '');
       show(tierEl, Boolean(tier));

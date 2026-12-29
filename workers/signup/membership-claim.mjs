@@ -4,8 +4,8 @@
 //   GET  /membership/claim?code=<CODE>        -> { ok, state, projectUrl, retryAfterSeconds, ... }  (the page polls it)
 //   POST /membership/claim { code, note }     -> { ok, state: 'publishing', number }                 (Publish)
 //
-// Signed in (bearer, or the website session cookie with the CSRF gate on the POST), not necessarily paying: the
-// status tells a not-paying account whether signing in with the invitation grants a free year or not.
+// Signed in (bearer, or the website session cookie with the CSRF gate on the POST), not necessarily a member: the
+// status tells somebody who is not one whether signing in with the invitation will make them one.
 //
 // THE CLAIM PUBLISHES EXACTLY WHAT WAS PREPARED. The POST reads `code` and `note` from the body and NOTHING else: the
 // files are built from the stored record (membership/prepared-claim-files.mjs), into the claimant's own folder only
@@ -14,9 +14,9 @@
 // is still a superadmin, the permalink is still free on the site, the category and licence are still in the house
 // lists, and the record still validates.
 //
-// TRAP 2: THE MERGE GATE MUST SEE WHAT THE WORKER SEES. The gate reads effective status from the overrides mirror
-// (scripts/pr-gate.mjs reads Stripe live and then applies the mirror), and learns about a brand-new free year only
-// when reconcile folds it. A pull request opened in that gap is closed as not paid, and nothing re-gates it. So the
+// TRAP 2: THE MERGE GATE MUST SEE WHAT THE WORKER SEES. The gate reads the member list in the overrides mirror
+// (scripts/pr-gate.mjs), and learns about somebody who accepted an invitation a minute ago only when reconcile copies
+// them into it. A pull request opened in that gap is closed as not a member, and nothing re-gates it. So the
 // claim commits only when BOTH hold, and otherwise answers a pending state and nudges reconcile:
 //   - effective status is paid from a source the mirror already carries (`source !== 'coupon'`): else pending_grant
 //     and a 'regate' dispatch (a targeted reconcile folds the grant AND enrolls the member);
@@ -71,7 +71,7 @@ export const RETRY_AFTER_SECONDS = 10;
 const WAITING = new Set([CLAIM_STATE.pending_grant, CLAIM_STATE.pending_folder, CLAIM_STATE.publishing]);
 // The states on the way to a claim: a listing whose preparer is no longer a superadmin must stop at every one.
 const PREPARER_CHECKED = new Set([
-  CLAIM_STATE.redeem, CLAIM_STATE.year_used, CLAIM_STATE.year_unavailable, CLAIM_STATE.pending_grant, CLAIM_STATE.ready,
+  CLAIM_STATE.redeem, CLAIM_STATE.year_unavailable, CLAIM_STATE.pending_grant, CLAIM_STATE.ready,
 ]);
 
 const bad = (status, error, message, extra = {}) => ({ status, body: { ok: false, error, message, ...extra } });
@@ -87,14 +87,13 @@ const STATE_MESSAGE = Object.freeze({
   preview_only: 'You prepared this listing, so you can preview it but not claim it.',
   publishing: 'Your project is already being published.',
   redeem: 'Sign in with the invitation first, then claim the project.',
-  year_used: 'This account has already used an invitation. Reply to whoever sent you the link, and they can sort it out.',
   year_unavailable: 'This invitation cannot make this account a member right now. Reply to whoever sent you the link, and they can sort it out.',
   pending_grant: 'Your membership is still being set up. This usually takes a few minutes.',
   pending_folder: 'Your member space is still being set up. This usually takes a few minutes.',
 });
 const REFUSAL_STATUS = Object.freeze({
   inactive: 404, claimed: 409, publishing: 409, pending_grant: 409, pending_folder: 409,
-  wrong_account: 403, not_permitted: 403, preview_only: 403, redeem: 403, year_used: 403, year_unavailable: 403,
+  wrong_account: 403, not_permitted: 403, preview_only: 403, redeem: 403, year_unavailable: 403,
 });
 
 /** The injectable network dependencies, defaulted once. */
@@ -180,9 +179,9 @@ async function evaluateClaim(env, io, eff, rawCode) {
   const effective = { status: eff.status, source: eff.source };
   let d = claimDecision({ invite, listing, claimantId: eff.githubId, effective, yearRefusal: undefined, now: io.now });
   if (d.state === CLAIM_STATE.year_unavailable && eff.status !== 'paid') {
-    // Only a not-paying account reaches the year states, and only then is the coupon check worth its reads. It is
+    // Only an account that is not a member gets here, and only then is the invitation check worth its reads. It is
     // the SAME check redeemCoupon decides through, so "redeem" is never offered when signing in would grant nothing.
-    const check = await couponRedemptionCheck({ kv: io.kv, code: invite?.code ?? code, githubId: eff.githubId, now: io.now, lockSecret: env?.COUPON_LOCK_KEY ?? null });
+    const check = await couponRedemptionCheck({ kv: io.kv, code: invite?.code ?? code, githubId: eff.githubId, now: io.now });
     d = claimDecision({ invite, listing, claimantId: eff.githubId, effective, yearRefusal: check.reason, now: io.now });
   }
   const base = { state: d.state, slug: d.slug ?? null, invite, listing, notify };

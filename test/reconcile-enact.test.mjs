@@ -1,7 +1,7 @@
 // SOW-005 reconcile tests: enactPlan, the step that carries out a plan. The locked role maps to its id and
-// nobody is kicked, the day-87 email goes out through Resend before the Discord DM (FIX 5), content flips land
+// nobody is kicked, content flips land
 // on a uniquely named branch (FIX 6), and one failed action does not abandon the rest (sow-198). No network, no
-// secrets: fake GitHub, Discord and Resend clients. Split out of test/reconcile.test.mjs at the 900-line limit
+// secrets: fake GitHub and Discord clients. Split out of test/reconcile.test.mjs at the 900-line limit
 // (owner, 2026-09-30); the shared fixtures live in test/lib/reconcile-fixtures.mjs.
 // Run the reconcile suites together:
 //   node --test 'test/reconcile*.test.mjs'
@@ -30,7 +30,7 @@ test('enactPlan maps the locked role to DISCORD_LOCKED_ROLE_ID and never kicks t
 });
 
 // =============================================================================================
-// FIX 5: day-87 email via Resend is the PRIMARY channel (attempted before the Discord DM)
+// The Resend client, and the reminders that are gone
 // =============================================================================================
 
 test('createResendClient posts the email with Bearer auth and JSON body', async () => {
@@ -52,27 +52,11 @@ test('createResendClient posts the email with Bearer auth and JSON body', async 
   assert.equal(sent.text, 'body');
 });
 
-test('FIX 5: enactPlan reminder sends the Resend email FIRST, then the optional Discord DM', async () => {
-  const order = [];
-  const resend = { sendEmail: async (args) => { order.push(['email', args]); return { id: 'e1' }; } };
-  const discord = { sendDirectMessage: async (uid, content) => { order.push(['dm', uid, content]); } };
-  const action = { kind: 'reminder', type: 'day-87', githubId: '400', email: 'tori@example.com', discordUserId: 'd400' };
-  await enactPlan([action], { github: null, discord, resend }, { RESEND_FROM: 'GBTI <hi@gbti.network>' });
-  assert.equal(order.length, 2);
-  assert.equal(order[0][0], 'email'); // email is attempted BEFORE the DM
-  assert.equal(order[0][1].to, 'tori@example.com');
-  assert.equal(order[0][1].from, 'GBTI <hi@gbti.network>');
-  assert.match(order[0][1].subject, /trial ends/i);
-  assert.equal(order[1][0], 'dm');
-  assert.equal(order[1][1], 'd400');
-});
-
-test('FIX 5: reminder still sends the Discord DM when no Resend client is configured', async () => {
-  const order = [];
-  const discord = { sendDirectMessage: async (uid) => { order.push(['dm', uid]); } };
-  const action = { kind: 'reminder', type: 'day-87', githubId: '400', email: 'tori@example.com', discordUserId: 'd400' };
-  await enactPlan([action], { github: null, discord, resend: null }, {});
-  assert.deepEqual(order, [['dm', 'd400']]);
+test('sow-510: there is nothing to remind anybody about, so a reminder in an old plan does nothing', async () => {
+  const boom = async () => { throw new Error('no reminder may be sent'); };
+  for (const type of ['day-87', 'coupon-expiry']) {
+    await enactPlan([{ kind: 'reminder', type, githubId: '400', email: 'tori@example.com', discordUserId: 'd400' }], { github: null, discord: { sendDirectMessage: boom }, resend: { sendEmail: boom } }, {});
+  }
 });
 
 // =============================================================================================

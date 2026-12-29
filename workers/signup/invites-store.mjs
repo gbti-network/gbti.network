@@ -13,13 +13,17 @@ import { inviteKey } from '../../membership/invites.mjs';
 
 /** The invite record for `code`, or null when absent, unreadable, or not an object. */
 export async function readInvite(kv, code) {
+  try { return await readInviteOrThrow(kv, code); } catch { return null; }
+}
+
+/**
+ * The same read for a caller that must tell "there is no such invitation" from "the store did not answer" (sow-510: the
+ * invitation page would otherwise tell somebody holding a good link that it has closed). A KV error throws.
+ */
+export async function readInviteOrThrow(kv, code) {
   if (!kv || !code) return null;
-  try {
-    const rec = await kv.get(inviteKey(code), 'json');
-    return rec && typeof rec === 'object' && !Array.isArray(rec) ? rec : null;
-  } catch {
-    return null;
-  }
+  const rec = await kv.get(inviteKey(code), 'json');
+  return rec && typeof rec === 'object' && !Array.isArray(rec) ? rec : null;
 }
 
 /**

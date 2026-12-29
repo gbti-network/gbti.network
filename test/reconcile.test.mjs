@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { planReconcile, discordRoleTarget, discordCreatorTarget, CREATOR_DISCORD_ROLE, REMINDER_DAY } from '../scripts/lib/reconcile-plan.mjs';
+import { planReconcile, discordRoleTarget, discordCreatorTarget, CREATOR_DISCORD_ROLE } from '../scripts/lib/reconcile-plan.mjs';
 import { shouldSyncCreatorRole } from '../scripts/reconcile.mjs';
 import { NOW, DAY, effective, file, ofKind } from './lib/reconcile-fixtures.mjs';
 
@@ -195,70 +195,13 @@ test('banned member who is paid is deplatformed (draft + role removed + block)',
   assert.equal(ofKind(actions, 'block').length, 1);
 });
 
-// ---- trial member at day 88 -> reminder action ----
-test('trial member inside the day-87 window gets a reminder', () => {
-  const trialStartedAt = new Date(NOW.getTime() - 88 * DAY).toISOString();
+// ---- nobody is reminded of anything (sow-510) ----
+test('sow-510: no membership has an end date, so no plan holds a reminder', () => {
   const members = [
-    {
-      githubId: '400',
-      username: 'tori',
-      derived: 'trialing',
-      effective: effective('400', 'trialing'),
-      discordUserId: 'd400',
-      email: 'tori@example.com',
-      discordRoles: ['trial'],
-      trialStartedAt,
-      converted: false,
-    },
+    { githubId: '400', username: 'tori', effective: { status: 'none', source: 'none' }, email: 'tori@example.com', discordUserId: 'd400', discordRoles: ['locked'], trialStartedAt: new Date(NOW.getTime() - 88 * DAY).toISOString() },
+    { githubId: '401', username: 'uma', effective: { status: 'paid', source: 'grandfather' }, email: 'uma@example.com', discordUserId: 'd401', discordRoles: ['member'], couponGrant: { code: 'CODEABLEYEAR', until: new Date(NOW.getTime() + 5 * DAY).toISOString() } },
   ];
-  const actions = planReconcile({ members, repoIndex: {}, now: NOW });
-  const reminders = ofKind(actions, 'reminder');
-  assert.equal(reminders.length, 1);
-  assert.equal(reminders[0].type, 'day-87');
-  assert.equal(reminders[0].email, 'tori@example.com');
-  // trial role already correct -> no discord action
-  assert.equal(ofKind(actions, 'discord').length, 0);
-});
-
-test('day-87 window excludes day 86 (too early), day 90 (expired), and converted members', () => {
-  const make = (offsetDays, converted, status = 'trialing') => ({
-    githubId: 'x',
-    username: 'x',
-    derived: status,
-    effective: { status, source: 'stripe' },
-    trialStartedAt: new Date(NOW.getTime() - offsetDays * DAY).toISOString(),
-    converted,
-  });
-  assert.equal(REMINDER_DAY, 87);
-  // day 86: before the window
-  assert.equal(ofKind(planReconcile({ members: [make(86, false)], now: NOW }), 'reminder').length, 0);
-  // day 88: inside
-  assert.equal(ofKind(planReconcile({ members: [make(88, false)], now: NOW }), 'reminder').length, 1);
-  // day 90: at/after expiry, window closed
-  assert.equal(ofKind(planReconcile({ members: [make(90, false)], now: NOW }), 'reminder').length, 0);
-  // day 88 but already converted: no reminder
-  assert.equal(ofKind(planReconcile({ members: [make(88, true)], now: NOW }), 'reminder').length, 0);
-});
-
-// SOW-142: the day-87 nag is gated on the EFFECTIVE status being a trial. A member whose Stripe record is
-// a day-88 trial but who is effective-paid another way (grandfather comp, a coupon free year, staff) must
-// NOT be told their trial is ending; their entitlement does not end at day 90.
-test('day-87 reminder never targets an effective-paid member with a Stripe trial record', () => {
-  const make = (source) => ({
-    githubId: 'g1',
-    username: 'g1',
-    derived: 'trialing',
-    effective: { status: 'paid', source },
-    trialStartedAt: new Date(NOW.getTime() - 88 * DAY).toISOString(),
-    converted: false,
-  });
-  for (const source of ['grandfather', 'staff']) {
-    const reminders = ofKind(planReconcile({ members: [make(source)], now: NOW }), 'reminder');
-    assert.equal(reminders.filter((r) => r.type === 'day-87').length, 0, `source=${source}`);
-  }
-  // the plain trial control case still fires
-  const plain = { githubId: 't', username: 't', derived: 'trialing', effective: { status: 'trialing', source: 'stripe' }, trialStartedAt: new Date(NOW.getTime() - 88 * DAY).toISOString(), converted: false };
-  assert.equal(ofKind(planReconcile({ members: [plain], now: NOW }), 'reminder').filter((r) => r.type === 'day-87').length, 1);
+  assert.deepEqual(planReconcile({ members, repoIndex: {}, now: NOW }), []);
 });
 
 // ---- resubscribed member -> member role added, content untouched (sow-197) ----

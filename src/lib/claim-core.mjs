@@ -7,7 +7,7 @@
 // (GET /invite/listing) returns the project a superadmin prepared for them plus a greeting and a personal message;
 // the page shows the project the way it will look once published, with a dialog over it. Signing in (the same
 // Turnstile-gated /signup/start the invite landers use, carrying the invitation as the coupon and this page as the
-// return path) grants the free year; back here, the claim status (GET /membership/claim) says what this account may
+// return path) makes them a member; back here, the claim status (GET /membership/claim) says what this account may
 // do, and Publish (POST /membership/claim) sends only the code and the person's own note.
 //
 // THE TWO RULES THAT SHAPE THIS FILE.
@@ -46,7 +46,7 @@ export const POLL_MAX_MS = 30000;
  * state in this list; anything else the server says is treated as a failed read.
  */
 export const SERVER_STATES = Object.freeze([
-  'inactive', 'claimed', 'wrong_account', 'not_permitted', 'preview_only', 'publishing', 'redeem', 'year_used',
+  'inactive', 'claimed', 'wrong_account', 'not_permitted', 'preview_only', 'publishing', 'redeem',
   'year_unavailable', 'pending_grant', 'pending_folder', 'ready', 'claim_failed',
 ]);
 /** States the page adds of its own: before any answer, signed out, and the two ways a read can fail. */
@@ -54,7 +54,7 @@ export const PAGE_STATES = Object.freeze(['loading', 'checking', 'signin', 'erro
 
 /** The states that end the visit: nothing more happens on this page, so a new account is sent on to the welcome. */
 export const TERMINAL_STATES = Object.freeze([
-  'inactive', 'claimed', 'wrong_account', 'not_permitted', 'preview_only', 'year_used', 'year_unavailable',
+  'inactive', 'claimed', 'wrong_account', 'not_permitted', 'preview_only', 'year_unavailable',
 ]);
 /** The states the page keeps asking about, because the server finishes them on its own. */
 export const POLLING_STATES = Object.freeze(['publishing', 'pending_grant', 'pending_folder']);
@@ -108,7 +108,7 @@ export function claimReturnPath(code) {
 
 /**
  * The Turnstile-gated sign-in URL: the same /signup/start the invite landers build (InviteLander.astro), with the
- * invitation as the coupon so the free year is granted at sign-in, and this page as the return path. `ref`, `via`
+ * invitation as the coupon so signing in makes them a member, and this page as the return path. `ref`, `via`
  * and `sid` are the referral and touch cookies, forwarded when present exactly as the landers forward them.
  * Returns null when there is no token or no valid code, so a button can never send a half-built request.
  */
@@ -211,21 +211,15 @@ export function messageToNodes(text, doc) {
 }
 
 /**
- * The one line about what the invitation grants (`tiers` is the build-time `{ member, creator }` map of
- * `{ label, priceAnnual }` the dialog serializes from tierDisplay). An unknown tier, or terms the Worker could not
- * read, omit the line rather than guess at an offer. Since 2026-12-17 (owner) the line states no duration and no price:
- * an invitation offers to claim a place on the network (sow-510). It still reads both, because it must still FAIL
- * CLOSED on terms it cannot read; the tier and the length are checked, not printed.
- */
-/**
- * @param {{ tier?: string|null, freeDays?: number|null }} [terms]
- * @param {Record<string, { label: string, priceAnnual: number }>} [tiers]
+ * The one line about what the invitation does, or null when it does nothing for this person: an invitation tied to
+ * somebody who is a member already, or a listing that does not say (`grantsMembership` from publicListingView). Since
+ * 2026-12-17 (owner) an invitation states no duration and no price: it offers a place on the network.
+ *
+ * @param {{ grantsMembership?: boolean }|null} [listing]
  * @returns {string|null}
  */
-export function tierLine({ tier, freeDays } = {}, tiers = {}) {
-  const t = typeof tier === 'string' && tiers && Object.prototype.hasOwnProperty.call(tiers, tier) ? tiers[tier] : null;
-  if (!t || typeof t.label !== 'string' || !t.label.trim()) return null;
-  if (!Number.isInteger(freeDays) || freeDays <= 0) return null;
+export function membershipLine(listing) {
+  if (listing?.grantsMembership !== true) return null;
   return 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.';
 }
 
@@ -445,7 +439,7 @@ export function claimToc(texts, { hasGallery = false } = {}) {
 
 /** The states in which a signed-in account IS the person the listing is for, so the byline may wear their face. */
 export const CLAIMANT_STATES = Object.freeze([
-  'redeem', 'ready', 'claim_failed', 'publishing', 'pending_grant', 'pending_folder', 'year_used', 'year_unavailable',
+  'redeem', 'ready', 'claim_failed', 'publishing', 'pending_grant', 'pending_folder', 'year_unavailable',
 ]);
 
 /** The name the byline and the note carry: the recipient name the preparer wrote, one line, or a plain stand-in. */
@@ -748,15 +742,7 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
         text: 'You prepared this listing, so you are seeing it the way the person you invite will. Only they can publish it, so send them the link.',
       });
       break;
-    case 'year_used':
-      Object.assign(v, {
-        title: 'This account has already used an invitation',
-        text: 'This account has already accepted an invitation, so this one cannot add another. Reply to whoever sent you the link to publish this listing. It stays prepared for you, and this link works once you are a member.',
-      });
-      // Owner, 2026-12-17: membership is no longer sold, so the "See membership" link these two states carried
-      // left with the page it opened. The way forward is the person who sent the invitation.
-      v.actions.push({ ...HOME, primary: !welcome });
-      break;
+    // Owner, 2026-12-17: the way forward is the person who sent the invitation; there is nothing here to buy.
     case 'year_unavailable':
       Object.assign(v, {
         title: 'Membership cannot be added right now',

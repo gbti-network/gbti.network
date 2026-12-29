@@ -1,6 +1,6 @@
 // sow-427: the WorkBench project editor's PREPARED MODE. A superadmin writes a project for someone who is not a member
 // yet; saving stores it privately in KV with a personal invitation (never the repository), and the person claims it
-// under their own name with a free year. <gbti-content-editor> was far over the 900-line cap when this was written, so it carries HOOK
+// under their own name and become a member. <gbti-content-editor> was far over the 900-line cap when this was written, so it carries HOOK
 // LINES only (test/prepared-editor.test.mjs still holds it to that) and everything about prepared mode lives here: the rail card, the toggle, the save, the image reads,
 // and the two WorkBench deep links (`#new=project&prepare=1`, `#prepare=<listing id>`).
 //
@@ -160,7 +160,7 @@ export function preparedChanged(ws, detail = {}) {
 
 // ---- campaigns -------------------------------------------------------------------------------------------------
 
-/** The active campaigns from the coupon registry, as `{ code, freeDays }`, upper case codes, each once. */
+/** The active campaigns from the coupon registry, as `{ code }`, upper case, each once. */
 export function activeCampaigns(coupons) {
   const seen = new Set();
   const out = [];
@@ -169,7 +169,7 @@ export function activeCampaigns(coupons) {
     const code = String(c.code).toUpperCase();
     if (seen.has(code)) continue;
     seen.add(code);
-    out.push({ code, freeDays: Number.isFinite(Number(c.freeDays)) ? Number(c.freeDays) : null });
+    out.push({ code });
   }
   return out;
 }
@@ -225,7 +225,7 @@ export function preparedToolbarHtml() {
 /** The rail toggle that turns a new project into a prepared one. */
 export function preparedToggleHtml(on) {
   return `<section class="rcard preptoggle" id="preptoggle">
-    <label class="pt-row"><input type="checkbox" id="prepon"${on ? ' checked' : ''} /><span class="pt-txt"><b>Prepare for someone who is not a member yet</b><span class="pt-sub">Saved privately with a personal invitation. They claim it under their own name with a free year and write their own author note.</span></span></label>
+    <label class="pt-row"><input type="checkbox" id="prepon"${on ? ' checked' : ''} /><span class="pt-txt"><b>Prepare for someone who is not a member yet</b><span class="pt-sub">Saved privately with a personal invitation. Opening it makes them a member. They publish it under their own name, with their own author note.</span></span></label>
   </section>`;
 }
 
@@ -245,16 +245,16 @@ export function preparedCardHtml(p, campaigns = []) {
   const revoked = s.state === 'revoked';
   const locked = bindingLockedFor(s);
   const camps = Array.isArray(campaigns) ? campaigns : [];
-  const opt = (c, sel) => `<option value="${esc(c.code)}"${sel ? ' selected' : ''}>${esc(c.code)}${c.freeDays ? ` (${esc(String(c.freeDays))} free days)` : ''}</option>`;
+  const opt = (c, sel) => `<option value="${esc(c.code)}"${sel ? ' selected' : ''}>${esc(c.code)}</option>`;
   const chosen = s.campaign || camps[0]?.code || '';
   const campaignField = saved
-    ? `<select id="prep-camp" data-prep="campaign" disabled>${opt({ code: s.campaign, freeDays: camps.find((c) => c.code === s.campaign)?.freeDays }, true)}</select>
+    ? `<select id="prep-camp" data-prep="campaign" disabled>${opt({ code: s.campaign }, true)}</select>
        <p class="pnote">The campaign is fixed while this invitation is out. To change it, revoke the invitation and send it again with another campaign.</p>`
     : camps.length
       ? `<select id="prep-camp" data-prep="campaign">${camps.map((c) => opt(c, c.code === chosen)).join('')}</select>
-         <p class="pnote">The free year the invitation carries. An account that is already a member is offered none.</p>`
+         <p class="pnote">Where this person came from, for your own records. They are not shown it.</p>`
       : `<select id="prep-camp" data-prep="campaign"><option value="">No active campaign</option></select>
-         <p class="pnote warn">Activate a campaign in Admin, Coupons first. The invitation needs one for its free year.</p>`;
+         <p class="pnote warn">Activate a campaign in Admin, Campaigns first. An invitation is recorded under one.</p>`;
   const status = !saved
     ? '<p class="pnote">Nothing is sent. Save listing stores this project privately and gives you an invitation link to send yourself.</p>'
     : revoked
@@ -271,7 +271,7 @@ export function preparedCardHtml(p, campaigns = []) {
       ${status}
       <div class="pfld"><label for="prep-name">Greeting name</label><input id="prep-name" data-prep="recipientName" type="text" maxlength="${MAX_RECIPIENT_NAME}" autocomplete="off" placeholder="Sam" value="${esc(s.recipientName)}" /></div>
       <div class="pfld"><label for="prep-login">GitHub account (optional)</label><input id="prep-login" data-prep="githubLogin" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="@their-login" value="${esc(s.githubLogin)}"${locked ? ' readonly' : ''} />
-        <p class="pnote">${locked ? 'The free year was already taken through this link, so the account it is tied to can no longer change.' : 'Ties the invitation to that one account. Leave it empty and whoever opens the link first can claim it.'}</p></div>
+        <p class="pnote">${locked ? 'Somebody already became a member through this link, so the account it is tied to can no longer change.' : 'Ties the invitation to that one account. Leave it empty and whoever opens the link first can claim it.'}</p></div>
       <div class="pfld"><label for="prep-msg">Personal message</label><textarea id="prep-msg" data-prep="message" maxlength="${MAX_MESSAGE}" placeholder="Why you thought of them, in your own words.">${esc(s.message)}</textarea>
         <p class="pnote">Shown to them as plain text above the listing, after a greeting the page adds on its own ("Hi Sam,"), so start after the greeting. Their author note is theirs to publish when they claim it.</p></div>
       <div class="pfld"><label for="prep-note">Suggested note (optional)</label><textarea id="prep-note" data-prep="suggestedNote" maxlength="${MAX_SUGGESTED_NOTE}" placeholder="Pre-fills their author note when they claim it.">${esc(s.suggestedNote)}</textarea>
@@ -310,7 +310,7 @@ export function preparedTextProblem(p) {
   if (!t.ok) return t.message;
   const note = validateSuggestedNote(p?.suggestedNote ?? '');
   if (!note.ok) return note.message;
-  if (!isListingId(p?.id) && !String(p?.campaign || '').trim()) return 'Choose the campaign whose free year the invitation carries.';
+  if (!isListingId(p?.id) && !String(p?.campaign || '').trim()) return 'Choose the campaign this invitation belongs to.';
   const login = String(p?.githubLogin || '').trim();
   if (login && !normalizeGithubLogin(login)) return 'That is not a GitHub account name. Use letters, digits and single hyphens, or leave it empty.';
   return null;

@@ -269,7 +269,7 @@ test('claim: refusals for a not-paying, banned, disabled or anonymous caller, an
   assert.equal((await refuse({ resolve: as(CLAIMANT, 'banned', 'ban') })).body.error, 'not_permitted');
   const notPaying = await refuse({ resolve: as(CLAIMANT, 'none', 'stripe') });
   assert.equal(notPaying.status, 403);
-  assert.match(notPaying.body.error, /^(redeem|year_used|year_unavailable)$/);
+  assert.match(notPaying.body.error, /^(redeem|year_unavailable)$/);
   assert.equal((await refuse({ resolve: async () => ({ ok: false, status: 401, body: { error: 'unauthorized' } }) })).status, 401);
   assert.equal((await refuse({}, { code: 'NOPE0000', note: NOTE })).body.error, 'inactive');
   assert.equal((await refuse({}, { code: 'lower-case!', note: NOTE })).body.error, 'inactive');

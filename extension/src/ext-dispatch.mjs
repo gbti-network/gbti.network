@@ -10,7 +10,7 @@ import { OperationError, listContent, listMembersOnly, getContentItem, saveDraft
   publishComment, editComment, getComment, decryptMemberAsset, getMemberActivity, getMemberEarnings, mutateMemberActivity, getFollows, setFollow,
   ogPreview, getDiscordInvite, getDiscordLinkUrl, getDiscordLinkStatus, discordUnlink, getNews, getNewsSources, getFollowedNews, getBellSeen, markBellSeen, getPrefs, setPrefs,
   publishNews, reflectNewsDiscussion, recordNewsOpen, deleteComment, listDiscordChannels, listAuthorTargets, getOnboardingStatus, getOverridesRoster,
-  getOpenPulls, triggerAdminOp, governanceAdminOp, listComments, getCouponUsageOp, refreshCouponUntil, listInvitesOp, createInviteOp, updateInviteOp,
+  getOpenPulls, triggerAdminOp, governanceAdminOp, listComments, getCouponUsageOp, listInvitesOp, createInviteOp, updateInviteOp,
   getSyndicationQueue, getSocialQueue, socialQueueAction, newsItemDecideOp, getNewsShareOp, newsShareDoneOp } from '../../client/src/operations.mjs'; // sow-323; sow-407; sow-419; sow-420; sow-171
 import { getBilling, getReferral } from '../../client/src/account-ops.mjs'; // SOW-040: account surface (Stripe portal + referral link); node-free so the MV3 bundle stays autostart-free
 import { renderMarkdown } from '../../client/src/markdown.mjs';
@@ -77,7 +77,6 @@ export async function dispatch(ctx, { method = 'GET', pathname, query = {}, body
         role,
         authenticated: live,
         membership,
-        couponUntil: ctx.couponUntil?.() ?? null, // SOW-119 QA: the coupon-grant end date (the expiry countdown)
         paidTier: ctx.paidTier?.() ?? 'none', // sow-185: the resolved paid TIER, for buildMemberSignal's page signal + any creator-tier UI (presentation only; authorizeCreator is the real gate)
         canPublish: membership === 'paid',
         canStageDrafts: canStageDrafts(membership), // SOW-082: Save-draft is trial+paid (broader than canPublish)
@@ -238,8 +237,6 @@ export async function dispatch(ctx, { method = 'GET', pathname, query = {}, body
         if (method === 'PATCH') return ok(await updateInviteOp(ctx, body ?? {}));
         return ok(await listInvitesOp(ctx));
       }
-      case '/api/coupon-refresh': // SOW-119 QA: live-oracle recheck before the expiry popup nags (clears a stale grant date)
-        return ok(await refreshCouponUntil(ctx));
       case '/api/pr-status': {
         // Mirror operations.prStatus's guard: the npm host validates the PR number before hitting GitHub, so
         // the extension must too (else NaN/0/negative numbers reach GET /pulls/<n> under the member's token).

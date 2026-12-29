@@ -83,8 +83,8 @@ export function buildContext(store) {
       if (!token || !id?.githubId) return 'unknown';
       if (!membershipFlight) {
         membershipFlight = resolveMembership({ githubId: String(id.githubId), token, signupBase: SIGNUP_BASE, readFile: (p) => reader.readFile(p) })
-          .then(({ stripeStatus, membership, couponUntil, paidTier, folder }) => {
-            store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? 'none' });
+          .then(({ stripeStatus, membership, paidTier, folder }) => {
+            store.set({ stripeStatus, membership, paidTier: paidTier ?? 'none' });
             // sow-428: keep the stored folder (GBTI name) in step with the members index, unless a local clone's
             // index named it (that one is read at sign-in and wins).
             const cur = store.get('identity');

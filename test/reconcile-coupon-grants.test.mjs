@@ -55,7 +55,7 @@ test('sow-218: an unfolded KV grant is applied to THIS run\'s overrides', async 
   assert.equal(n, 1);
   const g = overrides.grandfathers.get('190312419');
   assert.equal(g.reason, 'coupon:CODEABLEYEAR');
-  assert.equal(g.until, '2027-08-12T00:00:00.000Z');
+  assert.equal('until' in g, false, 'an old one-year redemption is a membership with no end date (sow-510)');
   // sow-185: the pre-applied grant names its tier from the coupon registry, so THIS run gates on the same
   // tier the durable fold is about to write down. The two callers of planCouponGrants must not disagree.
   assert.equal(g.tier, 'creator');
@@ -108,7 +108,7 @@ test('2026-09-08 incident: a coupon member holding @Member from signup is NOT re
   const listRedemptions = async () => ({ available: true, redemptions: [{ code: 'CODEABLEYEAR', githubId: '30054724', login: 'stefanoginella', until: '2027-09-08T06:43:26.167Z' }] });
   const now = new Date('2026-09-08T12:09:45Z');
   assert.equal(await applyPendingCouponGrants({ overrides, listRedemptions, now, root: tempRoot(), readGrandfathered: mirrorWith([]) }), 1);
-  const eff = effectiveStatus('30054724', 'none', overrides, now);
+  const eff = effectiveStatus('30054724', null, overrides, now);
   assert.equal(eff.status, 'paid', 'the grant is visible to this run, so the plan keeps @Member');
   assert.equal(eff.source, 'grandfather');
 });

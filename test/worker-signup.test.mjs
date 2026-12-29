@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { runSignup } from '../workers/signup/signup.mjs';
 import { discordRoleTarget } from '../scripts/lib/reconcile-plan.mjs'; // the steady state signup must agree with
 import { wlog } from '../workers/signup/wlog.mjs'; // the guard tests read its ring rather than capturing console
-import { IDENTITY, CONFIG, fakeKv, fakeStripe, fakeDiscord, NOW, mirrorKv, freshMirror, paidCustomer } from './lib/worker-fixtures.mjs';
+import { IDENTITY, CONFIG, fakeKv, fakeStripe, fakeDiscord, NOW, mirrorKv, memberMirror, paidCustomer } from './lib/worker-fixtures.mjs';
 
 // ---------------------------------------------------------------------------
 // Signup orchestration
@@ -51,14 +51,13 @@ test('signup with an existing customer reuses it and does NOT rewrite trial_star
   assert.equal(updateMeta.github_login, 'octocat');
   // KV index written.
   assert.equal(kv.store.get('gh:12345'), 'cus_existing');
-  // sow-356: this fixture is a LAPSED account (no subscription, and a trial clock from 2020), so the community
-  // is not theirs and the link is refused. The refusal leaves no trace anywhere: no guild member, no role, and
+  // sow-356: no member list is readable here, so nobody can say this account is a member and the link is refused. The refusal leaves no trace anywhere: no guild member, no role, and
   // no discord_user_id on the record. The last one is the part worth pinning, because writing it would make
   // every surface that reads the link report a member as being in a server they were never added to.
   assert.ok(!('discord_user_id' in updateMeta), 'a refused link is not recorded on the Customer');
   assert.equal(discord.calls.addGuildMember.length, 0, 'and the guild join never happens');
   assert.equal(discord.calls.addRole.length, 0);
-  assert.deepEqual(result.discordOutcome, { joined: false, roleAssigned: false, role: null, refused: 'lapsed' });
+  assert.deepEqual(result.discordOutcome, { joined: false, roleAssigned: false, role: null, refused: 'unknown' });
   assert.equal(result.discordLinked, false, 'a refused link is not a link');
 });
 
@@ -84,20 +83,17 @@ test('SOW: GitHub-only signup (Discord deferred) -> Customer omits discord_user_
 
 // --- The signup role after the trial retirement (2026-08-11) ----------------------------------------------
 
-test('an UNSET locked role id joins the guild with NO role, never `undefined`', async () => {
+test('an UNSET role id joins the guild with NO role, never `undefined`', async () => {
   // A missing config value must not become a malformed Discord call. Sending roles:[undefined] turns a
   // config gap into an API error or, worse, a silent partial success, instead of a visible no-op.
   //
-  // sow-356: the member here is PAYING with no overrides copy in KV, which is the one combination that still
-  // joins holding Locked (the mirror cannot be trusted, so the role falls back and the daily sync corrects it).
-  // A free account no longer joins at all, so it can no longer exercise this guard.
   const discord = fakeDiscord();
   await runSignup({
     identity: IDENTITY,
     stripe: fakeStripe({ searchHit: paidCustomer }),
     discord,
-    kv: fakeKv(),
-    config: { guildId: 'guild-1', signupSource: 'signup-worker' }, // no lockedRoleId
+    kv: mirrorKv(memberMirror({ generatedAt: '2026-06-02T11:00:00.000Z' })),
+    config: { guildId: 'guild-1', signupSource: 'signup-worker' }, // no role ids at all
     refCode: '', via: '',
     now: new Date('2026-06-02T12:00:00.000Z'),
   });
@@ -122,7 +118,7 @@ test('the signup role EQUALS what reconcile would assign the same member (no dri
     identity: IDENTITY,
     stripe: fakeStripe({ searchHit: paidCustomer }),
     discord,
-    kv: mirrorKv(freshMirror()),
+    kv: mirrorKv(memberMirror()),
     config: CONFIG,
     refCode: '', via: '',
     now: NOW,
@@ -229,7 +225,7 @@ test('a failing guild JOIN no longer throws away a completed signup', async () =
   const discord = failingDiscord(['addGuildMember']);
   const result = await runSignup({
     identity: IDENTITY, stripe: fakeStripe({ searchHit: paidCustomer }), discord,
-    kv: mirrorKv(freshMirror()), config: CONFIG, now: NOW,
+    kv: mirrorKv(memberMirror()), config: CONFIG, now: NOW,
   });
   // The whole point: the call still returns, and it returns the REAL customer, because that half succeeded.
   assert.equal(result.customerId, 'cus_1');
@@ -243,7 +239,7 @@ test('a failing guild join does not stop the role assignment or the stale-role s
   const discord = failingDiscord(['addGuildMember']);
   const result = await runSignup({
     identity: IDENTITY, stripe: fakeStripe({ searchHit: paidCustomer }), discord,
-    kv: mirrorKv(freshMirror()), config: CONFIG, now: NOW,
+    kv: mirrorKv(memberMirror()), config: CONFIG, now: NOW,
   });
   assert.deepEqual(discord.calls.addRole.map((c) => c.roleId), ['role-member'], 'the role is still assigned');
   assert.deepEqual(discord.calls.removeRole.map((c) => c.roleId).sort(), ['role-locked', 'role-trial'], 'and the stale roles are still stripped');
@@ -254,7 +250,7 @@ test('a failing role assignment is reported separately from the join', async () 
   const discord = failingDiscord(['addRole']);
   const result = await runSignup({
     identity: IDENTITY, stripe: fakeStripe({ searchHit: paidCustomer }), discord,
-    kv: mirrorKv(freshMirror()), config: CONFIG, now: NOW,
+    kv: mirrorKv(memberMirror()), config: CONFIG, now: NOW,
   });
   assert.deepEqual(result.discordOutcome, { joined: true, roleAssigned: false, role: 'member' });
 });
@@ -265,7 +261,7 @@ test('each guild failure logs WHICH call failed, with its status', async () => {
   wlog.clear();
   await runSignup({
     identity: IDENTITY, stripe: fakeStripe({ searchHit: paidCustomer }), discord: failingDiscord(['addGuildMember'], 502),
-    kv: mirrorKv(freshMirror()), config: CONFIG, now: NOW,
+    kv: mirrorKv(memberMirror()), config: CONFIG, now: NOW,
   });
   const [entry] = wlog.recent().filter((e) => e.area === 'signup');
   assert.equal(entry.msg, 'discord addGuildMember failed', 'the message names the call');
@@ -275,7 +271,7 @@ test('each guild failure logs WHICH call failed, with its status', async () => {
   wlog.clear();
   await runSignup({
     identity: IDENTITY, stripe: fakeStripe({ searchHit: paidCustomer }), discord: failingDiscord(['addRole'], 403),
-    kv: mirrorKv(freshMirror()), config: CONFIG, now: NOW,
+    kv: mirrorKv(memberMirror()), config: CONFIG, now: NOW,
   });
   const [roleEntry] = wlog.recent().filter((e) => e.area === 'signup');
   assert.equal(roleEntry.msg, 'discord addRole failed');
@@ -287,14 +283,14 @@ test('a clean link reports both halves done, and a GitHub-only signup reports no
   // "attempted and failed" are different facts, and reading both as falsy is how the first one hides.
   const ok = await runSignup({
     identity: IDENTITY, stripe: fakeStripe({ searchHit: paidCustomer }), discord: fakeDiscord(),
-    kv: mirrorKv(freshMirror()), config: CONFIG, now: NOW,
+    kv: mirrorKv(memberMirror()), config: CONFIG, now: NOW,
   });
   assert.deepEqual(ok.discordOutcome, { joined: true, roleAssigned: true, role: 'member' });
 
   const githubOnly = await runSignup({
     identity: { ...IDENTITY, discordUserId: null, discordAccessToken: null },
     stripe: fakeStripe({ searchHit: paidCustomer }), discord: fakeDiscord(),
-    kv: mirrorKv(freshMirror()), config: CONFIG, now: NOW,
+    kv: mirrorKv(memberMirror()), config: CONFIG, now: NOW,
   });
   assert.equal(githubOnly.discordLinked, false);
   assert.equal(githubOnly.discordOutcome, null);

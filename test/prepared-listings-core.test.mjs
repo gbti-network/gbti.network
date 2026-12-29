@@ -382,24 +382,22 @@ test('the manager row never carries the personal message or the body; the admin 
   assert.equal(full.frontmatter.title, 'SurfacedBy');
 });
 
-test('the public view carries the listing and the terms, and never an account number or the code; a tie shows only as its login', () => {
-  const v = publicListingView(listing({ boundGithubId: '4242', boundLogin: 'sam' }), { tier: 'member', freeDays: 365, code: 'CODEABLEYEAR' });
+test('the public view carries the listing and whether it makes a member, and never an account number or the code; a tie shows only as its login', () => {
+  const v = publicListingView(listing({ boundGithubId: '4242', boundLogin: 'sam' }));
   assert.deepEqual(Object.keys(v).sort(), [
     // sow-475 added creditPreparer. This list is an ALLOWLIST, not a snapshot: it is here so a field added to the
     // public view has to be looked at before it reaches a signed-out reader. creditPreparer is a boolean about
     // GBTI, carries nothing about the recipient, and is shown on purpose so they know whose name lands beside
     // theirs before they claim.
-    'body', 'creditPreparer', 'freeDays', 'frontmatter', 'githubLogin', 'images', 'message', 'preparedByLogin',
-    'recipientName', 'slug', 'suggestedNote', 'tier', 'type',
+    'body', 'creditPreparer', 'frontmatter', 'githubLogin', 'grantsMembership', 'images', 'message', 'preparedByLogin',
+    'recipientName', 'slug', 'suggestedNote', 'type',
   ]);
-  assert.equal(v.tier, 'member');
-  assert.equal(v.freeDays, 365);
+  assert.equal(v.grantsMembership, true);
   assert.equal(v.githubLogin, 'sam', 'sow-434: the bound login, for the example profile');
   assert.equal(v.suggestedNote, '', 'no suggestion is an empty string');
   const flat = JSON.stringify(v);
   for (const secret of ['4242', 'CDEABEYEAR23456789AB', '2002207', 'CODEABLEYEAR']) assert.ok(!flat.includes(secret), secret);
-  assert.equal(publicListingView(listing(), null).tier, null, 'an unknown campaign simply omits the terms');
-  assert.equal(publicListingView(listing(), null).githubLogin, null, 'an untied listing names no account');
+  assert.equal(publicListingView(listing()).githubLogin, null, 'an untied listing names no account');
 });
 
 // ---- guards over every new sow-427 core module -----------------------------------------------------------------

@@ -116,8 +116,8 @@ export async function confirmDeviceLogin(ctx, {
   const overridesReadable = readFile && readFile('house/roles.yml') != null;
   if (overridesReadable) {
     try {
-      const { stripeStatus, membership, couponUntil, paidTier, folder } = await resolveMembershipImpl({ githubId: user.id, token, signupBase, readFile, fetch });
-      ctx.store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? 'none' });
+      const { stripeStatus, membership, paidTier, folder } = await resolveMembershipImpl({ githubId: user.id, token, signupBase, readFile, fetch });
+      ctx.store.set({ stripeStatus, membership, paidTier: paidTier ?? 'none' });
       workerFolder = folder ?? null;
     } catch { ctx.store.set({ membership: 'unknown' }); }
   } else {

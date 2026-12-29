@@ -129,18 +129,19 @@ test('roles parse with correct ladder and ignore M0 placeholders', () => {
   assert.equal(roles.has('REPLACE_AT_M0'), false);
 });
 
-test('ban overrides paid and grandfather', () => {
+test('ban overrides a grant on the list and a grant of their own', () => {
   const bans = bansFromParsed({ bans: [{ github_id: '100' }] });
   const grandfathers = grandfathersFromParsed({ grandfathered: [{ github_id: '100' }] });
   assert.equal(isBanned('100', bans), true);
-  const eff = effectiveStatus('100', STATUS.paid, { bans, grandfathers }, NOW);
+  const eff = effectiveStatus('100', null, { bans, grandfathers }, NOW);
   assert.deepEqual(eff, { status: 'banned', source: 'ban' });
+  assert.deepEqual(effectiveStatus('100', { life: true }, { bans, grandfathers }, NOW), { status: 'banned', source: 'ban' });
 });
 
-test('grandfather makes an expired user paid with no subscription', () => {
+test('an entry on the member list makes a member', () => {
   const bans = bansFromParsed({ bans: [] });
   const grandfathers = grandfathersFromParsed({ grandfathered: [{ github_id: '100', until: null }] });
-  const eff = effectiveStatus('100', STATUS.expired, { bans, grandfathers }, NOW);
+  const eff = effectiveStatus('100', null, { bans, grandfathers }, NOW);
   assert.deepEqual(eff, { status: 'paid', source: 'grandfather' });
 });
 
@@ -150,25 +151,30 @@ test('grandfather respects an until in the past (expires) and future (active)', 
   const future = grandfathersFromParsed({ grandfathered: [{ github_id: '100', until: daysAgo(-30) }] });
   assert.equal(grandfatherActive('100', past, NOW), false);
   assert.equal(grandfatherActive('100', future, NOW), true);
-  assert.equal(effectiveStatus('100', STATUS.expired, { bans, grandfathers: past }, NOW).status, STATUS.expired);
-  assert.equal(effectiveStatus('100', STATUS.expired, { bans, grandfathers: future }, NOW).status, STATUS.paid);
+  assert.equal(effectiveStatus('100', null, { bans, grandfathers: past }, NOW).status, STATUS.none);
+  assert.equal(effectiveStatus('100', null, { bans, grandfathers: future }, NOW).status, STATUS.paid);
 });
 
-test('no override returns the stripe-derived status', () => {
-  const eff = effectiveStatus('100', STATUS.trialing, { bans: new Map(), grandfathers: new Map() }, NOW);
-  assert.deepEqual(eff, { status: STATUS.trialing, source: 'stripe' });
+test('sow-510: with no override, an own grant decides, and nothing Stripe says can stand in for one', () => {
+  const none = { bans: new Map(), grandfathers: new Map() };
+  assert.deepEqual(effectiveStatus('100', null, none, NOW), { status: STATUS.none, source: 'none' });
+  assert.deepEqual(effectiveStatus('100', { life: true }, none, NOW), { status: STATUS.paid, source: 'coupon' });
+  assert.deepEqual(effectiveStatus('100', { until: daysAgo(-30) }, none, NOW), { status: STATUS.paid, source: 'coupon' });
+  assert.deepEqual(effectiveStatus('100', { until: daysAgo(1) }, none, NOW), { status: STATUS.none, source: 'none' });
+  // The second argument used to be a Stripe status word. A caller nobody updated must fail closed, not open.
+  for (const word of [STATUS.paid, STATUS.trialing, 'active']) assert.equal(effectiveStatus('100', word, none, NOW).status, STATUS.none, word);
 });
 
 test('staff (privileged role) is paid-equivalent; ban overrides staff; gate path (no roles) skips it', () => {
   const roles = rolesFromParsed({ superadmins: [{ github_id: '100' }], moderators: [{ github_id: '7' }] });
   const noBan = new Map();
   const noGf = new Map();
-  assert.deepEqual(effectiveStatus('100', STATUS.expired, { bans: noBan, grandfathers: noGf, roles }, NOW), { status: 'paid', source: 'staff' });
-  assert.equal(effectiveStatus('7', STATUS.none, { bans: noBan, grandfathers: noGf, roles }, NOW).status, 'paid'); // moderator
-  assert.equal(effectiveStatus('999', STATUS.trialing, { bans: noBan, grandfathers: noGf, roles }, NOW).status, 'trialing'); // non-staff -> stripe
+  assert.deepEqual(effectiveStatus('100', null, { bans: noBan, grandfathers: noGf, roles }, NOW), { status: 'paid', source: 'staff' });
+  assert.equal(effectiveStatus('7', null, { bans: noBan, grandfathers: noGf, roles }, NOW).status, 'paid'); // moderator
+  assert.equal(effectiveStatus('999', null, { bans: noBan, grandfathers: noGf, roles }, NOW).status, 'none'); // not staff, no grant
   const banned = bansFromParsed({ bans: [{ github_id: '100' }] });
-  assert.equal(effectiveStatus('100', STATUS.expired, { bans: banned, grandfathers: noGf, roles }, NOW).status, 'banned'); // ban wins
-  assert.equal(effectiveStatus('100', STATUS.expired, { bans: noBan, grandfathers: noGf }, NOW).status, STATUS.expired); // no roles passed -> staff tier skipped
+  assert.equal(effectiveStatus('100', null, { bans: banned, grandfathers: noGf, roles }, NOW).status, 'banned'); // ban wins
+  assert.equal(effectiveStatus('100', null, { bans: noBan, grandfathers: noGf }, NOW).status, STATUS.none); // no roles passed -> staff tier skipped
 });
 
 test('members index resolves github_id to folder', () => {

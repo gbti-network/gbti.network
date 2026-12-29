@@ -2,7 +2,7 @@
 //
 // A claim opens ONE pull request (the project, the claimant's note, a basic profile when they have none). From then
 // until GitHub says what happened to it, the listing is `publishing` (the lock) and its invite is `claim_pending`, so
-// nobody else can claim the listing and nobody can redeem the invite's free year. This module is what ends that:
+// nobody else can claim the listing and nobody else can become a member through the invite. This module is what ends that:
 //
 //   merged              -> the invite becomes claimed, the listing's images are deleted, the listing is marked
 //                          claimed and minimized, and a notice record comes back for the owner. Idempotent.

@@ -1,33 +1,23 @@
 ---
 // sow-427: the invitation dialog on the prepared-listing claim page (src/pages/claim/index.astro). It opens over the
 // listing on arrival, carries the greeting and the personal message the superadmin wrote, and then whatever the
-// person can do next: sign in, accept the free year, write their note and publish, or read why they cannot.
+// person can do next: sign in and accept, write their note and publish, or read why they cannot.
 //
 // A native <dialog> opened with showModal(), like every other modal on the site (DigestInvite.astro, SigninModal.astro):
 // that brings the focus trap, the inert page behind it and Escape. The page script (src/lib/claim-page.ts) opens and
 // closes it, restores focus and the scroll lock, and fills every region below. Nothing here is visitor-specific at
 // build time.
 //
-// THE FREE-YEAR LINE COMES FROM THE TIER REGISTRY, NEVER FROM THIS FILE (sow-243). tierDisplay() is read at build for
-// both paid tiers and serialized into data-tiers; the page picks the one the invitation's campaign grants, and an
-// unknown tier omits the line. So the label and the price cannot drift from house/membership-tiers.yml.
-//
 // THE MESSAGE IS TEXT. [data-claim-message] is filled with text nodes and <br> elements (claim-core messageToNodes),
 // so markup in a message is shown as the characters it is. No region of this dialog is ever given markup to parse.
 //
 // THE BOT CHECK IS ON DEMAND. The Turnstile holder carries no implicit-render class, so nothing renders until the
 // page shows a sign-in view: a signed-in member who only needs to publish never loads the widget at all.
-import { tierDisplay } from '../../lib/tiers';
 import { TURNSTILE_SITE_KEY } from '../../lib/membership';
 import { NOTE_MAX } from '../../lib/claim-core.mjs';
 
-// Only what the one line needs: the label and the annual price, per tier key.
-const tierData: Record<string, { label: string; priceAnnual: number }> = {};
-for (const [key, t] of [['member', tierDisplay('member')], ['creator', tierDisplay('creator')]] as const) {
-  if (t) tierData[key] = { label: t.label, priceAnnual: t.priceAnnual };
-}
 ---
-<dialog class="cld" data-claim-dialog aria-labelledby="cld-greet" data-tiers={JSON.stringify(tierData)}>
+<dialog class="cld" data-claim-dialog aria-labelledby="cld-greet">
   {/* Initial focus goes to the panel, not the first control, so the X does not open wearing a focus ring. */}
   <div class="cld-panel" tabindex="-1" autofocus>
     <button type="button" class="cld-x" data-claim-close aria-label="Close">

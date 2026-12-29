@@ -25,7 +25,7 @@ import { scrubCounterpart } from '../../workers/signup/conversion-snapshot-store
 import { couponGrantKey } from '../../workers/signup/coupons.mjs'; // SOW-119 / sow-212: the one-per-member lock
 import { redemptionKey, redemptionCountKey } from '../../membership/coupons.mjs'; // SOW-119 key builders
 import { listCouponRedemptions } from './coupon-grants.mjs';
-import { couponLockKey, COUPON_LOCK_VALUE } from '../../membership/coupon-lock.mjs'; // sow-212: the minimized lock
+import { couponLockKey } from '../../membership/coupon-lock.mjs'; // sow-212: the lock older erasures left behind
 import { FOLLOWERS_KEY, normalizeFollowers, applyFollower } from '../../membership/member-followers.mjs'; // SOW-186 phase 3
 import { readPlaced as readShoptalkPlaced, writePlaced as writeShoptalkPlaced, readSeen as readShoptalkSeen, writeSeen as writeShoptalkSeen, OPTOUT_PREFIX as SHOPTALK_OPTOUT_PREFIX, ADDR_PREFIX as SHOPTALK_ADDR_PREFIX } from './shoptalk-state.mjs'; // sow-314, sow-466
 import { seriesFromInstances, isSeriesProblem } from '../../membership/shoptalk-series.mjs'; // sow-314
@@ -311,61 +311,24 @@ export async function eraseNewsOpens({ githubId, env = process.env, fetchImpl = 
 }
 
 /**
- * SOW-119 / sow-212: hard-delete the raw coupon grant `coupon-grant:<githubId>`.
+ * SOW-119 / sow-510: hard-delete the account's own grant, `coupon-grant:<githubId>`. Used by erasure and by the sow-212
+ * test reset.
  *
- * NOT used by erasure. The owner ruled on 2026-08-11 that the one-coupon-per-member lock SURVIVES an
- * erasure, so erasure calls minimizeCouponGrant below instead. This outright delete exists for the sow-212
- * TEST RESET, where the whole point is to make a disposable account redeemable again.
- *
- * The two are deliberately separate functions rather than one function with a flag: "erase this person" and
- * "make this test account reusable" are different intents, and a boolean parameter is how they would end up
- * confused at a call site.
+ * Erasure used to keep a keyed hash of the github_id here (owner, 2026-08-11), so an erased account could not take the
+ * same free year twice. There is no free year: membership is for life and given to somebody who was accepted, so the hash
+ * protected nothing and would only have been a trace of a person who asked to be forgotten.
  */
 export async function eraseCouponGrant({ githubId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   if (!githubId) throw new Error('a github_id is required');
   return deleteKvKey({ key: couponGrantKey(String(githubId)), env, fetchImpl });
 }
 
-/** sow-212: delete the MINIMIZED lock too. Test-reset only, for an account erased before it was reset. */
+/** Delete the hashed lock an erasure before sow-510 left behind. Nothing reads it any more. */
 export async function eraseCouponLock({ githubId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   if (!githubId) throw new Error('a github_id is required');
   const key = await couponLockKey(env.COUPON_LOCK_KEY, githubId);
   if (!key) return { skipped: true, reason: 'COUPON_LOCK_KEY not set (cannot compute the lock key)' };
   return deleteKvKey({ key, env, fetchImpl });
-}
-
-/**
- * SOW-119 / erasure: MINIMIZE the coupon grant instead of deleting it.
- *
- * Owner ruling, 2026-08-11: the lock stays, because deleting it would let an erased account redeem the same
- * coupon again. SecurityMaster's minimization branch reconciles that with Article 17: write a keyed HASH of
- * the github_id (membership/coupon-lock.mjs), then delete the raw-id record. The lock keeps working; the
- * stored artifact stops being a direct identifier.
- *
- * ORDER IS LOAD-BEARING: write the hashed lock FIRST, delete the raw record second. If the process dies
- * between the two, the failure mode is a duplicated lock (harmless, both deny) rather than no lock at all
- * (which silently restores the abuse the owner asked us to prevent).
- *
- * FAIL CLOSED WITHOUT THE SALT: with no COUPON_LOCK_KEY there is no way to write a lock that redeemCoupon
- * could later find, so this does NOT delete the raw record. Reported as skipped with the reason, never a
- * silent pass: leaving identifying data in place is the lesser harm against restoring a coupon exploit, and
- * an operator who sees the skip can provision the key and re-run.
- */
-export async function minimizeCouponGrant({ githubId, env = process.env, fetchImpl = globalThis.fetch } = {}) {
-  if (!githubId) throw new Error('a github_id is required');
-  const lockKey = await couponLockKey(env.COUPON_LOCK_KEY, githubId);
-  if (!lockKey) {
-    return { skipped: true, reason: 'COUPON_LOCK_KEY not set: raw coupon-grant KEPT rather than delete the one-per-member lock' };
-  }
-  // Strict: "we could not read the grant" must not be reported as "there is no grant to minimize", or a transient
-  // failure silently leaves identifying coupon data in place while the run records the step as a clean skip.
-  const existing = await readKvValueStrict({ key: couponGrantKey(String(githubId)), env, fetchImpl });
-  if (!existing.ok) {
-    return { incomplete: true, unreadable: 1, reason: 'coupon grant could not be read, so it was NOT minimized; re-run' };
-  }
-  if (existing.value === null) return { skipped: true, reason: 'no coupon grant to minimize' };
-  await putKvValue({ key: lockKey, value: COUPON_LOCK_VALUE, env, fetchImpl });
-  return deleteKvKey({ key: couponGrantKey(String(githubId)), env, fetchImpl });
 }
 
 /**
@@ -375,9 +338,8 @@ export async function minimizeCouponGrant({ githubId, env = process.env, fetchIm
  * Two things here are deliberate and easy to get wrong:
  *   - The redemption key carries the github_id in the KEY NAME, so it is person-keyed data in its own right
  *     (SecurityMaster, 2026-08-11), not merely a value holding an id.
- *   - The counter is SHARED ACROSS ALL MEMBERS and enforces a coupon's maxRedemptions. It is decremented,
- *     never deleted: deleting it would un-burn every other member's redemption and silently hand back
- *     capacity on a capped coupon. Clamped at zero so a repeated run cannot drive it negative.
+ *   - The counter is SHARED ACROSS ALL MEMBERS: how many people a campaign brought in. It is decremented, never
+ *     deleted. Clamped at zero so a repeated run cannot drive it negative.
  *
  * Reuses listCouponRedemptions (the canonical `redemption:` sweep) rather than re-deriving the key shape.
  * Reported no-op without CF creds, matching every other step here.
@@ -430,8 +392,7 @@ export async function eraseCouponRedemptions({ githubId, env = process.env, fetc
  * only INSIDE the record as `redeemedBy`, so there is no key to compute. This mirrors eraseCouponRedemptions,
  * which has the same problem for the same reason and solves it by listing the prefix and filtering.
  *
- * MINIMIZED, NOT DELETED, per the standing owner ruling that the one-coupon-per-member lock survives erasure
- * while the identifying record does not. The invite must keep saying it was issued and used, or a superadmin
+ * MINIMIZED, NOT DELETED. The invite must keep saying it was issued and used, or a superadmin
  * loses the audit trail of a seat they gave away and the campaign's own accounting silently changes. What is
  * removed is WHO used it: `redeemedBy` and `redeemedByLogin` are nulled, `redeemedAt` is kept because a date
  * with no person attached identifies nobody.
@@ -492,7 +453,8 @@ export function planErasure({ githubId, username } = {}) {
   const who = username ? `members/${username}/` : "the member's";
   return [
     { step: 'content', auto: true, tool: 'erase-member.mjs --apply', action: `Flip ${who} content status -> draft via an auto-merged PR (reversible; history persists), and remove their house/grandfathered.yml grant in the same PR.` },
-    { step: 'coupon-grant', auto: true, tool: 'erase-member.mjs --apply', action: `MINIMIZE ${COUPON_GRANT_KEY(githubId)}: write a keyed-hash lock, then delete the raw-id record. The one-coupon-per-member lock SURVIVES erasure (owner ruling 2026-08-11); needs COUPON_LOCK_KEY.` },
+    { step: 'coupon-grant', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete ${COUPON_GRANT_KEY(githubId)}, the grant their invitation gave them.` },
+    { step: 'coupon-lock', auto: true, tool: 'erase-member.mjs --apply', action: 'Delete the hashed lock an erasure before sow-510 kept, if there is one. Needs COUPON_LOCK_KEY; skipped, and said so, without it.' },
     { step: 'coupon-redemptions', auto: true, tool: 'erase-member.mjs --apply', action: `Delete every redemption:<CODE>:${githubId} record (the id is in the key name) and decrement each shared redemptions:<CODE> counter.` },
     { step: 'draft-images', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete every ${DRAFT_IMAGES_PREFIX(githubId)}* key (staged image bytes for unpublished drafts).` },
     { step: 'draft-audio', auto: true, tool: 'erase-member.mjs --apply', action: `Hard-delete every ${DRAFT_AUDIO_PREFIX(githubId)}* key (staged podcast recordings for unpublished drafts, sow-483).` },
@@ -644,7 +606,8 @@ export async function runErasure({
   await runStep('community', () => eraseCommunity({ githubId, env, fetchImpl })); // sow-494: answers, posts, images, grants in the Durable Object
   await runStep('lookup-cache', () => eraseLookupCache({ githubId, env, fetchImpl }));
   await runStep('news-opens', () => eraseNewsOpens({ githubId, env, fetchImpl })); // SOW-111: per-item opener sets
-  await runStep('coupon-grant', () => minimizeCouponGrant({ githubId, env, fetchImpl })); // SOW-119: minimize, never delete (owner ruling)
+  await runStep('coupon-grant', () => eraseCouponGrant({ githubId, env, fetchImpl })); // sow-510: the grant itself
+  await runStep('coupon-lock', () => eraseCouponLock({ githubId, env, fetchImpl })); // the hash an older erasure kept
   await runStep('coupon-redemptions', () => eraseCouponRedemptions({ githubId, env, fetchImpl })); // SOW-119: id-in-key records + counter
   await runStep('submissions', () => eraseSubmissions({ githubId, username, stripe, env, fetchImpl })); // sow-510: reads the listing ties, so BEFORE the next step
   await runStep('prepared-listings', () => erasePreparedListings({ githubId, env, fetchImpl, now })); // sow-427: reads redeemedBy, so BEFORE the next step

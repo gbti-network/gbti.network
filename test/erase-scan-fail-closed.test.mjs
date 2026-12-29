@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   listKvByPrefix, eraseNewsOpens,
   scrubConversionSnapshots, minimizeRedeemedInvites, eraseReverseFollows, runErasure,
-  readKvValueStrict, kvRestShim, findMemberSubscriberHashes, eraseCouponRedemptions, minimizeCouponGrant, putKvValue,
+  readKvValueStrict, kvRestShim, findMemberSubscriberHashes, eraseCouponRedemptions, putKvValue,
 } from '../scripts/lib/erase-member.mjs';
 import { deriveAuditStatus } from '../scripts/lib/erase-audit.mjs';
 import { listCouponRedemptions } from '../scripts/lib/coupon-grants.mjs';
@@ -225,17 +225,6 @@ test('eraseReverseFollows reports the member\'s OWN follower list when it could 
   assert.equal(r.inboundDeleted, false);
 });
 
-test('minimizeCouponGrant does not report "no grant to minimize" when it could not read the grant', async () => {
-  const env = { ...CF, COUPON_LOCK_KEY: 'a'.repeat(64) };
-  const r = await minimizeCouponGrant({ githubId: '9', env, fetchImpl: async () => ({ ok: false, status: 500 }) });
-  assert.equal(r.incomplete, true, '"we could not look" is not "there was nothing there"');
-  assert.ok(!r.skipped);
-  // CONTROL: a genuine 404 IS a definite absence and stays a clean skip.
-  const absent = await minimizeCouponGrant({ githubId: '9', env, fetchImpl: async () => ({ ok: false, status: 404 }) });
-  assert.equal(absent.skipped, true);
-  assert.match(absent.reason, /no coupon grant/);
-});
-
 test('a redemption record whose value could not be read is now DELETED, not merely reported', async () => {
   // ORIGINAL INTENT, PRESERVED: a record that leaves the sweep must never pass as a clean run. That was first
   // met by COUNTING the drop and reporting `incomplete`. The key-only filter meets it more strongly, by not
@@ -358,16 +347,14 @@ test('putKvValue is unchanged on the paths that matter: it writes with creds, an
 });
 
 test('DRIFT: every erasure writer is reachable only behind a creds guard, whichever mechanism it uses', async () => {
-  // The invariant is re-derived per function and the two derivations do not share a mechanism: most gate on a
-  // prefix scan's `available`, minimizeCouponGrant gates on a strict single-key read. This asserts the PROPERTY
-  // rather than either mechanism, so a ninth writer that invents a third way still has to satisfy it.
+  // The invariant is re-derived per function and the derivations need not share a mechanism. This asserts the PROPERTY
+  // rather than any one of them, so a ninth writer that invents a third way still has to satisfy it.
   const writers = [
     ['eraseReverseFollows', eraseReverseFollows],
     ['eraseNewsOpens', eraseNewsOpens],
     ['scrubConversionSnapshots', scrubConversionSnapshots],
     ['minimizeRedeemedInvites', minimizeRedeemedInvites],
     ['eraseCouponRedemptions', eraseCouponRedemptions],
-    ['minimizeCouponGrant', minimizeCouponGrant],
   ];
   const boom = async () => { throw new Error('no call should reach the network with creds absent'); };
   for (const [name, fn] of writers) {

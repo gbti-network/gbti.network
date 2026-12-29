@@ -206,15 +206,13 @@ export function memberFolder(v) {
  * client fails OPEN to the gate rather than wrongly blocking a paid member when the oracle is unreachable.
  */
 export async function fetchStripeStatus({ token, signupBase, fetch = globalThis.fetch } = {}) {
-  if (!token || !signupBase) return { status: 'unknown', effectiveStatus: 'unknown', couponUntil: null, paidTier: 'none', folder: null };
+  if (!token || !signupBase) return { status: 'unknown', effectiveStatus: 'unknown', paidTier: 'none', folder: null };
   try {
     const res = await fetch(`${String(signupBase).replace(/\/$/, '')}/membership/status`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return { status: 'unknown', effectiveStatus: 'unknown', couponUntil: null, paidTier: 'none', folder: null };
+    if (!res.ok) return { status: 'unknown', effectiveStatus: 'unknown', paidTier: 'none', folder: null };
     const data = await res.json();
-    // SOW-119 QA: couponUntil is the grant end date the oracle emits ONLY when the paid signal is a coupon
-    // grant (never for a real subscription); it drives the extension expiry countdown.
     // sow-185: paidTier (none|member|creator) is the Worker's authoritative, override-aware tier for this
     // caller (resolveEffectiveTier over the KV mirror). The client TRUSTS it and never re-derives the tier
     // itself (that needs the Stripe price map, held server-side); fail closed to 'none' for an older Worker.
@@ -224,14 +222,14 @@ export async function fetchStripeStatus({ token, signupBase, fetch = globalThis.
     // older Worker that omits it, which resolveMembership then treats as the fail-open non-banned/non-paid view.
     // sow-428: `folder` is the member's GBTI name, members/<folder>/, resolved by the Worker from the members index.
     // It can differ from the GitHub login, and it is what every host uses as "my folder". null for an older Worker.
-    return { status: data?.status ?? 'unknown', effectiveStatus: typeof data?.effectiveStatus === 'string' ? data.effectiveStatus : 'unknown', couponUntil: data?.couponUntil ?? null, paidTier: typeof data?.paidTier === 'string' ? data.paidTier : 'none', folder: memberFolder(data?.folder) };
+    return { status: data?.status ?? 'unknown', effectiveStatus: typeof data?.effectiveStatus === 'string' ? data.effectiveStatus : 'unknown', paidTier: typeof data?.paidTier === 'string' ? data.paidTier : 'none', folder: memberFolder(data?.folder) };
   } catch {
-    return { status: 'unknown', effectiveStatus: 'unknown', couponUntil: null, paidTier: 'none', folder: null };
+    return { status: 'unknown', effectiveStatus: 'unknown', paidTier: 'none', folder: null };
   }
 }
 
 /**
- * Resolve the effective membership at login. Returns { stripeStatus, membership, couponUntil, paidTier } for the
+ * Resolve the effective membership at login. Returns { stripeStatus, membership, paidTier } for the
  * host to cache. Pure over the injected fetch, so it is unit-tested with fakes.
  *
  * sow-213 R2: this USED TO fetch the Stripe status from the Worker AND read house/bans.yml + house/
@@ -254,17 +252,13 @@ export async function fetchStripeStatus({ token, signupBase, fetch = globalThis.
  * client path folds bans/grandfathered locally.
  */
 export async function resolveMembership({ githubId, token, signupBase, readFile, fetch = globalThis.fetch, now = Date.now() } = {}) {
-  const { status: stripeStatus, effectiveStatus, couponUntil: workerCouponUntil, paidTier: workerPaidTier, folder } = await fetchStripeStatus({ token, signupBase, fetch });
+  const { status: stripeStatus, effectiveStatus, paidTier: workerPaidTier, folder } = await fetchStripeStatus({ token, signupBase, fetch });
   // effectiveStatus is the Worker's server-folded value; 'unknown' is its "did not fold / unavailable" sentinel.
   // Fall back to the Stripe status for it: an older Worker that omits effectiveStatus still sends its Stripe
   // status, and when the Worker is unreachable BOTH are 'unknown' so this stays 'unknown' (the fail-open view).
   const membership = (effectiveStatus && effectiveStatus !== 'unknown') ? effectiveStatus : (stripeStatus || 'unknown');
-  // SOW-119 QA: the coupon-grant end date drives the extension expiry countdown, and it is the Worker's to emit
-  // (only when a coupon grant is the paid source). sow-213 removed the local git-grandfather fallback along with
-  // the grant read, so this is purely the oracle value now; a ban suppresses it.
-  const couponUntil = membership === 'banned' ? null : (workerCouponUntil ?? null);
   // sow-185: the Worker's authoritative paid TIER, carried through; a ban forces it to none (the real creator
   // gate is authorizeCreator server-side). Any Worker error already resolved workerPaidTier to 'none'.
   const paidTier = membership === 'banned' ? 'none' : (workerPaidTier ?? 'none');
-  return { stripeStatus, membership, couponUntil, paidTier, folder: folder ?? null };
+  return { stripeStatus, membership, paidTier, folder: folder ?? null };
 }

@@ -82,8 +82,8 @@ export default defineConfig({
     // Keep the auth shell / noindex stubs (and the archived v1 homepage) out of the sitemap so crawl
     // budget goes to public content.
     // sow-230: linkedin-invite joins the unlisted set for the same reason codeable-invite is in it. An invite
-    // landing carries a live free-year coupon in plain sight, so indexing it turns a private invitation into a
-    // public giveaway. Both pages also set a noindex meta; this filter is the second half, and they are not
+    // landing carries somebody's personal invitation in its address, so indexing it would hand it to
+    // whoever finds it first. Both pages also set a noindex meta; this filter is the second half, and they are not
     // redundant (the meta asks a crawler, the sitemap stops advertising the URL in the first place).
     // sow-189: an unindexed article (house/content-flags.yml) emits noindex, follow AND leaves the sitemap; the
     // two halves are not redundant (the meta asks a crawler, the sitemap stops advertising the URL).

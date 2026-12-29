@@ -4,7 +4,6 @@
 
 import { createStripeClient } from '../../clients/stripe.mjs';
 import { createDiscordClient } from '../../clients/discord.mjs';
-import { buildEnvPriceTierMap } from '../../membership/tier-gate.mjs'; // sow-185: price -> tier map for the Creator badge
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 // CORS for the membership endpoints (token-authenticated, no cookies). Covers BOTH the GET reads (status oracle,
@@ -60,9 +59,6 @@ export function discordConfig(env) {
     // sow-185: the stackable Content Creator badge, a separate axis from the exclusive access role. Unset ->
     // signup touches it at all, matching how reconcile gates the same axis.
     creatorRoleId: env.DISCORD_CREATOR_ROLE_ID,
-    // sow-185: so signup can resolve a paying subscriber's TIER for the badge above. Without it every price is
-    // unknown and resolves to `none` (fail closed), which withholds the badge until reconcile adds it.
-    priceTierMap: buildEnvPriceTierMap(env),
     signupSource: 'signup-worker',
   };
 }

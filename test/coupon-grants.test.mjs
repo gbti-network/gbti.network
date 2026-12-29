@@ -1,172 +1,57 @@
-// SOW-119: the KV -> grandfathered.yml fold-in (scripts/lib/coupon-grants.mjs), the coupon-expiry
-// reminder plan, and the memberEntryFor coupon extraction. No network: injected fetch + github fakes.
+// The daily job's half of an accepted invitation (scripts/lib/coupon-grants.mjs): each redemption the Worker recorded is
+// copied into the member list. sow-510: with no end date, never over somebody who is a member already, and never back onto
+// the list after a superadmin removed them. No network: injected fetch and writers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import yaml from 'js-yaml';
 
-import {
-  planCouponGrants,
-  appendGrantEntries,
-  removeGrantEntry,
-  listCouponRedemptions,
-  syncCouponGrants, readGrandfatheredFromDisk } from '../scripts/lib/coupon-grants.mjs';
-import { planReconcile, COUPON_REMINDER_DAYS } from '../scripts/lib/reconcile-plan.mjs';
-import { couponGrantFor } from '../scripts/reconcile.mjs';
-import { grandfathersFromParsed } from '../membership/overrides-core.mjs';
+import { planCouponGrants, grantEntry, listCouponRedemptions, syncCouponGrants } from '../scripts/lib/coupon-grants.mjs';
+import { grandfathersFromParsed, effectiveStatus } from '../membership/overrides-core.mjs';
 
 const NOW = new Date('2026-07-15T12:00:00.000Z');
+const YEAR_ON = '2027-07-15T12:00:00.000Z'; // what every redemption before 2026-12-29 carries
+const LIST = { grandfathered: [
+  { github_id: '111', login: 'existing', reason: 'complimentary access', until: null },
+  { github_id: '666', login: 'folded', reason: 'coupon:CODEABLEYEAR', until: '2027-01-01T00:00:00.000Z' },
+  { github_id: '777', login: 'temporary', reason: 'temporary comp', until: '2026-12-01T00:00:00.000Z' },
+  { github_id: '888', login: 'ended', reason: 'coupon:CODEABLEYEAR', until: '2026-01-01T00:00:00.000Z', tier: 'creator' },
+] };
+const REGISTRY = { coupons: [{ code: 'CODEABLEYEAR', active: false, tier: 'member' }, { code: 'TOPTIER', active: true, tier: 'creator' }] };
+const plan = (redemptions, extra = {}) => planCouponGrants({ redemptions, grandfatheredParsed: LIST, couponsParsed: REGISTRY, now: NOW, ...extra }).grants;
 
-const FILE = `# header comment survives
-grandfathered:
-  - github_id: "111"   # github.com/existing
-    login: existing
-    reason: complimentary access (grandfathered co-op member)
-    until: null
-# - github_id: "..."
-#   login: founder
-#   reason: founding member
-#   until: null   # null = permanent; otherwise an ISO date
-`;
-
-// SOW-142 (owner-elected 2026-07-22): redeeming the invite CONVERTS a permanent comp member to the
-// standard free-year deal, so a permanent (non-coupon, until null) entry is REPLACED, a coupon: entry is
-// skipped (idempotent), and a BOUNDED non-coupon entry is skipped + surfaced (never silently rewritten).
-test('planCouponGrants: the four-way policy (add / replace permanent comp / skip coupon / skip bounded)', () => {
-  const file = FILE + `  - github_id: "666"\n    login: folded\n    reason: coupon:CODEABLEYEAR\n    until: "2027-01-01T00:00:00.000Z"\n  - github_id: "777"\n    login: handset\n    reason: temporary comp (owner set)\n    until: "2026-12-01T00:00:00.000Z"\n`;
-  const parsed = yaml.load(file);
-  const { grants, skippedBounded } = planCouponGrants({
-    redemptions: [
-      { githubId: '111', code: 'CODEABLEYEAR', login: 'existing', until: '2027-01-01T00:00:00.000Z' }, // permanent comp -> REPLACE
-      { githubId: '222', code: 'CODEABLEYEAR', login: 'Newbie', until: '2027-07-15T12:00:00.000Z' }, // no entry -> ADD
-      { githubId: '222', code: 'CODEABLEYEAR', until: '2028-01-01T00:00:00.000Z' }, // dup id
-      { githubId: '333', code: 'CODEABLEYEAR', until: '2026-01-01T00:00:00.000Z' }, // already over
-      { githubId: '444', code: 'CODEABLEYEAR', until: 'garbage' }, // malformed
-      { githubId: '', code: 'CODEABLEYEAR', until: '2027-01-01T00:00:00.000Z' }, // no id
-      { githubId: '666', code: 'CODEABLEYEAR', until: '2028-01-01T00:00:00.000Z' }, // already folded -> skip
-      { githubId: '777', code: 'CODEABLEYEAR', until: '2028-01-01T00:00:00.000Z' }, // bounded non-coupon -> skip + surface
-    ],
-    grandfatheredParsed: parsed,
-    now: NOW,
-  });
-  assert.equal(grants.length, 2);
-  assert.deepEqual(grants[0], { githubId: '111', login: 'existing', code: 'CODEABLEYEAR', until: '2027-01-01T00:00:00.000Z', replaces: true });
-  assert.deepEqual(grants[1], { githubId: '222', login: 'newbie', code: 'CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' });
-  assert.equal(skippedBounded.length, 1);
-  assert.equal(skippedBounded[0].githubId, '777');
-  assert.match(skippedBounded[0].reason, /temporary comp/);
+test('planCouponGrants adds whoever is missing or has ended, and leaves every live member alone', () => {
+  const grants = plan([
+    { githubId: '111', code: 'CODEABLEYEAR', until: YEAR_ON }, // a permanent member: used to be REPLACED by a one-year entry
+    { githubId: '666', code: 'CODEABLEYEAR', until: YEAR_ON }, // already copied
+    { githubId: '777', code: 'CODEABLEYEAR', until: YEAR_ON }, // a member until December, by hand
+    { githubId: '222', code: 'CODEABLE7F3Q', login: 'Newbie', life: true }, // nobody yet -> ADD
+    { githubId: '222', code: 'CODEABLE8G4R', life: true }, // a second one for the same account
+    { githubId: '888', code: 'CODEABLE9H5S', life: true }, // ended, invited again -> ADD
+    { githubId: '333', code: 'CODEABLEYEAR', until: '2026-01-01T00:00:00.000Z' }, // its year was over before this
+    { githubId: '444', code: 'CODEABLEYEAR', until: 'garbage' },
+    { githubId: '', code: 'CODEABLEYEAR', life: true },
+  ]);
+  assert.deepEqual(grants, [{ githubId: '222', login: 'newbie', code: 'CODEABLE7F3Q' }, { githubId: '888', login: null, code: 'CODEABLE9H5S', tier: 'creator' }]);
 });
 
-// sow-185: converting a permanent comp changes the time BOUND only; a hand-set tier is orthogonal and must
-// survive the conversion, else the standard fold machinery would silently revert it to the member default
-// (grantTier's tierless default, flipped from creator to member by the owner, Q15 2026-08-18).
-test('planCouponGrants + appendGrantEntries carry a hand-set tier through a permanent-comp conversion', () => {
-  const file = FILE + `  - github_id: "888"   # github.com/tieredcomp\n    login: tieredcomp\n    reason: complimentary access (member level)\n    until: null\n    tier: member\n`;
-  const { grants } = planCouponGrants({
-    redemptions: [{ githubId: '888', code: 'CODEABLEYEAR', login: 'tieredcomp', until: '2027-07-15T12:00:00.000Z' }],
-    grandfatheredParsed: yaml.load(file),
-    now: NOW,
-  });
-  assert.equal(grants.length, 1);
-  assert.equal(grants[0].replaces, true);
-  assert.equal(grants[0].tier, 'member'); // the hand-set tier is carried onto the grant
-
-  const next = appendGrantEntries(file, grants, NOW);
-  const map = grandfathersFromParsed(yaml.load(next));
-  assert.equal(map.get('888').reason, 'coupon:CODEABLEYEAR');
-  assert.equal(map.get('888').until, '2027-07-15T12:00:00.000Z');
-  assert.equal(map.get('888').tier, 'member'); // renderGrantBlock emitted the tier line, so it survives the fold
+test('an old one-year redemption is copied as a membership with NO end date', () => {
+  // The day the 28 were converted, this job still held their dated records. Copying the date would have put it back.
+  const [g] = plan([{ githubId: '222', code: 'CODEABLEYEAR', login: 'early', until: YEAR_ON }]);
+  const entry = grantEntry(g);
+  assert.deepEqual(entry, { login: 'early', reason: 'coupon:CODEABLEYEAR', tier: 'member' });
+  const list = grandfathersFromParsed({ grandfathered: [{ github_id: '222', ...entry }] });
+  assert.equal(effectiveStatus('222', null, { bans: new Map(), grandfathers: list }, new Date('2040-01-01')).status, 'paid');
 });
 
-test('planCouponGrants invents no tier when nothing names one (fold defaults to member downstream, owner Q15)', () => {
-  // github_id 111 in FILE is a permanent comp with NO tier, the redemption carries none, and NO coupon
-  // registry is supplied -> the converted grant carries no tier field, exactly as it folded pre-sow-185.
-  const { grants } = planCouponGrants({
-    redemptions: [{ githubId: '111', code: 'CODEABLEYEAR', login: 'existing', until: '2027-01-01T00:00:00.000Z' }],
-    grandfatheredParsed: yaml.load(FILE),
-    now: NOW,
-  });
-  assert.equal(grants.length, 1);
-  assert.equal('tier' in grants[0], false); // no tier -> tier-gate.grantTier applies the member default (owner Q15)
-});
-
-// sow-185, the owner's "TIER IS EXPLICIT, NOT INHERITED" ruling. The fold NAMES the tier instead of leaving
-// grantTier to re-derive it on every read. Four sources, strict precedence, and nothing is ever invented.
-test('planCouponGrants tier precedence: hand-set entry > redemption record > coupon registry > nothing', () => {
-  const REGISTRY = { coupons: [{ code: 'CODEABLEYEAR', freeDays: 365, active: true, tier: 'creator' }, { code: 'MEMBERPROMO', freeDays: 30, active: true, tier: 'member' }] };
-  const file = FILE + `  - github_id: "888"   # github.com/tieredcomp\n    login: tieredcomp\n    reason: complimentary access (member level)\n    until: null\n    tier: member\n`;
-  const plan = (redemptions, couponsParsed = REGISTRY) =>
-    planCouponGrants({ redemptions, grandfatheredParsed: yaml.load(file), couponsParsed, now: NOW });
-
-  // 1. The existing entry's HAND-SET tier outranks everything: an owner decision beats a campaign default,
-  //    and the conversion changes only the time bound.
-  const handSet = plan([{ githubId: '888', code: 'CODEABLEYEAR', login: 'tieredcomp', tier: 'creator', until: '2027-07-15T12:00:00.000Z' }]);
-  assert.equal(handSet.grants[0].tier, 'member', 'the hand-set member tier survives a creator coupon AND a creator record');
-
-  // 2. The REDEMPTION RECORD beats the registry: it is what the coupon promised when it was redeemed, so
-  //    retuning a live campaign afterwards cannot fold a member under terms they never accepted.
-  const stamped = plan([{ githubId: '222', code: 'CODEABLEYEAR', login: 'newbie', tier: 'member', until: '2027-07-15T12:00:00.000Z' }]);
-  assert.equal(stamped.grants[0].tier, 'member', 'the stamped record wins over the registry saying creator');
-
-  // 3. The REGISTRY fills in for a record written before the Worker stamped the tier (metacast's case).
-  const fromRegistry = plan([{ githubId: '222', code: 'CODEABLEYEAR', login: 'newbie', until: '2027-07-15T12:00:00.000Z' }]);
-  assert.equal(fromRegistry.grants[0].tier, 'creator', 'an unstamped record resolves through house/coupons.yml');
-  const otherCode = plan([{ githubId: '333', code: 'MEMBERPROMO', until: '2027-07-15T12:00:00.000Z' }]);
-  assert.equal(otherCode.grants[0].tier, 'member', 'and it resolves PER CODE, not one tier for all coupons');
-
-  // 4. Nothing names one -> no tier field. Never invented, and identical to the pre-sow-185 fold.
-  const unknownCode = plan([{ githubId: '444', code: 'NOSUCHCODE', until: '2027-07-15T12:00:00.000Z' }]);
-  assert.equal('tier' in unknownCode.grants[0], false, 'a code absent from the registry yields no tier');
-  const noRegistry = plan([{ githubId: '444', code: 'CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' }], null);
-  assert.equal('tier' in noRegistry.grants[0], false, 'an unreadable registry costs explicitness, not correctness');
-
-  // A junk tier anywhere in the chain is skipped rather than written: fail toward the old behaviour.
-  const junk = plan([{ githubId: '444', code: 'NOSUCHCODE', tier: 'creater', until: '2027-07-15T12:00:00.000Z' }]);
-  assert.equal('tier' in junk.grants[0], false, 'an unrecognized stamped tier is not written through');
-
-  // And the named tier reaches the FILE, not just the plan.
-  const next = appendGrantEntries(file, fromRegistry.grants, NOW);
-  assert.equal(grandfathersFromParsed(yaml.load(next)).get('222').tier, 'creator');
-});
-
-test('appendGrantEntries keeps comments, parses back, and round-trips through overrides-core', () => {
-  const additions = [
-    { githubId: '222', login: 'newbie', code: 'CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' },
-    { githubId: '555', login: null, code: 'CAPPED', until: '2026-08-15T12:00:00.000Z' },
-  ];
-  const next = appendGrantEntries(FILE, additions, NOW);
-  assert.ok(next.includes('# header comment survives'));
-  assert.ok(next.includes('#   reason: founding member')); // the trailing template comments survive
-  const map = grandfathersFromParsed(yaml.load(next));
-  assert.equal(map.get('222').reason, 'coupon:CODEABLEYEAR');
-  assert.equal(map.get('222').until, '2027-07-15T12:00:00.000Z');
-  assert.equal(map.get('555').reason, 'coupon:CAPPED');
-  assert.equal(map.get('111').until, null); // a non-replacing fold leaves the permanent grant untouched
-});
-
-// SOW-142: a replacement removes the permanent block (its inline comment included), appends the coupon
-// entry, and the verification proves no duplicate github_id survives. Comments OUTSIDE the block stay.
-test('appendGrantEntries replaces a permanent comp entry without duplicating the id', () => {
-  const grants = [
-    { githubId: '111', login: 'existing', code: 'CODEABLEYEAR', until: '2027-01-01T00:00:00.000Z', replaces: true },
-  ];
-  const next = appendGrantEntries(FILE, grants, NOW);
-  assert.ok(next.includes('# header comment survives'));
-  assert.ok(next.includes('#   reason: founding member'));
-  assert.ok(!next.includes('complimentary access (grandfathered co-op member)'), 'the permanent entry is gone');
-  assert.ok(next.includes('converted from permanent comp'), 'the conversion is noted inline');
-  const parsed = yaml.load(next);
-  const ids = parsed.grandfathered.map((e) => String(e.github_id));
-  assert.equal(ids.filter((id) => id === '111').length, 1, 'exactly one entry for the id');
-  const map = grandfathersFromParsed(parsed);
-  assert.equal(map.get('111').reason, 'coupon:CODEABLEYEAR');
-  assert.equal(map.get('111').until, '2027-01-01T00:00:00.000Z');
-});
-
-test('removeGrantEntry throws when the block is missing (a replacement must never silently no-op)', () => {
-  assert.throws(() => removeGrantEntry(FILE, '999'), /cannot find the entry block/);
+// sow-185, "TIER IS EXPLICIT, NOT INHERITED": strict precedence, and nothing is ever invented.
+test('tier precedence: set by hand > stamped on the redemption > its campaign > its code > none', () => {
+  const tierFor = (r, extra) => plan([{ life: true, ...r }], extra)[0].tier;
+  assert.equal(tierFor({ githubId: '888', code: 'CODEABLEYEAR', tier: 'member' }), 'creator', 'the hand-set tier on an ended entry');
+  assert.equal(tierFor({ githubId: '222', code: 'TOPTIER', tier: 'member' }), 'member', 'what was promised when it was accepted');
+  assert.equal(tierFor({ githubId: '222', code: 'CODEABLE7F3Q', campaign: 'TOPTIER' }), 'creator', 'an invitation resolves through its campaign');
+  assert.equal(tierFor({ githubId: '222', code: 'TOPTIER' }), 'creator', 'a record from before invitations, by its code');
+  assert.equal(tierFor({ githubId: '222', code: 'NOSUCHCODE' }), undefined);
+  assert.equal(tierFor({ githubId: '222', code: 'TOPTIER' }, { couponsParsed: null }), undefined, 'an unreadable registry costs explicitness, not correctness');
+  assert.equal(tierFor({ githubId: '222', code: 'NOSUCHCODE', tier: 'creater' }), undefined, 'junk is not written through');
 });
 
 test('listCouponRedemptions is a reported no-op without CF creds and parses keys with them', async () => {
@@ -187,35 +72,41 @@ test('listCouponRedemptions is a reported no-op without CF creds and parses keys
   assert.equal(r.redemptions[0].code, 'CODEABLEYEAR');
 });
 
-test('sow-213 Step 3: syncCouponGrants writes each new grant to the KV mirror (no PR)', async () => {
-  // BEHAVIOUR CHANGE recorded: the fold used to open ONE auto-merged house PR appending house/grandfathered.yml.
-  // Step 3 deletes that file, so grants are person-keyed edge state now: the fold writes each straight to the
-  // overrides mirror via writeOverrideToKvRest (injected here as writeGrant). The grants SOURCE is also the
-  // mirror (readGrandfathered returns { parsed } read from it).
+test('listCouponRedemptions: a revoked or damaged record grants nothing, and is still listed for erasure', async () => {
+  const values = {
+    'redemption:CODEABLE7F3Q:1': { life: true, campaign: 'CODEABLEYEAR' },
+    'redemption:CODEABLE8G4R:2': { life: true, revokedAt: NOW.toISOString() },
+    'redemption:CODEABLE9H5S:3': { code: 'CODEABLE9H5S' },
+  };
+  const fetchImpl = async (url) => (String(url).includes('/keys?')
+    ? { ok: true, json: async () => ({ result: Object.keys(values).map((name) => ({ name })), result_info: {} }) }
+    : { ok: true, json: async () => values[decodeURIComponent(String(url).split('/values/')[1])] });
+  const r = await listCouponRedemptions({ env: { CF_ACCOUNT_ID: 'a', CF_KV_NAMESPACE_ID: 'n', CF_API_TOKEN: 't' }, fetchImpl });
+  assert.deepEqual(r.redemptions.map((x) => x.githubId), ['1'], 'somebody a superadmin removed is not put back the next morning');
+  assert.equal(r.redemptions[0].life, true);
+  assert.equal(r.redemptions[0].campaign, 'CODEABLEYEAR');
+  assert.equal(r.matches.length, 3);
+});
+
+test('sow-213 Step 3: syncCouponGrants writes each new grant to the member list in KV', async () => {
   const writes = [];
   const r = await syncCouponGrants({
     env: { CF_ACCOUNT_ID: 'a', CF_KV_NAMESPACE_ID: 'n', CF_API_TOKEN: 't' },
     now: NOW,
-    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '222', code: 'CODEABLEYEAR', login: 'newbie', until: '2027-07-15T12:00:00.000Z' }] }),
-    readGrandfathered: async () => ({ parsed: yaml.load(FILE) }),
+    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '222', code: 'CODEABLE7F3Q', login: 'newbie', life: true }] }),
+    readGrandfathered: async () => ({ parsed: LIST }),
     writeGrant: async (args) => { writes.push(args); return { written: true, changed: true }; },
   });
   assert.equal(r.synced, true);
   assert.equal(r.additions, 1);
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0].section, 'grandfathered');
-  assert.equal(writes[0].githubId, '222');
-  assert.equal(writes[0].remove, false);
-  assert.equal(writes[0].entry.reason, 'coupon:CODEABLEYEAR');
-  assert.equal(writes[0].entry.until, '2027-07-15T12:00:00.000Z');
-  assert.equal(writes[0].entry.login, 'newbie');
+  assert.deepEqual(writes, [{ section: 'grandfathered', githubId: '222', entry: { login: 'newbie', reason: 'coupon:CODEABLE7F3Q' }, remove: false }]);
 });
 
 test('sow-213 Step 3: syncCouponGrants SKIPS LOUDLY when the mirror grants source is unavailable (never re-grants everyone)', async () => {
   const r = await syncCouponGrants({
     env: { CF_ACCOUNT_ID: 'a', CF_KV_NAMESPACE_ID: 'n', CF_API_TOKEN: 't' },
     now: NOW,
-    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '222', code: 'CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' }] }),
+    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '222', code: 'CODEABLE7F3Q', life: true }] }),
     readGrandfathered: async () => null, // the mirror could not be read (creds/read error)
     writeGrant: async () => { throw new Error('must not write when the source is unavailable'); },
   });
@@ -228,8 +119,8 @@ test('sow-213 Step 3: a grant that FAILS to write is reported LOUD, naming the i
   const r = await syncCouponGrants({
     env: { CF_ACCOUNT_ID: 'a', CF_KV_NAMESPACE_ID: 'n', CF_API_TOKEN: 't' },
     now: NOW,
-    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '222', code: 'CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' }] }),
-    readGrandfathered: async () => ({ parsed: yaml.load(FILE) }),
+    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '222', code: 'CODEABLE7F3Q', life: true }] }),
+    readGrandfathered: async () => ({ parsed: LIST }),
     writeGrant: async () => ({ written: false, reason: 'could not read the overrides mirror (status 500)' }),
   });
   assert.equal(r.additions, 0);
@@ -238,84 +129,13 @@ test('sow-213 Step 3: a grant that FAILS to write is reported LOUD, naming the i
   assert.deepEqual(r.errors, ['222: could not read the overrides mirror (status 500)']);
 });
 
-test('syncCouponGrants no-ops when every redemption is already granted', async () => {
-  const withGrant = FILE.replace('until: null', 'until: null') + `  - github_id: "222"\n    reason: coupon:CODEABLEYEAR\n    until: "2027-07-15T12:00:00.000Z"\n`;
+test('syncCouponGrants writes nothing when everybody is on the list already', async () => {
   const r = await syncCouponGrants({
-    env: { CF_ACCOUNT_ID: 'a', CF_KV_NAMESPACE_ID: 'n', CF_API_TOKEN: 't' },
-    github: {},
-    now: NOW,
-    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '222', code: 'CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' }] }),
-    readGrandfathered: () => ({ text: withGrant, parsed: yaml.load(withGrant) }),
+    env: {}, now: NOW,
+    listRedemptions: async () => ({ available: true, redemptions: [{ githubId: '111', code: 'CODEABLEYEAR', until: YEAR_ON }, { githubId: '666', code: 'CODEABLEYEAR', until: YEAR_ON }] }),
+    readGrandfathered: async () => ({ parsed: LIST }),
+    writeGrant: async () => { throw new Error('nothing to write'); },
   });
   assert.equal(r.synced, false);
   assert.equal(r.reason, 'all redemptions already granted');
-});
-
-test('couponGrantFor extracts only coupon-reason grants with an until', () => {
-  const overrides = {
-    grandfathers: grandfathersFromParsed({
-      grandfathered: [
-        { github_id: '222', reason: 'coupon:CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' },
-        { github_id: '111', reason: 'complimentary access', until: null },
-      ],
-    }),
-  };
-  assert.deepEqual(couponGrantFor('222', overrides), { code: 'CODEABLEYEAR', until: '2027-07-15T12:00:00.000Z' });
-  assert.equal(couponGrantFor('111', overrides), null);
-  assert.equal(couponGrantFor('999', overrides), null);
-});
-
-test('the planner emits a coupon-expiry reminder only inside the final window', () => {
-  const base = {
-    githubId: '222',
-    email: 'n@example.com',
-    discordUserId: null,
-    username: null,
-    derived: 'none',
-    effective: { status: 'paid', source: 'grandfather' },
-    converted: false,
-  };
-  const mk = (until, now) => planReconcile({
-    members: [{ ...base, couponGrant: { code: 'CODEABLEYEAR', until } }],
-    repoIndex: {},
-    now,
-  }).filter((a) => a.kind === 'reminder' && a.type === 'coupon-expiry');
-
-  const until = '2026-07-25T12:00:00.000Z'; // 10 days out from NOW: inside the 14-day window
-  assert.equal(mk(until, NOW).length, 1);
-  assert.equal(mk(until, NOW)[0].until, until);
-  const farOut = '2026-12-01T00:00:00.000Z'; // far outside the window
-  assert.equal(mk(farOut, NOW).length, 0);
-  const past = '2026-07-01T00:00:00.000Z'; // already over
-  assert.equal(mk(past, NOW).length, 0);
-  // converted members are not nagged
-  const converted = planReconcile({
-    members: [{ ...base, converted: true, couponGrant: { code: 'C', until } }],
-    repoIndex: {},
-    now: NOW,
-  }).filter((a) => a.type === 'coupon-expiry');
-  assert.equal(converted.length, 0);
-  assert.ok(COUPON_REMINDER_DAYS === 14);
-});
-
-test('sow-213 3b: readGrandfatheredFromDisk returns null for an ABSENT file, and still throws for a broken one', () => {
-  // The regression this pins cost a red reconcile the day 3b landed. The bare readFileSync threw ENOENT out of
-  // the durable fold, which failed the WHOLE run even though everything else had already succeeded, Discord
-  // role sync included. A broken coupon fold was reporting itself as a total reconcile outage.
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'sow213-gf-absent-'));
-  fs.mkdirSync(path.join(empty, 'house'), { recursive: true });
-  assert.equal(readGrandfatheredFromDisk(empty), null, 'an absent grants file must be null, not a throw');
-
-  // The opposite direction, so the null above is not just "this function always returns null".
-  const present = fs.mkdtempSync(path.join(os.tmpdir(), 'sow213-gf-present-'));
-  fs.mkdirSync(path.join(present, 'house'), { recursive: true });
-  fs.writeFileSync(path.join(present, 'house', 'grandfathered.yml'), 'grandfathered:\n  - github_id: 7\n');
-  const got = readGrandfatheredFromDisk(present);
-  assert.ok(got?.text, 'a present file must still be read');
-  assert.deepEqual(got.parsed.grandfathered, [{ github_id: 7 }]);
-
-  // And an unreadable-but-PRESENT path must still throw: swallowing that would hide a real problem.
-  const asDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sow213-gf-dir-'));
-  fs.mkdirSync(path.join(asDir, 'house', 'grandfathered.yml'), { recursive: true });
-  assert.throws(() => readGrandfatheredFromDisk(asDir), 'a present-but-unreadable path must not be swallowed');
 });

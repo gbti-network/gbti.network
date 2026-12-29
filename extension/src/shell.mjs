@@ -13,7 +13,6 @@ import '../../client-ui/src/elements/gbti-debug-panel.mjs'; // SOW-124: the supe
 // wizard, and the wizard itself no longer ships in the extension: setup lives on the website.
 import '../../client-ui/src/elements/gbti-signin-splash.mjs';
 import { makePkce, startUrl, readRedirectResult, REDIRECT_PATH } from './web-signin.mjs'; // sow-393: the website sign-in
-import { expiryPopupDecision, expiryPopupCopy } from '../../client-ui/src/membership-expiry.mjs'; // SOW-119 QA: the coupon-expiry countdown
 import { devlog, devlogFlagOn, setDevlogFlag } from './devlog.mjs'; // SOW-124: the page realm's devlog + the shared flag
 import { mountQuickLaunch } from './quick-launch.mjs'; // sow-397: the quick launch pill + its settings popup
 import { watchTopbarFit } from './topbar-fit.mjs'; // sow-440: drop the word, the logo, then the quick launch before wrapping
@@ -454,62 +453,7 @@ export function initShell({ compose = false } = {}) {
   wireSubmit(root, statusReady);
   statusReady.then((status) => {
     if (!status) { mountAuthGate(root, { expired: _lastStatus?.sessionExpired === true }); return; }
-    maybeShowExpiryPopup(status).catch(() => {}); // SOW-119 QA: the coupon-expiry countdown (all shell pages)
   });
   return { ico, loadShellAccount: () => loadShellAccount(root) };
 }
 
-// SOW-119 QA (2026-07-18): the coupon-expiry countdown popup. Shows for a member whose PAID status is a
-// coupon grant (the status oracle emits couponUntil only then), inside the final EXPIRY_POPUP_START_DAYS,
-// at most once per cooldown (7 days, collapsing to daily in the final week; the pure decision lives in
-// client-ui/src/membership-expiry.mjs). Every close path persists the dismissal instant, so the cadence
-// re-derives instead of sleeping through the deadline. The CTA is the established outbound membership
-// deep-link (there is no in-extension checkout by design). Before nagging it re-verifies the grant against
-// the live oracle (/api/coupon-refresh), so a member who converted to a real subscription is never nagged
-// off a stale cached date.
-const EXPIRY_DISMISS_KEY = 'gbti-expiry-dismissed';
-async function maybeShowExpiryPopup(status) {
-  const cachedUntil = status?.couponUntil;
-  if (!cachedUntil || document.querySelector('.expiry-modal')) return;
-  let dismissedAt = null;
-  try { dismissedAt = JSON.parse(localStorage.getItem(EXPIRY_DISMISS_KEY) || 'null')?.at ?? null; } catch { dismissedAt = null; }
-  if (!expiryPopupDecision({ until: cachedUntil, dismissedAt, now: Date.now() }).show) return;
-  // The CACHED date says nag; re-verify against the live oracle first. couponUntil is seeded at sign-in and
-  // never re-resolved while membership stays paid, so a member who already converted to a real subscription
-  // would otherwise be nagged until a re-login. The recheck rewrites the store from the oracle (which
-  // suppresses couponUntil for Stripe-paid); an error answer leaves the store untouched and defers the
-  // popup to the next page load.
-  const fresh = await api('/api/coupon-refresh');
-  const until = fresh && !fresh.error ? fresh.couponUntil : null;
-  if (!until) return;
-  const { show, daysLeft } = expiryPopupDecision({ until, dismissedAt, now: Date.now() });
-  if (!show) return;
-  const { headline, dateLabel, count } = expiryPopupCopy(daysLeft, until, Date.now());
-  const overlay = document.createElement('div');
-  overlay.className = 'compose-modal expiry-modal';
-  overlay.innerHTML = `<div class="compose-panel expiry-panel">
-    <div class="compose-head"><b>Membership</b><button class="compose-x" type="button" aria-label="Close">${ico('x')}</button></div>
-    <div class="expiry-body">
-      <div class="expiry-count">${count}</div>
-      <h2>${headline}</h2>
-      ${dateLabel ? `<p class="expiry-date">Your complimentary year runs through <b>${dateLabel}</b>.</p>` : ''}
-      <p class="expiry-note">Nothing bills automatically. Your published work stays live, and your saves and follows
-        are untouched.</p>
-      <button class="expiry-later" type="button">Remind me later</button>
-    </div>
-  </div>`;
-  const dismiss = () => {
-    try { localStorage.setItem(EXPIRY_DISMISS_KEY, JSON.stringify({ at: Date.now() })); } catch { /* no storage */ }
-    overlay.remove();
-    document.removeEventListener('keydown', onEsc);
-  };
-  // sow-387: this used to ignore Escape while the new-tab welcome overlay covered the popup. The overlay is gone
-  // (setup lives on the website), so an Escape here is always meant for this popup.
-  const onEsc = (e) => { if (e.key === 'Escape') dismiss(); };
-  document.addEventListener('keydown', onEsc);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) dismiss(); }); // nothing in-progress to lose
-  overlay.querySelector('.compose-x')?.addEventListener('click', dismiss);
-  overlay.querySelector('.expiry-later')?.addEventListener('click', dismiss);
-  overlay.querySelector('.expiry-cta')?.addEventListener('click', dismiss); // following the CTA also stops the nagging
-  document.body.appendChild(overlay);
-}

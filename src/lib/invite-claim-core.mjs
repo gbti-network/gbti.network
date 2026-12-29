@@ -12,11 +12,8 @@
 // runs. WHERE each campaign's links land is in membership/invites.mjs (DESTINATION_BY_CAMPAIGN), beside the
 // lander map, because that is where somebody looking for "where does this campaign go" will look.
 //
-// THE TERMS ARE NOT WRITTEN HERE. The one line about the free year comes from tierLine() in
-// src/lib/claim-core.mjs, over the build-time tier registry, which is the same function and the same registry
-// the project claim dialog uses. A sentence promising a year at a price is the exact claim sow-243 found shipped
-// wrong on a lander, and the fix was to make the page unable to write it. The same rule applies here: the
-// `message` below says why the invitation exists and nothing about what the tier costs or includes.
+// THE COPY SAYS WHY THE INVITATION EXISTS and nothing about a length or a price (owner, 2026-12-17). What accepting does is
+// one line the dialog renders itself.
 
 import { DESTINATION_BY_CAMPAIGN } from '../../membership/invites.mjs';
 import { CLAIM_CODE_RE, normalizeClaimCode } from './claim-core.mjs';
@@ -25,19 +22,12 @@ import { CLAIM_CODE_RE, normalizeClaimCode } from './claim-core.mjs';
  * Per-campaign copy for the dialog. Keyed by the campaign id, which is the id in house/campaigns.yml and the
  * key DESTINATION_BY_CAMPAIGN uses, so a campaign cannot have copy here and a destination somewhere else under
  * another name.
- *
- * `freeDays` is stated so the dialog can render the terms line at build time with no network call. It must agree
- * with the campaign's own freeDays in the coupon registry; test/invite-claim.test.mjs holds them together against
- * the manifest's tier, and the registry itself is the authority at redemption.
  */
 export const INVITE_CLAIM_COPY = Object.freeze({
   YOUTUBE2026: Object.freeze({
     tier: 'member',
-    freeDays: 365,
     kicker: 'An invitation to GBTI Network',
     heading: 'Congrats on recent placement!',
-    // Owner, 2026-12-17: an invitation offers to claim a place, with no duration and no price (sow-510). freeDays
-    // above stays, because the grant behind a claim is unchanged until the donation plan's first phase.
     message: 'Your channel is one of the hundred in this article. As a thank you, there is a place on the network '
       + 'for you to claim, and no card is collected.',
     // The strip that is left behind when the dialog is dismissed, so the offer is recoverable rather than gone.
@@ -108,4 +98,31 @@ export function inviteDestinationUrl({ siteBase = '', path = '', code = '', frag
   const raw = typeof fragment === 'string' ? fragment.replace(/^#/, '') : '';
   const frag = raw ? `#${encodeURIComponent(raw)}` : '';
   return `${base}${path}?coupon=${encodeURIComponent(c)}${frag}`;
+}
+
+/**
+ * What a page says to somebody holding a link that no longer makes anybody a member (sow-510). One wording for every case,
+ * because the Worker answers one bit: a shared link that closed, one already used, and one that was withdrawn read alike.
+ */
+export const CLOSED_INVITE = Object.freeze({
+  heading: 'This invitation is no longer active',
+  message: 'It may have been used already, or it was a shared link, and those have closed. Reply to the person who sent it and ask for a new one.',
+  maker: 'If you made something developers can use, you can also submit it yourself.',
+  dismiss: 'Read the article',
+});
+
+/**
+ * Ask the Worker whether a link can still be accepted: 'open', 'closed', or 'unknown' when there is no answer to trust (a
+ * limit, an outage, five seconds of silence). 'unknown' must never be shown as closed; the sign-in decides, as it always has.
+ */
+export async function inviteState({ signupBase, code, fetchImpl = globalThis.fetch, timeoutMs = 5000 } = {}) {
+  const c = normalizeClaimCode(code);
+  if (!CLAIM_CODE_RE.test(c)) return 'closed';
+  try {
+    const res = await fetchImpl(`${String(signupBase || '').replace(/\/+$/, '')}/invite/state?code=${encodeURIComponent(c)}`, { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
+    const body = res?.ok ? await res.json() : null;
+    return body?.ok === true && typeof body.open === 'boolean' ? (body.open ? 'open' : 'closed') : 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }

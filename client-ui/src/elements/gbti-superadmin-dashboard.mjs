@@ -150,7 +150,7 @@ class GbtiSuperadminDashboard extends GbtiElement {
         <button class="opbtn" data-op="reconcile" type="button">Run reconcile (apply)</button>
         <button class="opbtn" data-op="e2e" type="button">Run E2E smoke</button>
       </div>${note}
-      <p class="note">Reconcile brings published content + Discord roles in line with Stripe + overrides (full <code>--apply</code>; idempotent). E2E smoke runs the live authenticated create &rarr; confirm &rarr; scrub cycle. Both kick off a GitHub Actions run; results appear in the repo's Actions tab.</p>`;
+      <p class="note">Reconcile brings published content + Discord roles in line with the member list, roles and bans (full <code>--apply</code>; idempotent). E2E smoke runs the live authenticated create &rarr; confirm &rarr; scrub cycle. Both kick off a GitHub Actions run; results appear in the repo's Actions tab.</p>`;
   }
 
   async _runOp(action, btn) {
@@ -168,9 +168,9 @@ class GbtiSuperadminDashboard extends GbtiElement {
 
   // The effective-status cell: the resolved status badge + the override source when it overrode Stripe.
   _statusCell(m) {
-    const LABEL = { paid: 'paid', trialing: 'trial', expired: 'expired', cancelled: 'cancelled', none: 'none', banned: 'banned', unknown: 'unknown' };
-    const cls = m.status === 'paid' ? 'ok' : m.status === 'banned' ? 'ban' : m.status === 'trialing' ? 'tr' : '';
-    const src = m.source && m.source !== 'stripe' ? `<span class="src">via ${esc(m.source)}</span>` : '';
+    const LABEL = { paid: 'member', none: 'free account', banned: 'banned' };
+    const cls = m.status === 'paid' ? 'ok' : m.status === 'banned' ? 'ban' : '';
+    const src = m.source === 'staff' ? '<span class="src">by role</span>' : '';
     return `<span class="stat ${cls}">${esc(LABEL[m.status] || m.status)}</span>${src}`;
   }
 
@@ -183,13 +183,13 @@ class GbtiSuperadminDashboard extends GbtiElement {
       : '';
     return `<div class="acts">
       <button class="abtn${m.banned ? '' : ' danger'}" type="button" data-act="${m.banned ? 'unban' : 'ban'}">${m.banned ? 'Unban' : 'Ban'}</button>
-      <button class="abtn" type="button" data-act="${m.grandfathered ? 'ungrandfather' : 'grandfather'}">${m.grandfathered ? 'Remove grandfather' : 'Grandfather'}</button>
+      <button class="abtn" type="button" data-act="${m.grandfathered || m.pendingGrant ? 'ungrandfather' : 'grandfather'}">${m.grandfathered || m.pendingGrant ? 'Remove membership' : 'Make a member'}</button>
       ${roleCtl}
     </div>${msg}`;
   }
 
-  // Run a member action on the open row via the immutable github_id. Each opens a house PR (the gate + CODEOWNERS are
-  // the real boundary); the roster reflects it after that PR merges + the build runs, so we just report submission.
+  // Run a member action on the open row via the immutable github_id. A ban or a membership is written to the member list and
+  // is in force at once; a role is a pull request, because roles stay in the repository.
   async _doAction(action) {
     const githubId = this._managing;
     if (!githubId) return;
@@ -199,7 +199,8 @@ class GbtiSuperadminDashboard extends GbtiElement {
       const res = await this.client.admin(action, { githubId, ...extra });
       this._actMsg = (res?.noop || res?.changed === false)
         ? 'No change (already in that state).'
-        : `Submitted (PR #${res?.prNumber ?? '?'}). It takes effect once the PR merges and the build runs.`;
+        : res?.kvWritten ? 'Done. It is in effect now.'
+          : `Submitted (PR #${res?.prNumber ?? '?'}). It takes effect once the PR merges and the build runs.`;
       this._actErr = false;
     } catch (err) {
       this._actMsg = err?.message || 'The action failed.'; this._actErr = true;
@@ -218,7 +219,7 @@ class GbtiSuperadminDashboard extends GbtiElement {
     const chips = `<div class="chips">
       <span class="chip"><b>${esc(s.total ?? 0)}</b> known</span>
       <span class="chip"><b>${esc(s.staff ?? 0)}</b> staff</span>
-      <span class="chip"><b>${esc(s.grandfathered ?? 0)}</b> grandfathered</span>
+      <span class="chip"><b>${esc(s.grandfathered ?? 0)}</b> members</span>
       <span class="chip"><b>${esc(s.banned ?? 0)}</b> banned</span>
     </div>`;
 
@@ -238,12 +239,11 @@ class GbtiSuperadminDashboard extends GbtiElement {
       if (tierName) tags.push(`<span class="tag tier">${esc(tierName)}</span>`);
       if ((ROLE_RANK[m.role] ?? 0) > 0) tags.push(`<span class="tag staff">${esc(m.role)}</span>`);
       if (m.grandfathered) {
-        // sow-229: surface the grant's provenance (a coupon code) and its expiry, and emphasise a bounded grant
-        // expiring within 30 days so a renewal is not missed (the full expiry column/sort is Phase 4).
+        // Where they came from, when an invitation says. A date shows only for a grant somebody gave one by hand.
         const prov = m.couponCode ? ` · ${esc(m.couponCode)}` : '';
         const until = m.grandfatherUntil ? ` · until ${esc(String(m.grandfatherUntil).slice(0, 10))}` : '';
         const soon = (typeof m.expiresInDays === 'number' && m.expiresInDays >= 0 && m.expiresInDays <= 30) ? ' soon' : '';
-        tags.push(`<span class="tag gf${soon}">grandfathered${prov}${until}</span>`);
+        tags.push(`<span class="tag gf${soon}">member${prov}${until}</span>`);
       }
       // sow-229: a coupon grant redeemed in KV that reconcile has not yet folded into git. An ANNOTATION only
       // (the row's effective status/tier above are unchanged); shown distinct (dashed) so it never reads as a
@@ -251,8 +251,7 @@ class GbtiSuperadminDashboard extends GbtiElement {
       if (m.pendingGrant) {
         const pt = tierLabel(m.pendingGrant.tier);
         const pc = m.pendingGrant.code ? ` ${esc(m.pendingGrant.code)}` : '';
-        const pu = m.pendingGrant.until ? ` · until ${esc(String(m.pendingGrant.until).slice(0, 10))}` : '';
-        tags.push(`<span class="tag pending" title="Redeemed but not yet recorded in git. Reconcile folds it within a day.">pending${pt ? ' ' + esc(pt) : ''}${pc}${pu}</span>`);
+        tags.push(`<span class="tag pending" title="Accepted an invitation and is a member already. The daily job adds them to the list.">new member${pt ? ' ' + esc(pt) : ''}${pc}</span>`);
       }
       if (!tags.length) tags.push(`<span class="dash">none</span>`);
       const n = this._counts && m.username ? (this._counts[m.username.toLowerCase()] || 0) : null;
@@ -265,7 +264,7 @@ class GbtiSuperadminDashboard extends GbtiElement {
 
     this.set(this.css(CSS) + `${chips}
       <table><thead><tr><th>Member</th><th>Status</th><th>Tier &amp; flags</th><th>Content</th><th>github_id</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">No members known yet.</td></tr>'}</tbody></table>
-      <p class="note">Effective status and tier follow ban &gt; staff &gt; grandfather &gt; Stripe. The override tiers (ban / staff / grandfather) are always authoritative from the public repo; the live Stripe tier shows when the admin Stripe endpoint is reachable. A <b>pending</b> (dashed) tag is a coupon grant a member has redeemed but reconcile has not yet folded into the repo: it is an annotation, not effective access yet, and it clears once the grant is recorded. Member actions open a house PR and take effect once it merges.</p>
+      <p class="note">A ban beats everything. Otherwise somebody is a member through their role, or through an invitation or a grant, and membership has no end date. A dashed tag is somebody who accepted an invitation since the last daily run.</p>
       ${this._pullsSection()}
       ${this._opsSection()}`);
 

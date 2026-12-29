@@ -104,8 +104,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       else { console.error(`sync-mirror: synd:config NOT written (${s.reason}).`); process.exitCode = 1; }
     } catch (e) { console.error('sync-mirror: synd:config FAILED:', e?.message ?? e); process.exitCode = 1; }
 
-    // 3) coupons:config — SOW-119: signup validates coupon codes against this, so a coupon edit
-    // (create, deactivate, freeDays change) goes live at the next tick without a redeploy.
+    // 3) coupons:config — SOW-119: the campaigns invitations are issued under, so an edit
+    // (create, close, rename) goes live at the next tick without a redeploy.
     try {
       // sow-291 Phase 2: ABSENT and UNPARSEABLE are different states, and the old `catch { {} }` collapsed
       // them into the one that erases the registry. loadCouponsRaw throws on unreadable and reports absence.

@@ -20,7 +20,6 @@ import { wantsHtml, turnstileRejectedPage } from './turnstile-page.mjs'; // the 
 import { runSignup, discordJoinEligibility } from './signup.mjs'; // sow-356: the shared Discord join rule
 import { validateCouponParam } from './coupons.mjs'; // SOW-119
 import { unlinkDiscord } from './discord-unlink.mjs'; // sow-218: disconnect Discord (roles first, then the link)
-import { buildEnvPriceTierMap } from '../../membership/tier-gate.mjs'; // sow-185: price -> tier map for the Creator badge
 import { SESSION_RE } from './membership-touches.mjs'; // SOW-059 P1c: the touch-session shape carried through signup
 import { sendCouponRedemptionAlert } from './coupon-alert.mjs'; // sow-279: fail-soft owner notice on a NEW coupon redemption
 import { corsHeaders } from './cors.mjs'; // sow-158 Phase 1b: credentialed reflected-origin CORS for cookie routes
@@ -65,9 +64,9 @@ async function handleStart(request, env) {
   // no attribution binding). Carried in the signed state so the conversion handler can later locate touch:<sid>.
   const sidParam = url.searchParams.get('sid') || '';
   const sid = SESSION_RE.test(sidParam) ? sidParam : '';
-  // SOW-119: an optional coupon code (the /codeable-invite path or a hand-entered code). Validated against
-  // the coupons:config mirror NOW so only a redeemable, normalized code ever enters the signed state; an
-  // unknown/inactive code (or a stale mirror) drops silently and the signup proceeds as a normal trial.
+  // An invitation's code. Checked NOW, so only one that can still be accepted enters the signed state; anything else (a
+  // shared code, a used or revoked link) drops silently and the sign-in carries on as a free account. The invitation
+  // pages say so first (GET /invite/state).
   const coupon = await validateCouponParam(env.SIGNUP_KV, url.searchParams.get('coupon') || '');
   // SOW security fix: bind the state to THIS browser with a per-flow nonce (cookie + embedded in the signed state).
   const nonce = crypto.randomUUID();
@@ -173,7 +172,6 @@ async function handleGithubCallback(request, env, ctx) {
     discord,
     kv: env.SIGNUP_KV,
     config: discordConfig(env),
-    couponLockSecret: env.COUPON_LOCK_KEY ?? null, // sow-212: enforce the post-erasure minimized coupon lock
     refCode: state.ref,
     via: state.via,
     touchSession: state.sid, // SOW-059: bind the touch session to this new Customer (new-customer-only)
@@ -185,8 +183,7 @@ async function handleGithubCallback(request, env, ctx) {
   // which until now could only be answered by reading KV after the fact and asking the member.
   funnel('complete', { githubId, created: signup.created, couponApplied: signup.couponApplied });
 
-  // sow-279: a genuinely-new coupon redemption is the owner's abuse-control signal for the uncapped codes
-  // (owner ruling 2026-08-11). Fire it fire-and-forget through waitUntil so the notice never delays the
+  // sow-279: an accepted invitation is a new member for life, and this is how the owner hears about each one. Fire it fire-and-forget through waitUntil so the notice never delays the
   // member's redirect, and fail-soft (sendCouponRedemptionAlert never throws) so it can never break signup.
   // Only the GitHub leg carries a NEW grant; the deferred Discord leg re-runs redeemCoupon as `already` and
   // leaves signup.couponRedeemed null, so this fires exactly once per member.
@@ -230,7 +227,7 @@ async function handleGithubCallback(request, env, ctx) {
     const viaClaim = isClaimReturn(safeReturnTo(state.returnTo));
     const welcome = markWelcomeOwed(env.SIGNUP_KV, githubId, { viaClaim })
       .then((owed) => (owed && !viaClaim
-        // A fresh coupon redemption IS the free year, so it reads as paid and the email lists all five steps.
+        // A fresh redemption makes them a member, so it reads as paid and the email lists all five steps.
         ? sendWelcomeMail(env, { githubId, email, status: signup.couponApplied ? 'paid' : 'none' })
         : null))
       .catch(() => null);
@@ -242,7 +239,7 @@ async function handleGithubCallback(request, env, ctx) {
   // It hydrates the signed-in state from the session cookie just set below and walks the member through connecting
   // Discord, following members and channels, adding socials, and picking topics. The extension is now a reader,
   // not the forced post-signup destination (sow-204). The coupon needs no query param: the /welcome/ phase banner
-  // reads the effective status (couponUntil) from the oracle and shows the free period on its own.
+  // reads the effective status from the oracle.
   // sow-158 Phase 2 + sow-343: a website login carries a validated same-site return_to (re-validated here). A NEW
   // account goes to /welcome/ first and carries it as next; a returning one lands on it. See signin-landing.mjs.
   const dest = `${env.SITE_BASE_URL}${signinLanding({ created: signup.created, returnTo: safeReturnTo(state.returnTo) })}`; // sow-343
@@ -287,7 +284,6 @@ async function handleDiscordCallback(request, env) {
     discord,
     kv: env.SIGNUP_KV,
     config: discordConfig(env),
-    couponLockSecret: env.COUPON_LOCK_KEY ?? null, // sow-212: enforce the post-erasure minimized coupon lock
     refCode: state.ref,
     via: state.via,
     touchSession: state.sid, // SOW-059 P1c: bind the touch session to this new Customer (new-customer-only)
@@ -430,11 +426,9 @@ async function handleDiscordLinkStart(request, env) {
   }
   // sow-356: refuse BEFORE the Discord sign-in, so a free account is not walked through an OAuth consent screen
   // for something it cannot have. An unknown answer continues: the callback resolves again and refuses there.
-  // Unset secrets make clientsFromEnv throw, which must not 500 a route that used to work, so it is inside the
-  // same guard as the lookup: both land on `known: false` and continue.
   let gate = { known: false, eligible: false };
   try {
-    gate = await discordJoinEligibility({ kv: env.SIGNUP_KV, stripe: clientsFromEnv(env).stripe, githubId, priceTierMap: buildEnvPriceTierMap(env) });
+    gate = await discordJoinEligibility({ kv: env.SIGNUP_KV, githubId });
   } catch { /* continue; the callback resolves again and refuses there */ }
   if (gate.known && !gate.eligible) return redirect(`${env.SITE_BASE_URL}/membership/?discord=members-only`);
   const nonce = crypto.randomUUID();

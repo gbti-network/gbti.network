@@ -1,4 +1,4 @@
-// sow-185 (2026-08-24): AN INVITE LANDER MAY NOT ADVERTISE A TIER ITS COUPON DOES NOT GRANT.
+// sow-185 (2026-08-24): AN INVITE LANDER MAY NOT ADVERTISE A TIER ITS CAMPAIGN DOES NOT GRANT.
 //
 // WHY THIS ASSERTS AGAINST THE REGISTRIES AND NOT AGAINST STRINGS. The defect that prompted this shipped
 // past a string check. `/codeable-invite/` sold the whole Content Creator pitch in prose: publish under your
@@ -7,11 +7,11 @@
 // over a page that was misdescribing what it sold. A guard that checks for forbidden words passes while the
 // page is wrong, which is worse than no guard, because a green run is then read as evidence.
 //
-// So this reads `house/coupons.yml` and `house/membership-tiers.yml` and asserts STRUCTURE:
-//   1. every active coupon names a tier that actually exists in the tier registry;
+// So this reads `house/campaigns.yml` and `house/membership-tiers.yml` and asserts STRUCTURE:
+//   1. every active campaign names a tier that actually exists in the tier registry;
 //   2. every lander binds its tier label and price to the registry rather than writing them out;
-//   3. a lander that ships a default coupon code advertises exactly the tier that code grants;
-//   4. a lander that ships a default coupon code renders its benefit list FROM the registry.
+//   3. a lander that campaigns send people to advertises exactly the tier those campaigns grant;
+//   4. every lander renders its benefit list FROM the registry.
 //
 // Rule 4 is the one that closes the CLASS rather than the instance (@SowMaster's framing). A hand-written
 // benefit list cannot be checked for accuracy by any test, because the test would have to know what is true.
@@ -64,26 +64,6 @@ function boundTier(src) {
   const calls = [...src.matchAll(/tierDisplay\(\s*'([a-z]+)'\s*\)/g)].map((m) => m[1]);
   const unique = [...new Set(calls)];
   return { calls, unique, tier: unique.length === 1 ? unique[0] : null };
-}
-
-/**
- * The CAMPAIGN a lander is bound to, or null when the code field is hand-entered.
- *
- * sow-291: this used to be read as a coupon CODE and looked up in `house/coupons.yml`. It is now read as a
- * campaign ID and looked up in the code-free manifest, and the rename is the point rather than tidying. The
- * coupon registry is moving off this public repository because a coupon code is a bearer credential, so
- * after the rotation the only campaign name that will still appear in a lander's source is its ID. A guard
- * that keeps looking up a code would stop matching on the day the code changes, and it would go quiet rather
- * than red: `checked` would fall and only the floor at the bottom would catch it.
- *
- * `coupon=CODE` is excluded deliberately: it is the placeholder in the page's own explanatory comment, not a
- * real campaign. Matching it would bind every lander to a campaign named CODE, which does not exist, and
- * rules 3 and 4 would then be enforced against a lookup that always misses. That is the failure this repo
- * keeps hitting: a check that runs, finds nothing, and reports success.
- */
-function defaultCampaignId(src) {
-  const codes = new Set([...src.matchAll(/coupon=([A-Z0-9]{3,32})/g)].map((m) => m[1]).filter((c) => c !== 'CODE'));
-  return codes.size === 1 ? [...codes][0] : null;
 }
 
 test('the lander discovery finds the real pages, so the rules below are not vacuous', () => {
@@ -143,40 +123,37 @@ test('every lander binds its tier to the registry rather than writing the label 
   }
 });
 
-test('a lander shipping a default campaign advertises EXACTLY the tier that campaign grants', () => {
-  // The parity assertion proper, and the one that would have caught the original defect. It compares two
-  // registries against the page rather than reading the page's prose, so it is indifferent to how the claim
-  // is worded, which is exactly why the prose version got through.
-  const byId = new Map((loadYaml('house/campaigns.yml')?.campaigns ?? []).map((c) => [c.id, c]));
-  let checked = 0;
-  for (const l of landers()) {
-    const id = defaultCampaignId(l.src);
-    if (!id) continue;
-    const campaign = byId.get(id);
-    assert.ok(campaign, `${l.id} ships campaign ${id}, which is not in house/campaigns.yml`);
-    const { tier } = boundTier(l.src);
-    assert.equal(tier, campaign.tier,
-      `${l.id} advertises tier "${tier}" but campaign ${id} grants "${campaign.tier}". `
-      + 'A visitor redeeming that link would receive less than the page promised.');
-    checked += 1;
+test('a lander advertises EXACTLY the tier every campaign that sends people to it grants', () => {
+  // The parity assertion proper, and the one that would have caught the original defect. It compares two registries
+  // against the page rather than reading the page's prose, so it is indifferent to how the claim is worded, which is
+  // exactly why the prose version got through. sow-510: read from the campaign's side, because no page names a shared code
+  // any more; every link carries its own invitation.
+  const byRoute = new Map(landers().map((l) => [`/${l.dir}/`, l]));
+  const checked = new Set();
+  for (const c of (loadYaml('house/campaigns.yml')?.campaigns ?? []).filter((x) => x.active)) {
+    const { tier } = boundTier(byRoute.get(c.lander).src);
+    assert.equal(tier, c.tier, `${c.lander} advertises tier "${tier}" but campaign ${c.id} grants "${c.tier}".`);
+    checked.add(c.lander);
   }
-  // Never let this pass on zero. If the code extraction stops matching, every comparison above is skipped
-  // and the test reports success having compared nothing.
-  assert.ok(checked >= 2, `expected at least two campaign-bound landers, checked ${checked}`);
+  assert.ok(checked.size >= 2, `expected campaigns to reach at least two landers, reached ${checked.size}`); // never pass on zero
 });
 
-test('a coupon-bound lander renders its benefits FROM the registry, never by hand', () => {
+test('every lander renders its benefits FROM the registry, never by hand', () => {
   // THE RULE THAT CLOSES THE CLASS. The original defect was five true-sounding sentences that named no tier
   // and no price, so no string check could see them. This asserts the page has no opportunity to write such
   // a sentence: the benefit list comes out of house/membership-tiers.yml, which cannot contain a benefit
   // that does not exist, because its own header makes that a reviewed legal line.
-  let checked = 0;
+  for (const l of landers()) assert.match(l.src, /\.benefits/, `${l.id} must render its benefit list from house/membership-tiers.yml`);
+});
+
+test('sow-510: no lander names a shared code, and every one asks whether its link is still open', () => {
+  const codes = (loadYaml('house/campaigns.yml')?.campaigns ?? []).map((c) => c.id);
+  assert.ok(codes.length >= 3);
   for (const l of landers()) {
-    if (!defaultCampaignId(l.src)) continue;
-    assert.match(l.src, /\.benefits/,
-      `${l.id} must render its benefit list from house/membership-tiers.yml. A hand-written list cannot be `
-      + 'checked for accuracy by any test, because the test would have to already know what is true.');
-    checked += 1;
+    for (const id of codes) assert.ok(!l.src.includes(id), `${l.id} names the shared code ${id}, which makes nobody a member`);
+    assert.match(l.src, /<InviteLander/, `${l.id} uses the shared page, which checks the link`);
   }
-  assert.ok(checked >= 2, `expected at least two coupon-bound landers to check, checked ${checked}`);
+  const shared = read('src/components/invite/InviteLander.astro');
+  assert.match(shared, /\/invite\/state\?code=/);
+  assert.match(shared, /if \(s === 'closed'\) showClosed\(\); else applyShared\(\);/, 'and only "closed" closes it: no answer behaves as before');
 });

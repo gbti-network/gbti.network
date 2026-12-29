@@ -17964,24 +17964,23 @@ function memberFolder(v) {
   return typeof v === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v) ? v : null;
 }
 async function fetchStripeStatus({ token, signupBase, fetch: fetch2 = globalThis.fetch } = {}) {
-  if (!token || !signupBase) return { status: "unknown", effectiveStatus: "unknown", couponUntil: null, paidTier: "none", folder: null };
+  if (!token || !signupBase) return { status: "unknown", effectiveStatus: "unknown", paidTier: "none", folder: null };
   try {
     const res = await fetch2(`${String(signupBase).replace(/\/$/, "")}/membership/status`, {
       headers: { Authorization: `Bearer ${token}` }
     });
-    if (!res.ok) return { status: "unknown", effectiveStatus: "unknown", couponUntil: null, paidTier: "none", folder: null };
+    if (!res.ok) return { status: "unknown", effectiveStatus: "unknown", paidTier: "none", folder: null };
     const data = await res.json();
-    return { status: data?.status ?? "unknown", effectiveStatus: typeof data?.effectiveStatus === "string" ? data.effectiveStatus : "unknown", couponUntil: data?.couponUntil ?? null, paidTier: typeof data?.paidTier === "string" ? data.paidTier : "none", folder: memberFolder(data?.folder) };
+    return { status: data?.status ?? "unknown", effectiveStatus: typeof data?.effectiveStatus === "string" ? data.effectiveStatus : "unknown", paidTier: typeof data?.paidTier === "string" ? data.paidTier : "none", folder: memberFolder(data?.folder) };
   } catch {
-    return { status: "unknown", effectiveStatus: "unknown", couponUntil: null, paidTier: "none", folder: null };
+    return { status: "unknown", effectiveStatus: "unknown", paidTier: "none", folder: null };
   }
 }
 async function resolveMembership({ githubId, token, signupBase, readFile, fetch: fetch2 = globalThis.fetch, now = Date.now() } = {}) {
-  const { status: stripeStatus, effectiveStatus: effectiveStatus2, couponUntil: workerCouponUntil, paidTier: workerPaidTier, folder } = await fetchStripeStatus({ token, signupBase, fetch: fetch2 });
+  const { status: stripeStatus, effectiveStatus: effectiveStatus2, paidTier: workerPaidTier, folder } = await fetchStripeStatus({ token, signupBase, fetch: fetch2 });
   const membership = effectiveStatus2 && effectiveStatus2 !== "unknown" ? effectiveStatus2 : stripeStatus || "unknown";
-  const couponUntil = membership === "banned" ? null : workerCouponUntil ?? null;
   const paidTier = membership === "banned" ? "none" : workerPaidTier ?? "none";
-  return { stripeStatus, membership, couponUntil, paidTier, folder: folder ?? null };
+  return { stripeStatus, membership, paidTier, folder: folder ?? null };
 }
 
 // membership/devlog-core.mjs
@@ -18095,11 +18094,6 @@ function buildExtContext(store) {
     membership() {
       return store.get("membership") ?? "unknown";
     },
-    /** SOW-119 QA: the coupon-grant end date (ISO) cached at login/resolution; null when the paid status
-     *  is not coupon-sourced. Drives the extension expiry countdown. */
-    couponUntil() {
-      return store.get("couponUntil") ?? null;
-    },
     /** sow-185: the resolved paid TIER (none|member|creator) cached at resolution. Presentation-only (the
      *  real creator gate is authorizeCreator server-side); drives the page signal + any creator-tier UI.
      *  Fail-closed to 'none' when unresolved, matching the Worker's own default. */
@@ -18125,8 +18119,8 @@ function buildExtContext(store) {
       }
       if (!membershipFlight) {
         devlog("membership", "resolving via oracle + house overrides");
-        membershipFlight = resolveMembership({ githubId: String(id.githubId), token: t, signupBase: SIGNUP_BASE, readFile: (p) => this.reader.readFile(p) }).then(({ stripeStatus, membership, couponUntil, paidTier, folder }) => {
-          store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? "none" });
+        membershipFlight = resolveMembership({ githubId: String(id.githubId), token: t, signupBase: SIGNUP_BASE, readFile: (p) => this.reader.readFile(p) }).then(({ stripeStatus, membership, paidTier, folder }) => {
+          store.set({ stripeStatus, membership, paidTier: paidTier ?? "none" });
           const cur = store.get("identity");
           if (folder && cur && cur.githubId === id.githubId && cur.username !== folder) store.set({ identity: { ...cur, username: folder } });
           devlog("membership", "resolved", { stripeStatus, membership: membership ?? "unknown" });
@@ -18141,6 +18135,18 @@ function buildExtContext(store) {
       return membershipFlight;
     }
   };
+}
+
+// membership/member-grant.mjs
+var msOf = (now) => (now instanceof Date ? now : new Date(now)).getTime();
+function dateAhead(until, now = /* @__PURE__ */ new Date()) {
+  if (typeof until !== "string" || until.trim() === "") return false;
+  const t = new Date(until).getTime();
+  return !Number.isNaN(t) && msOf(now) < t;
+}
+function memberGrantLive(grant, now = /* @__PURE__ */ new Date()) {
+  if (!grant || typeof grant !== "object" || Array.isArray(grant)) return false;
+  return grant.life === true || dateAhead(grant.until, now);
 }
 
 // membership/overrides-core.mjs
@@ -18221,16 +18227,15 @@ function grandfatherActive(githubId, grandfathers, now = /* @__PURE__ */ new Dat
   if (!entry) return false;
   const until = entry.until;
   if (until === void 0 || until === null || until === "") return true;
-  const untilDate = new Date(until);
-  if (Number.isNaN(untilDate.getTime())) return false;
-  return now.getTime() < untilDate.getTime();
+  return dateAhead(until instanceof Date ? until.toISOString() : String(until), now);
 }
-function effectiveStatus(githubId, derived, overrides, now = /* @__PURE__ */ new Date()) {
+function effectiveStatus(githubId, grant, overrides, now = /* @__PURE__ */ new Date()) {
   const { bans, grandfathers, roles } = overrides;
   if (isBanned(githubId, bans)) return { status: "banned", source: "ban" };
   if (roles && isPrivilegedRole(roleOf2(githubId, roles))) return { status: "paid", source: "staff" };
   if (grandfatherActive(githubId, grandfathers, now)) return { status: "paid", source: "grandfather" };
-  return { status: derived, source: "stripe" };
+  if (memberGrantLive(grant, now)) return { status: "paid", source: "coupon" };
+  return { status: "none", source: "none" };
 }
 
 // client/src/operations-core.mjs
@@ -19418,19 +19423,10 @@ function grantTier(grant) {
   const t = grant?.tier;
   return isTier(t) && t !== TIER.none ? t : TIER.member;
 }
-function resolveEffectiveTier({ source, status, stripeTier = TIER.none, grant = null } = {}) {
-  switch (source) {
-    case "ban":
-      return TIER.none;
-    case "staff":
-      return TIER.creator;
-    case "grandfather":
-      return grantTier(grant);
-    case "stripe":
-      return status === "paid" && isTier(stripeTier) ? stripeTier : TIER.none;
-    default:
-      return TIER.none;
-  }
+function resolveEffectiveTier({ source, grant = null } = {}) {
+  if (source === "staff") return TIER.creator;
+  if (source === "grandfather" || source === "coupon") return grantTier(grant);
+  return TIER.none;
 }
 
 // membership/superadmin-roster.mjs
@@ -19441,7 +19437,7 @@ function daysUntil(until, now) {
   if (Number.isNaN(d.getTime())) return null;
   return Math.ceil((d.getTime() - now.getTime()) / 864e5);
 }
-function buildRoster({ roles, bans, grandfathered, membersIndex, stripeStatuses, stripeLogins, stripeTiers, pendingGrants } = {}, now = /* @__PURE__ */ new Date()) {
+function buildRoster({ roles, bans, grandfathered, membersIndex, stripeStatuses, stripeLogins, pendingGrants } = {}, now = /* @__PURE__ */ new Date()) {
   const roleMap = rolesFromParsed2(roles);
   const roleLogins = roleLoginsFromParsed(roles);
   const banMap = bansFromParsed(bans);
@@ -19449,19 +19445,17 @@ function buildRoster({ roles, bans, grandfathered, membersIndex, stripeStatuses,
   const idx = membersIndexFromParsed(membersIndex);
   const stripe = stripeStatuses && typeof stripeStatuses === "object" ? stripeStatuses : {};
   const stripeLoginMap = stripeLogins && typeof stripeLogins === "object" ? stripeLogins : {};
-  const stripeTierMap = stripeTiers && typeof stripeTiers === "object" ? stripeTiers : {};
   const pendingMap = pendingGrants && typeof pendingGrants === "object" ? pendingGrants : {};
   const overrides = { bans: banMap, grandfathers: gfMap, roles: roleMap };
   const ids = /* @__PURE__ */ new Set([...idx.keys(), ...roleMap.keys(), ...banMap.keys(), ...gfMap.keys(), ...Object.keys(stripe), ...Object.keys(pendingMap)]);
   const roster = [...ids].map((id) => {
-    const derived = stripe[id] || "unknown";
-    const eff = effectiveStatus(id, derived, overrides, now);
+    const eff = effectiveStatus(id, null, overrides, now);
     const gf = gfMap.get(id);
-    const tier = resolveEffectiveTier({ source: eff.source, status: eff.status, stripeTier: stripeTierMap[id] ?? TIER.none, grant: gf ?? null });
+    const tier = resolveEffectiveTier({ source: eff.source, grant: gf ?? null });
     const grantReason = gf?.reason ?? null;
     const couponCode = typeof grantReason === "string" ? grantReason.match(COUPON_REASON_RE)?.[1] ?? null : null;
     const pend = pendingMap[id];
-    const pendingGrant = pend && !(typeof gf?.reason === "string" && gf.reason.startsWith("coupon:")) ? { code: pend.code ?? null, until: pend.until ?? null, tier: pend.tier ?? null } : null;
+    const pendingGrant = pend && !(typeof gf?.reason === "string" && gf.reason.startsWith("coupon:")) ? { code: pend.code ?? null, tier: pend.tier ?? null } : null;
     return {
       githubId: id,
       // SOW-091: resolve the display username through every known source before falling back to the raw id, so a
@@ -19481,12 +19475,10 @@ function buildRoster({ roles, bans, grandfathered, membersIndex, stripeStatuses,
       // sow-229: the coupon code parsed from a `coupon:<CODE>` reason, else null
       pendingGrant,
       // sow-229: { code, until, tier } | null — redeemed in KV, not yet folded into git (annotation only)
-      stripeStatus: stripe[id] || null,
-      // the raw Stripe-derived tier (null when the admin endpoint was not consulted)
       status: eff.status,
-      // banned | paid | trialing | expired | cancelled | none | unknown
+      // banned | paid | none
       source: eff.source
-      // ban | staff | grandfather | stripe
+      // ban | staff | grandfather | none
     };
   });
   const band = (r) => r.role !== ROLE2.member ? 0 : r.grandfathered ? 1 : r.banned ? 2 : 3;
@@ -19612,21 +19604,18 @@ async function getOverridesRoster(ctx) {
   const idxParsed = index_vite_proxy_tmp_default.load(await readText("house/members-index.yml")) || {};
   let stripeStatuses = null;
   let stripeLogins = null;
-  let stripeTiers = null;
   let pendingGrants = null;
   try {
     const r = await getRosterStatuses({ token, signupBase: SIGNUP_BASE, fetch: fetch2 });
     stripeStatuses = r?.statuses ?? null;
     stripeLogins = r?.logins ?? null;
-    stripeTiers = r?.tiers ?? null;
     pendingGrants = r?.pendingGrants ?? null;
   } catch {
     stripeStatuses = null;
     stripeLogins = null;
-    stripeTiers = null;
     pendingGrants = null;
   }
-  return buildRoster({ roles: rolesParsed, bans: bansParsed, grandfathered: gfParsed, membersIndex: idxParsed, stripeStatuses, stripeLogins, stripeTiers, pendingGrants });
+  return buildRoster({ roles: rolesParsed, bans: bansParsed, grandfathered: gfParsed, membersIndex: idxParsed, stripeStatuses, stripeLogins, pendingGrants });
 }
 async function getOpenPulls(ctx) {
   await requireAdmin(ctx);
@@ -19696,14 +19685,6 @@ async function updateInviteOp(ctx, body = {}) {
   } catch (err) {
     throw new OperationError("admin-op-failed", err?.message || "could not update the invite");
   }
-}
-async function refreshCouponUntil(ctx) {
-  const token = ctx.store?.get?.("githubToken");
-  if (!token) return { couponUntil: null };
-  const { status, couponUntil } = await fetchStripeStatus({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
-  if (status === "unknown") throw new OperationError("oracle-unreachable", "the membership oracle did not answer");
-  ctx.store?.set?.({ couponUntil: couponUntil ?? null });
-  return { couponUntil: couponUntil ?? null };
 }
 async function governanceAdminOp(ctx, body = {}) {
   await requireAdmin(ctx);
@@ -22485,8 +22466,6 @@ async function dispatch(ctx, { method = "GET", pathname, query = {}, body } = {}
         role,
         authenticated: live,
         membership,
-        couponUntil: ctx.couponUntil?.() ?? null,
-        // SOW-119 QA: the coupon-grant end date (the expiry countdown)
         paidTier: ctx.paidTier?.() ?? "none",
         // sow-185: the resolved paid TIER, for buildMemberSignal's page signal + any creator-tier UI (presentation only; authorizeCreator is the real gate)
         canPublish: membership === "paid",
@@ -22641,8 +22620,6 @@ async function dispatch(ctx, { method = "GET", pathname, query = {}, body } = {}
         if (method === "PATCH") return ok(await updateInviteOp(ctx, body ?? {}));
         return ok(await listInvitesOp(ctx));
       }
-      case "/api/coupon-refresh":
-        return ok(await refreshCouponUntil(ctx));
       case "/api/pr-status": {
         const n = Number(query.number);
         if (!Number.isInteger(n) || n <= 0) throw new OperationError("bad-request", "a positive PR number is required");
@@ -22753,8 +22730,8 @@ async function completeLogin(store, { accessToken, refreshToken, expiresIn }) {
   });
   try {
     const reader = createGithubReader({ upstream: UPSTREAM, token: accessToken });
-    const { stripeStatus, membership, couponUntil, paidTier, folder } = await resolveMembership({ githubId: String(u.id), token: accessToken, signupBase: SIGNUP_BASE3, readFile: (p) => reader.readFile(p) });
-    store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? "none" });
+    const { stripeStatus, membership, paidTier, folder } = await resolveMembership({ githubId: String(u.id), token: accessToken, signupBase: SIGNUP_BASE3, readFile: (p) => reader.readFile(p) });
+    store.set({ stripeStatus, membership, paidTier: paidTier ?? "none" });
     if (folder) store.set({ identity: { login: u.login, githubId: String(u.id), username: folder } });
   } catch {
   }

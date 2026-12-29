@@ -37,7 +37,7 @@ export function fakeKv() {
     async get(key, opts) {
       const v = store.get(key);
       if (v === undefined) return null;
-      return opts?.type === 'json' ? JSON.parse(v) : v;
+      return opts === 'json' || opts?.type === 'json' ? JSON.parse(v) : v;
     },
     async put(key, value) {
       store.set(key, value);
@@ -157,7 +157,8 @@ export function req(method, path, { headers = {}, body } = {}) {
   return new Request(`https://gbti.test${path}`, { method, headers, body });
 }
 
-// ---- The overrides mirror and a paying Customer, read by the role resolution (sow-218, sow-185) ----
+// ---- The member list, and a Stripe Customer who also subscribes (sow-218, sow-185, sow-510) ----
+// Only the LIST makes a member. `paidCustomer` keeps its live subscription so a test can show that paying alone does not.
 
 export const NOW = new Date('2026-08-11T12:00:00.000Z');
 export const mirrorKv = (mirror) => ({ get: async (k, t) => (k === 'overrides:mirror' ? mirror : null), put: async () => {} });
@@ -165,3 +166,11 @@ export const freshMirror = (over = {}) => ({
   generatedAt: NOW.toISOString(), bans: { bans: [] }, roles: { roles: [] }, grandfathered: { grandfathered: [] }, ...over,
 });
 export const paidCustomer = { id: 'cus_1', metadata: { github_id: '12345' }, subscriptions: { data: [{ status: 'active', items: { data: [{ price: { id: 'price_x' } }] } }] } };
+export const memberMirror = (over = {}) => freshMirror({ grandfathered: { grandfathered: [{ github_id: '12345', reason: 'coupon:CODEABLE7F3Q' }] }, ...over });
+
+/** An in-memory KV whose member list, stamped just now, holds these github ids. For tests driven on the real clock. */
+export function kvWithMembers(...ids) {
+  const kv = fakeKv();
+  kv.store.set('overrides:mirror', JSON.stringify({ ...freshMirror({ grandfathered: { grandfathered: ids.map((id) => ({ github_id: String(id) })) } }), generatedAt: new Date(Date.now() - 1000).toISOString() }));
+  return kv;
+}

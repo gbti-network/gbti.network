@@ -58,8 +58,8 @@ export async function cmdLogin(deps) {
           }
         }
       : undefined;
-    const { stripeStatus, membership, couponUntil, paidTier, folder } = await resolveMembership({ githubId: user.id, token: accessToken, signupBase, readFile: readLocal, fetch: fetchImpl });
-    store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? 'none' });
+    const { stripeStatus, membership, paidTier, folder } = await resolveMembership({ githubId: user.id, token: accessToken, signupBase, readFile: readLocal, fetch: fetchImpl });
+    store.set({ stripeStatus, membership, paidTier: paidTier ?? 'none' });
     if (!indexed && folder && folder !== username) { username = folder; store.set({ identity: { login: user.login, githubId: user.id, username } }); }
   } catch {
     // leave membership unset (treated as 'unknown')

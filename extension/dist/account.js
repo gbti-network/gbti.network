@@ -9485,6 +9485,10 @@ ${listStyleProseCss(".doc-blocks")}
     const c = normalizeCouponCode(id || code);
     return LANDER_BY_CAMPAIGN[c] || LANDER_BY_TIER[tier] || null;
   }
+  function destinationFor({ code, id, tier } = {}) {
+    const c = normalizeCouponCode(id || code);
+    return DESTINATION_BY_CAMPAIGN[c] || landerFor({ code, id, tier });
+  }
 
   // membership/item-id.mjs
   var SLUG_MAX = 120;
@@ -9679,7 +9683,7 @@ ${listStyleProseCss(".doc-blocks")}
       const code = String(c.code).toUpperCase();
       if (seen.has(code)) continue;
       seen.add(code);
-      out.push({ code, freeDays: Number.isFinite(Number(c.freeDays)) ? Number(c.freeDays) : null });
+      out.push({ code });
     }
     return out;
   }
@@ -9720,7 +9724,7 @@ ${listStyleProseCss(".doc-blocks")}
   }
   function preparedToggleHtml(on) {
     return `<section class="rcard preptoggle" id="preptoggle">
-    <label class="pt-row"><input type="checkbox" id="prepon"${on ? " checked" : ""} /><span class="pt-txt"><b>Prepare for someone who is not a member yet</b><span class="pt-sub">Saved privately with a personal invitation. They claim it under their own name with a free year and write their own author note.</span></span></label>
+    <label class="pt-row"><input type="checkbox" id="prepon"${on ? " checked" : ""} /><span class="pt-txt"><b>Prepare for someone who is not a member yet</b><span class="pt-sub">Saved privately with a personal invitation. Opening it makes them a member. They publish it under their own name, with their own author note.</span></span></label>
   </section>`;
   }
   var bindingLockedFor = (p) => isListingId(p?.id) && !["issued", "revoked", "expired"].includes(String(p?.inviteState || ""));
@@ -9731,12 +9735,12 @@ ${listStyleProseCss(".doc-blocks")}
     const revoked = s.state === "revoked";
     const locked = bindingLockedFor(s);
     const camps = Array.isArray(campaigns) ? campaigns : [];
-    const opt = (c, sel) => `<option value="${esc10(c.code)}"${sel ? " selected" : ""}>${esc10(c.code)}${c.freeDays ? ` (${esc10(String(c.freeDays))} free days)` : ""}</option>`;
+    const opt = (c, sel) => `<option value="${esc10(c.code)}"${sel ? " selected" : ""}>${esc10(c.code)}</option>`;
     const chosen = s.campaign || camps[0]?.code || "";
-    const campaignField = saved ? `<select id="prep-camp" data-prep="campaign" disabled>${opt({ code: s.campaign, freeDays: camps.find((c) => c.code === s.campaign)?.freeDays }, true)}</select>
+    const campaignField = saved ? `<select id="prep-camp" data-prep="campaign" disabled>${opt({ code: s.campaign }, true)}</select>
        <p class="pnote">The campaign is fixed while this invitation is out. To change it, revoke the invitation and send it again with another campaign.</p>` : camps.length ? `<select id="prep-camp" data-prep="campaign">${camps.map((c) => opt(c, c.code === chosen)).join("")}</select>
-         <p class="pnote">The free year the invitation carries. An account that is already a member is offered none.</p>` : `<select id="prep-camp" data-prep="campaign"><option value="">No active campaign</option></select>
-         <p class="pnote warn">Activate a campaign in Admin, Coupons first. The invitation needs one for its free year.</p>`;
+         <p class="pnote">Where this person came from, for your own records. They are not shown it.</p>` : `<select id="prep-camp" data-prep="campaign"><option value="">No active campaign</option></select>
+         <p class="pnote warn">Activate a campaign in Admin, Campaigns first. An invitation is recorded under one.</p>`;
     const status = !saved ? '<p class="pnote">Nothing is sent. Save listing stores this project privately and gives you an invitation link to send yourself.</p>' : revoked ? '<p class="pnote warn">This invitation is revoked, so its link no longer works. Edits still save; Send again in the invite manager gives it a new link.</p>' : "";
     const link = saved && !revoked && s.link ? `<div class="plink"><label for="prep-link">Invitation link</label><input id="prep-link" class="plinkval" readonly value="${esc10(s.link)}" />
         <div class="pbtns"><button type="button" class="prepbtn" data-prep-copy>Copy link</button><button type="button" class="prepbtn" data-prep-open>Open</button></div>
@@ -9747,7 +9751,7 @@ ${listStyleProseCss(".doc-blocks")}
       ${status}
       <div class="pfld"><label for="prep-name">Greeting name</label><input id="prep-name" data-prep="recipientName" type="text" maxlength="${MAX_RECIPIENT_NAME}" autocomplete="off" placeholder="Sam" value="${esc10(s.recipientName)}" /></div>
       <div class="pfld"><label for="prep-login">GitHub account (optional)</label><input id="prep-login" data-prep="githubLogin" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="@their-login" value="${esc10(s.githubLogin)}"${locked ? " readonly" : ""} />
-        <p class="pnote">${locked ? "The free year was already taken through this link, so the account it is tied to can no longer change." : "Ties the invitation to that one account. Leave it empty and whoever opens the link first can claim it."}</p></div>
+        <p class="pnote">${locked ? "Somebody already became a member through this link, so the account it is tied to can no longer change." : "Ties the invitation to that one account. Leave it empty and whoever opens the link first can claim it."}</p></div>
       <div class="pfld"><label for="prep-msg">Personal message</label><textarea id="prep-msg" data-prep="message" maxlength="${MAX_MESSAGE}" placeholder="Why you thought of them, in your own words.">${esc10(s.message)}</textarea>
         <p class="pnote">Shown to them as plain text above the listing, after a greeting the page adds on its own ("Hi Sam,"), so start after the greeting. Their author note is theirs to publish when they claim it.</p></div>
       <div class="pfld"><label for="prep-note">Suggested note (optional)</label><textarea id="prep-note" data-prep="suggestedNote" maxlength="${MAX_SUGGESTED_NOTE}" placeholder="Pre-fills their author note when they claim it.">${esc10(s.suggestedNote)}</textarea>
@@ -9773,7 +9777,7 @@ ${listStyleProseCss(".doc-blocks")}
     if (!t.ok) return t.message;
     const note = validateSuggestedNote(p?.suggestedNote ?? "");
     if (!note.ok) return note.message;
-    if (!isListingId(p?.id) && !String(p?.campaign || "").trim()) return "Choose the campaign whose free year the invitation carries.";
+    if (!isListingId(p?.id) && !String(p?.campaign || "").trim()) return "Choose the campaign this invitation belongs to.";
     const login = String(p?.githubLogin || "").trim();
     if (login && !normalizeGithubLogin(login)) return "That is not a GitHub account name. Use letters, digits and single hyphens, or leave it empty.";
     return null;
@@ -16228,15 +16232,15 @@ ${listStyleProseCss(".doc-blocks")}
 
          ${rank >= RANK4.admin && capOn("membership") ? `<div class="grp">
            <h4>Member status</h4>
-           <p class="desc">Ban deplatforms a member regardless of payment; grandfather grants paid access with no Stripe subscription. Choose what the grant confers: ${tierLabel(TIER.member)} is the paid membership, and ${tierLabel(TIER.creator)} adds the Creator badge in Discord. Keyed by the immutable github_id.</p>
+           <p class="desc">Make a member adds an account to the network, with no end date. Remove membership takes it back; what they published stays. Ban locks the account out of the community and unpublishes their work, whoever they are. The ${tierLabel(TIER.creator)} option also adds the Creator badge in Discord. Give the account number (github_id), which never changes.</p>
            <input class="fld" id="gid" placeholder="github_id" />
            <input class="fld" id="reason" placeholder="Reason (optional)" />
            <select class="fld" id="gtier" aria-label="Grant level"><option value="member">Grant: ${tierLabel(TIER.member)}</option><option value="creator">Grant: ${tierLabel(TIER.member)} plus ${tierLabel(TIER.creator)}</option></select>
            <div class="btns">
              <button class="btn danger" id="ban" type="button">Ban</button>
              <button class="btn" id="unban" type="button">Unban</button>
-             <button class="btn" id="grandfather" type="button">Grandfather</button>
-             <button class="btn" id="ungrandfather" type="button">Ungrandfather</button>
+             <button class="btn" id="grandfather" type="button">Make a member</button>
+             <button class="btn" id="ungrandfather" type="button">Remove membership</button>
            </div>
          </div>` : ""}
 
@@ -16510,7 +16514,7 @@ ${listStyleProseCss(".doc-blocks")}
         <button class="opbtn" data-op="reconcile" type="button">Run reconcile (apply)</button>
         <button class="opbtn" data-op="e2e" type="button">Run E2E smoke</button>
       </div>${note}
-      <p class="note">Reconcile brings published content + Discord roles in line with Stripe + overrides (full <code>--apply</code>; idempotent). E2E smoke runs the live authenticated create &rarr; confirm &rarr; scrub cycle. Both kick off a GitHub Actions run; results appear in the repo's Actions tab.</p>`;
+      <p class="note">Reconcile brings published content + Discord roles in line with the member list, roles and bans (full <code>--apply</code>; idempotent). E2E smoke runs the live authenticated create &rarr; confirm &rarr; scrub cycle. Both kick off a GitHub Actions run; results appear in the repo's Actions tab.</p>`;
     }
     async _runOp(action, btn) {
       if (btn) btn.disabled = true;
@@ -16526,9 +16530,9 @@ ${listStyleProseCss(".doc-blocks")}
     }
     // The effective-status cell: the resolved status badge + the override source when it overrode Stripe.
     _statusCell(m) {
-      const LABEL2 = { paid: "paid", trialing: "trial", expired: "expired", cancelled: "cancelled", none: "none", banned: "banned", unknown: "unknown" };
-      const cls = m.status === "paid" ? "ok" : m.status === "banned" ? "ban" : m.status === "trialing" ? "tr" : "";
-      const src = m.source && m.source !== "stripe" ? `<span class="src">via ${esc2(m.source)}</span>` : "";
+      const LABEL2 = { paid: "member", none: "free account", banned: "banned" };
+      const cls = m.status === "paid" ? "ok" : m.status === "banned" ? "ban" : "";
+      const src = m.source === "staff" ? '<span class="src">by role</span>' : "";
       return `<span class="stat ${cls}">${esc2(LABEL2[m.status] || m.status)}</span>${src}`;
     }
     // SOW-070: the inline per-member action panel (contextual ban / grandfather / role), keyed by the row's immutable
@@ -16538,12 +16542,12 @@ ${listStyleProseCss(".doc-blocks")}
       const roleCtl = rank >= ROLE_RANK.superadmin ? `<div class="actgrp"><span class="actlbl">Role</span><select data-rolefor>${["member", "moderator", "admin", "superadmin"].map((r) => `<option${r === m.role ? " selected" : ""}>${r}</option>`).join("")}</select><button class="abtn" type="button" data-act="role">Set role</button></div>` : "";
       return `<div class="acts">
       <button class="abtn${m.banned ? "" : " danger"}" type="button" data-act="${m.banned ? "unban" : "ban"}">${m.banned ? "Unban" : "Ban"}</button>
-      <button class="abtn" type="button" data-act="${m.grandfathered ? "ungrandfather" : "grandfather"}">${m.grandfathered ? "Remove grandfather" : "Grandfather"}</button>
+      <button class="abtn" type="button" data-act="${m.grandfathered || m.pendingGrant ? "ungrandfather" : "grandfather"}">${m.grandfathered || m.pendingGrant ? "Remove membership" : "Make a member"}</button>
       ${roleCtl}
     </div>${msg}`;
     }
-    // Run a member action on the open row via the immutable github_id. Each opens a house PR (the gate + CODEOWNERS are
-    // the real boundary); the roster reflects it after that PR merges + the build runs, so we just report submission.
+    // Run a member action on the open row via the immutable github_id. A ban or a membership is written to the member list and
+    // is in force at once; a role is a pull request, because roles stay in the repository.
     async _doAction(action) {
       const githubId = this._managing;
       if (!githubId) return;
@@ -16553,7 +16557,7 @@ ${listStyleProseCss(".doc-blocks")}
       this.render();
       try {
         const res = await this.client.admin(action, { githubId, ...extra });
-        this._actMsg = res?.noop || res?.changed === false ? "No change (already in that state)." : `Submitted (PR #${res?.prNumber ?? "?"}). It takes effect once the PR merges and the build runs.`;
+        this._actMsg = res?.noop || res?.changed === false ? "No change (already in that state)." : res?.kvWritten ? "Done. It is in effect now." : `Submitted (PR #${res?.prNumber ?? "?"}). It takes effect once the PR merges and the build runs.`;
         this._actErr = false;
       } catch (err) {
         this._actMsg = err?.message || "The action failed.";
@@ -16590,7 +16594,7 @@ ${listStyleProseCss(".doc-blocks")}
       const chips = `<div class="chips">
       <span class="chip"><b>${esc2(s.total ?? 0)}</b> known</span>
       <span class="chip"><b>${esc2(s.staff ?? 0)}</b> staff</span>
-      <span class="chip"><b>${esc2(s.grandfathered ?? 0)}</b> grandfathered</span>
+      <span class="chip"><b>${esc2(s.grandfathered ?? 0)}</b> members</span>
       <span class="chip"><b>${esc2(s.banned ?? 0)}</b> banned</span>
     </div>`;
       const rank = ROLE_RANK[this._role] ?? 0;
@@ -16608,13 +16612,12 @@ ${listStyleProseCss(".doc-blocks")}
           const prov = m.couponCode ? ` · ${esc2(m.couponCode)}` : "";
           const until = m.grandfatherUntil ? ` · until ${esc2(String(m.grandfatherUntil).slice(0, 10))}` : "";
           const soon = typeof m.expiresInDays === "number" && m.expiresInDays >= 0 && m.expiresInDays <= 30 ? " soon" : "";
-          tags.push(`<span class="tag gf${soon}">grandfathered${prov}${until}</span>`);
+          tags.push(`<span class="tag gf${soon}">member${prov}${until}</span>`);
         }
         if (m.pendingGrant) {
           const pt2 = tierLabel(m.pendingGrant.tier);
           const pc = m.pendingGrant.code ? ` ${esc2(m.pendingGrant.code)}` : "";
-          const pu = m.pendingGrant.until ? ` · until ${esc2(String(m.pendingGrant.until).slice(0, 10))}` : "";
-          tags.push(`<span class="tag pending" title="Redeemed but not yet recorded in git. Reconcile folds it within a day.">pending${pt2 ? " " + esc2(pt2) : ""}${pc}${pu}</span>`);
+          tags.push(`<span class="tag pending" title="Accepted an invitation and is a member already. The daily job adds them to the list.">new member${pt2 ? " " + esc2(pt2) : ""}${pc}</span>`);
         }
         if (!tags.length) tags.push(`<span class="dash">none</span>`);
         const n = this._counts && m.username ? this._counts[m.username.toLowerCase()] || 0 : null;
@@ -16626,7 +16629,7 @@ ${listStyleProseCss(".doc-blocks")}
       }).join("");
       this.set(this.css(CSS10) + `${chips}
       <table><thead><tr><th>Member</th><th>Status</th><th>Tier &amp; flags</th><th>Content</th><th>github_id</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">No members known yet.</td></tr>'}</tbody></table>
-      <p class="note">Effective status and tier follow ban &gt; staff &gt; grandfather &gt; Stripe. The override tiers (ban / staff / grandfather) are always authoritative from the public repo; the live Stripe tier shows when the admin Stripe endpoint is reachable. A <b>pending</b> (dashed) tag is a coupon grant a member has redeemed but reconcile has not yet folded into the repo: it is an annotation, not effective access yet, and it clears once the grant is recorded. Member actions open a house PR and take effect once it merges.</p>
+      <p class="note">A ban beats everything. Otherwise somebody is a member through their role, or through an invitation or a grant, and membership has no end date. A dashed tag is somebody who accepted an invitation since the last daily run.</p>
       ${this._pullsSection()}
       ${this._opsSection()}`);
       this.$$("[data-op]").forEach((b) => b.addEventListener("click", () => this._runOp(b.dataset.op, b)));
@@ -18264,7 +18267,7 @@ ${listStyleProseCss(".doc-blocks")}
   .hint { font-size:12.5px; color:var(--muted); }
   .msg { font-size:13px; color:var(--accent); margin:0 0 12px; }
   .busy { opacity:.55; pointer-events:none; }
-  .add { display:grid; grid-template-columns: 1.2fr .7fr .7fr 1.4fr auto; gap:8px; margin:0 0 16px; }
+  .add { display:grid; grid-template-columns: 1fr 1.6fr auto; gap:8px; margin:0 0 16px; }
   @media (max-width: 760px) { .add { grid-template-columns: 1fr 1fr; } }
   .add input { min-width:0; font:inherit; color:var(--fg); background:var(--paper, transparent); border:1px solid var(--line); border-radius:7px; padding:7px 9px; }
   .btn { border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:7px; font:inherit; font-weight:700; font-size:13px; padding:7px 14px; cursor:pointer; }
@@ -18286,9 +18289,6 @@ ${listStyleProseCss(".doc-blocks")}
   .reds li { font-size:12.5px; color:var(--muted); padding:2px 0; font-family:var(--font-mono, monospace); }
   .muted { color:var(--muted); }
   .warn { color:var(--amber, #a9781c); }
-  /* sow-231 Phase 3: issued invites. A separate panel because it is a different KV RECORD with different rules:
-     the coupon registry is admin config in coupons:config; an invite is a per-person KV state. Both go live at
-     once now (sow-291 Phase 2 moved the coupon config off git into KV alongside the invite records). */
   .inv-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin:26px 0 12px; padding-top:20px; border-top:1px solid var(--line); }
   .inv-head h3 { margin:0; font-family:var(--font-display, inherit); font-size:17px; }
   .mint { display:grid; grid-template-columns: .9fr 1.6fr .8fr auto; gap:8px; margin:0 0 14px; }
@@ -18318,7 +18318,7 @@ ${listStyleProseCss(".doc-blocks")}
         this._coupons = (await this.client.couponPool())?.coupons || [];
       } catch {
         this._coupons = [];
-        this._msg = "Could not load the coupon registry.";
+        this._msg = "Could not load the campaigns.";
       }
       try {
         const u = await this.client.couponUsage();
@@ -18339,7 +18339,7 @@ ${listStyleProseCss(".doc-blocks")}
     }
     render() {
       if (!this.client) {
-        this.set(this.css(CSS16) + `<p class="muted">Open in the GBTI client (admin) to manage coupons.</p>`);
+        this.set(this.css(CSS16) + `<p class="muted">Open in the GBTI client (admin) to manage campaigns.</p>`);
         return;
       }
       if (!this._coupons) {
@@ -18347,38 +18347,33 @@ ${listStyleProseCss(".doc-blocks")}
           this._loading = true;
           this.load();
         }
-        this.set(this.css(CSS16) + `<p class="muted">Loading coupons...</p>`);
+        this.set(this.css(CSS16) + `<p class="muted">Loading campaigns...</p>`);
         return;
       }
       const rows = this._coupons.map((c) => {
         const code = String(c.code || "").toUpperCase();
         const u = this._usage[code] || { count: 0, redemptions: [] };
-        const path = landerFor({ code, tier: c.tier });
-        const link = path ? `${this._siteBase()}${path}?coupon=${encodeURIComponent(code)}` : "";
-        const reds = (u.redemptions || []).slice(0, 8).map((r) => `<li>${esc2(r.login || r.githubId)} · ${esc2(String(r.redeemedAt || "").slice(0, 10))} → ${esc2(String(r.until || "").slice(0, 10))}</li>`).join("");
+        const reds = (u.redemptions || []).slice(0, 8).map((r) => `<li>${esc2(r.login || r.githubId)} · ${esc2(String(r.redeemedAt || "").slice(0, 10))}${r.removed ? " · membership removed" : ""}</li>`).join("");
         return `<li class="c${c.active === false ? " off" : ""}" data-code="${esc2(code)}">
         <div class="crow">
           <span class="code">${esc2(code)}</span>
-          <span class="meta">${esc2(String(c.freeDays))} free day${Number(c.freeDays) === 1 ? "" : "s"}${c.maxRedemptions != null ? ` · max ${esc2(String(c.maxRedemptions))}` : " · unlimited"}${c.note ? ` · ${esc2(c.note)}` : ""}</span>
+          <span class="meta">${c.active === false ? "Off: no new invitations" : "On"}${c.note ? ` · ${esc2(c.note)}` : ""}</span>
           <span class="sp"></span>
-          <button class="lk" data-toggle="${esc2(code)}">${c.active === false ? "Activate" : "Deactivate"}</button>
+          <button class="lk" data-toggle="${esc2(code)}">${c.active === false ? "Turn on" : "Turn off"}</button>
         </div>
-        ${link ? `<div class="linkrow"><input readonly value="${esc2(link)}" aria-label="Share URL for ${esc2(code)}" /><button class="lk" data-copy="${esc2(link)}">Copy</button></div>` : `<div class="use warn">No lander for tier <b>${esc2(String(c.tier || "none"))}</b>, so there is no link to share. Give the coupon a known tier, or add the tier to landerFor().</div>`}
-        <div class="use">Redemptions: <b>${esc2(String(u.count ?? 0))}</b>${u.max != null ? ` of ${esc2(String(u.max))}` : ""}</div>
+        <div class="use">Members who came this way: <b>${esc2(String(u.count ?? 0))}</b></div>
         ${reds ? `<ul class="reds">${reds}</ul>` : ""}
       </li>`;
       }).join("");
       this.set(this.css(CSS16) + `
-      <div class="head"><h3>Coupons</h3><span class="hint">Free-time signup codes. Edits save straight to the members store and go live at once; links resolve immediately.</span></div>
+      <div class="head"><h3>Campaigns</h3><span class="hint">Where people come from. Every invitation is issued under one. Changes take effect at once.</span></div>
       ${this._msg ? `<p class="msg">${esc2(this._msg)}</p>` : ""}
       <div class="add">
-        <input data-f="code" placeholder="CODE (A-Z 0-9)" maxlength="32" />
-        <input data-f="freeDays" type="number" min="1" max="3650" placeholder="Free days" />
-        <input data-f="maxRedemptions" type="number" min="1" placeholder="Max uses (empty = unlimited)" />
-        <input data-f="note" placeholder="Note" maxlength="160" />
-        <button class="btn" data-add>Add coupon</button>
+        <input data-f="code" placeholder="NAME (A-Z 0-9)" aria-label="Campaign name" maxlength="32" />
+        <input data-f="note" placeholder="Note (what is this campaign?)" aria-label="Campaign note" maxlength="160" />
+        <button class="btn" data-add>Add campaign</button>
       </div>
-      <ul class="list">${rows || '<li class="c muted">No coupons yet.</li>'}</ul>
+      <ul class="list">${rows || '<li class="c muted">No campaigns yet.</li>'}</ul>
       ${this._invitesHtml()}
     `);
       this.$("[data-add]")?.addEventListener("click", () => this._add());
@@ -18406,13 +18401,14 @@ ${listStyleProseCss(".doc-blocks")}
       const mintable = (this._coupons || []).filter((c) => c.active !== false);
       const opts = mintable.map((c) => `<option value="${esc2(String(c.code).toUpperCase())}">${esc2(String(c.code).toUpperCase())}</option>`).join("");
       if (this._invites === null) {
-        return `<div class="inv-head"><h3>Issued invites</h3></div>
-        <p class="use warn">Could not load issued invites. The coupon registry above is unaffected.</p>`;
+        return `<div class="inv-head"><h3>Personal invitations</h3></div>
+        <p class="use warn">Could not load the invitations. The campaigns above are unaffected.</p>`;
       }
       const items = (this._invites || []).filter((v2) => !v2?.listingId).map((v2) => {
         const code = esc2(String(v2.code || ""));
         const state = String(v2.state || "unknown");
-        const path = landerFor({ code: v2.campaign, tier: (this._coupons || []).find((c) => String(c.code).toUpperCase() === String(v2.campaign).toUpperCase())?.tier });
+        const camp = (this._coupons || []).find((c) => String(c.code).toUpperCase() === String(v2.campaign).toUpperCase());
+        const path = destinationFor({ code: v2.campaign, id: camp?.id, tier: camp?.tier ?? "member" });
         const link = path ? `${this._siteBase()}${path}?coupon=${encodeURIComponent(String(v2.code))}` : "";
         const who = v2.redeemedByLogin || v2.redeemedBy;
         return `<li class="i${state === "issued" ? "" : " spent"}">
@@ -18432,26 +18428,26 @@ ${listStyleProseCss(".doc-blocks")}
       }).join("");
       return `
       <div class="inv-head">
-        <h3>Issued invites</h3>
-        <span class="hint">One-time links, each backed by a campaign above. Unlike coupons these are per-person records in KV, not config, so they take effect immediately and open no PR.</span>
+        <h3>Personal invitations</h3>
+        <span class="hint">One link for one person. Whoever opens it first and signs in becomes a member, so send each link to one person only.</span>
       </div>
       <div class="mint">
         <select data-f="campaign" aria-label="Campaign">${opts || '<option value="">No active campaign</option>'}</select>
-        <input data-f="inote" placeholder="Note (who is this for?)" maxlength="280" />
+        <input data-f="inote" placeholder="Note (who is this for?)" aria-label="Invitation note" maxlength="280" />
         <input data-f="iexpires" type="date" aria-label="Expires (optional)" />
-        <button class="btn" data-mint${mintable.length ? "" : " disabled"}>Generate invite</button>
+        <button class="btn" data-mint${mintable.length ? "" : " disabled"}>Create invitation</button>
       </div>
-      <ul class="list">${items || '<li class="i muted">No invites issued yet.</li>'}</ul>`;
+      <ul class="list">${items || '<li class="i muted">No invitations yet.</li>'}</ul>`;
     }
     async _mint() {
       const v2 = (k) => this.$(`[data-f="${k}"]`)?.value?.trim() ?? "";
       const campaign = v2("campaign");
       if (!campaign) {
-        this._msg = "Pick a campaign to mint against.";
+        this._msg = "Choose a campaign first.";
         this.render();
         return;
       }
-      await this._run(() => this.client.inviteCreate({ campaign, note: v2("inote"), expiresAt: v2("iexpires") || null }), `Invite minted against ${campaign}`);
+      await this._run(() => this.client.inviteCreate({ campaign, note: v2("inote"), expiresAt: v2("iexpires") || null }), `Invitation created under ${campaign}`);
     }
     async _revoke(code) {
       await this._run(() => this.client.inviteUpdate({ code, action: "revoke" }), `${code} revoked`);
@@ -18463,18 +18459,17 @@ ${listStyleProseCss(".doc-blocks")}
     async _add() {
       const v2 = (k) => this.$(`[data-f="${k}"]`)?.value?.trim() ?? "";
       const code = v2("code");
-      const freeDays = Number(v2("freeDays"));
-      if (!code || !freeDays) {
-        this._msg = "A code and the free days are required.";
+      if (!code) {
+        this._msg = "Give the campaign a name.";
         this.render();
         return;
       }
-      await this._run(() => this.client.addCoupon({ code, freeDays, note: v2("note"), maxRedemptions: v2("maxRedemptions") || null, expiresAt: null }), `Coupon ${code.toUpperCase()} added`);
+      await this._run(() => this.client.addCoupon({ code, note: v2("note") }), `Campaign ${code.toUpperCase()} added`);
     }
     async _toggle(code) {
       const cur = this._coupons.find((c) => String(c.code).toUpperCase() === code);
       const next = cur?.active === false;
-      await this._run(() => this.client.updateCoupon({ code, patch: { active: next } }), `${code} ${next ? "activated" : "deactivated"}`);
+      await this._run(() => this.client.updateCoupon({ code, patch: { active: next } }), `${code} is ${next ? "on" : "off"}`);
     }
     async _run(fn, okMsg) {
       try {
@@ -18854,7 +18849,7 @@ ${listStyleProseCss(".doc-blocks")}
     if (row.recipientName) out.push(`For ${row.recipientName}`);
     out.push(row.bound ? row.boundLogin ? `Tied to ${at2(row.boundLogin)}` : "Tied to one GitHub account" : "Open to whoever claims it first");
     const live = preparedRowState(row) === LISTING_STATE.prepared || preparedRowState(row) === LISTING_STATE.revoked;
-    if (row.bound && row.recipientMember === true && live) out.push("Already a member, so no free year is offered");
+    if (row.bound && row.recipientMember === true && live) out.push("Already a member");
     if (row.campaign) out.push(`Campaign ${row.campaign}`);
     if (row.createdAt) out.push(`Prepared ${day2(row.createdAt)}${row.preparedByLogin ? ` by ${at2(row.preparedByLogin)}` : ""}`);
     const st2 = preparedRowState(row);
@@ -18863,7 +18858,7 @@ ${listStyleProseCss(".doc-blocks")}
     if (st2 === LISTING_STATE.revoked && row.revokedAt) out.push(`Revoked ${day2(row.revokedAt)}`);
     if (st2 === LISTING_STATE.publishing) out.push(row.prNumber ? `Pull request #${row.prNumber} is open` : "Opening the pull request");
     if (st2 === LISTING_STATE.claimed) out.push(`Claimed${row.claimedAt ? ` ${day2(row.claimedAt)}` : ""}${row.claimedLogin ? ` by ${at2(row.claimedLogin)}` : ""}`);
-    if (row.redeemedByLogin && st2 !== LISTING_STATE.claimed) out.push(`Free year taken by ${at2(row.redeemedByLogin)}`);
+    if (row.redeemedByLogin && st2 !== LISTING_STATE.claimed) out.push(`${at2(row.redeemedByLogin)} became a member with it`);
     const prior = Array.isArray(row.priorCodes) ? row.priorCodes.length : 0;
     if (prior) out.push(`Sent again ${prior === 1 ? "once" : `${prior} times`}; earlier links no longer work`);
     return out;
@@ -33257,7 +33252,7 @@ ${BLOCKED_PILL_CSS}
       removeNewsBanword: ({ word }) => request("POST", "/api/admin", { action: "news-banword-remove", word }),
       couponPool: () => request("GET", "/api/coupon-pool"),
       // SOW-119: the coupon registry { coupons } for the manager
-      addCoupon: ({ code, freeDays, note, maxRedemptions, expiresAt }) => request("POST", "/api/admin", { action: "coupon-add", code, freeDays, note, maxRedemptions, expiresAt }),
+      addCoupon: ({ code, note }) => request("POST", "/api/admin", { action: "coupon-add", code, note }),
       // SOW-119
       updateCoupon: ({ code, patch }) => request("POST", "/api/admin", { action: "coupon-update", code, patch }),
       // SOW-119
@@ -34270,42 +34265,6 @@ ${BLOCKED_PILL_CSS}
     const e = ERROR_RE.exec(u.hash);
     if (e) return { error: e[1] };
     return null;
-  }
-
-  // client-ui/src/membership-expiry.mjs
-  var DAY_MS3 = 24 * 60 * 60 * 1e3;
-  var EXPIRY_POPUP_START_DAYS = 28;
-  var EXPIRY_SNOOZE_DAYS = 7;
-  var EXPIRY_FINAL_STRETCH_DAYS = 7;
-  function expiryPopupDecision({ until, dismissedAt = null, now = Date.now() } = {}) {
-    if (!until) return { show: false, daysLeft: null };
-    const end = until instanceof Date ? until.getTime() : new Date(until).getTime();
-    if (!Number.isFinite(end) || Number.isNaN(end)) return { show: false, daysLeft: null };
-    if (now >= end) return { show: false, daysLeft: null };
-    const daysLeft = Math.ceil((end - now) / DAY_MS3);
-    if (daysLeft > EXPIRY_POPUP_START_DAYS) return { show: false, daysLeft };
-    const cooldownDays = daysLeft <= EXPIRY_FINAL_STRETCH_DAYS ? 1 : EXPIRY_SNOOZE_DAYS;
-    const dismissed = Number(dismissedAt);
-    if (Number.isFinite(dismissed) && dismissed > 0 && now - dismissed < cooldownDays * DAY_MS3) {
-      return { show: false, daysLeft };
-    }
-    return { show: true, daysLeft };
-  }
-  function expiryPopupCopy(daysLeft, until, now = Date.now()) {
-    const date = new Date(until);
-    const bad = Number.isNaN(date.getTime());
-    const dateLabel = bad ? "" : date.toLocaleDateString(void 0, { year: "numeric", month: "long", day: "numeric" });
-    let calDays = daysLeft;
-    if (!bad) {
-      const startOfDay = (t) => {
-        const d = new Date(t);
-        d.setHours(0, 0, 0, 0);
-        return d.getTime();
-      };
-      calDays = Math.round((startOfDay(date) - startOfDay(now)) / DAY_MS3);
-    }
-    const headline = calDays <= 0 ? "Your complimentary membership ends today" : calDays === 1 ? "Your complimentary membership ends tomorrow" : `Your complimentary membership ends in ${calDays} days`;
-    return { headline, dateLabel, count: Math.max(0, calDays) };
   }
 
   // membership/devlog-core.mjs
@@ -35871,60 +35830,8 @@ ${BLOCKED_PILL_CSS}
         mountAuthGate(root, { expired: _lastStatus?.sessionExpired === true });
         return;
       }
-      maybeShowExpiryPopup(status).catch(() => {
-      });
     });
     return { ico, loadShellAccount: () => loadShellAccount(root) };
-  }
-  var EXPIRY_DISMISS_KEY = "gbti-expiry-dismissed";
-  async function maybeShowExpiryPopup(status) {
-    const cachedUntil = status?.couponUntil;
-    if (!cachedUntil || document.querySelector(".expiry-modal")) return;
-    let dismissedAt = null;
-    try {
-      dismissedAt = JSON.parse(localStorage.getItem(EXPIRY_DISMISS_KEY) || "null")?.at ?? null;
-    } catch {
-      dismissedAt = null;
-    }
-    if (!expiryPopupDecision({ until: cachedUntil, dismissedAt, now: Date.now() }).show) return;
-    const fresh = await api("/api/coupon-refresh");
-    const until = fresh && !fresh.error ? fresh.couponUntil : null;
-    if (!until) return;
-    const { show, daysLeft } = expiryPopupDecision({ until, dismissedAt, now: Date.now() });
-    if (!show) return;
-    const { headline, dateLabel, count: count2 } = expiryPopupCopy(daysLeft, until, Date.now());
-    const overlay = document.createElement("div");
-    overlay.className = "compose-modal expiry-modal";
-    overlay.innerHTML = `<div class="compose-panel expiry-panel">
-    <div class="compose-head"><b>Membership</b><button class="compose-x" type="button" aria-label="Close">${ico("x")}</button></div>
-    <div class="expiry-body">
-      <div class="expiry-count">${count2}</div>
-      <h2>${headline}</h2>
-      ${dateLabel ? `<p class="expiry-date">Your complimentary year runs through <b>${dateLabel}</b>.</p>` : ""}
-      <p class="expiry-note">Nothing bills automatically. Your published work stays live, and your saves and follows
-        are untouched.</p>
-      <button class="expiry-later" type="button">Remind me later</button>
-    </div>
-  </div>`;
-    const dismiss = () => {
-      try {
-        localStorage.setItem(EXPIRY_DISMISS_KEY, JSON.stringify({ at: Date.now() }));
-      } catch {
-      }
-      overlay.remove();
-      document.removeEventListener("keydown", onEsc);
-    };
-    const onEsc = (e) => {
-      if (e.key === "Escape") dismiss();
-    };
-    document.addEventListener("keydown", onEsc);
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) dismiss();
-    });
-    overlay.querySelector(".compose-x")?.addEventListener("click", dismiss);
-    overlay.querySelector(".expiry-later")?.addEventListener("click", dismiss);
-    overlay.querySelector(".expiry-cta")?.addEventListener("click", dismiss);
-    document.body.appendChild(overlay);
   }
 
   // extension/src/account.mjs

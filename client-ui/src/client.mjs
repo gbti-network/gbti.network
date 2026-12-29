@@ -153,7 +153,7 @@ export function createHttpClient({ baseUrl = '', token, fetch = globalThis.fetch
     addNewsBanword: ({ word }) => request('POST', '/api/admin', { action: 'news-banword-add', word }),
     removeNewsBanword: ({ word }) => request('POST', '/api/admin', { action: 'news-banword-remove', word }),
     couponPool: () => request('GET', '/api/coupon-pool'), // SOW-119: the coupon registry { coupons } for the manager
-    addCoupon: ({ code, freeDays, note, maxRedemptions, expiresAt }) => request('POST', '/api/admin', { action: 'coupon-add', code, freeDays, note, maxRedemptions, expiresAt }), // SOW-119
+    addCoupon: ({ code, note }) => request('POST', '/api/admin', { action: 'coupon-add', code, note }), // SOW-119
     updateCoupon: ({ code, patch }) => request('POST', '/api/admin', { action: 'coupon-update', code, patch }), // SOW-119
     couponUsage: () => request('GET', '/api/coupon-usage'), // SOW-119: per-coupon KV usage + invite links
     // sow-231 Phase 3: issued invites. NOT git-native and no PR: per-person KV state with an admin note,

@@ -13,14 +13,12 @@
 // ordinary readers, and they must not meet a popup, or pay for a third-party script, because an invitation
 // mechanism lives on their page.
 //
-// THE TERMS LINE COMES FROM THE TIER REGISTRY, NEVER FROM THIS FILE (sow-243, and the same arrangement
-// ClaimDialog uses). tierDisplay() is read at build for both paid tiers and serialized into data-tiers; the
-// script renders the campaign's own tier through tierLine() in claim-core. So the label and the price cannot
-// drift from house/membership-tiers.yml, and no sentence here can promise a benefit the tier does not carry.
+// A LINK THAT HAS CLOSED SAYS SO IN THE SAME DIALOG (sow-510): shared links stopped making members on 2026-12-29, and people
+// still hold them. The script asks the Worker first and shows one half or the other ([data-invite-when]).
 //
 // THE COPY IS TEXT, not markup: the script writes it with textContent, so a stray angle bracket in campaign copy
 // is shown as the character it is.
-import { tierDisplay } from '../../lib/tiers';
+import { CLOSED_INVITE } from '../../lib/invite-claim-core.mjs';
 import { TURNSTILE_SITE_KEY, SIGNUP_BASE } from '../../lib/membership';
 import { REF_COOKIE, REF_VIA_COOKIE } from '../../lib/referral';
 import { TOUCH_CAPTURE_ENABLED, TOUCH_SID_COOKIE } from '../../lib/touch.mjs';
@@ -29,7 +27,6 @@ export interface Props {
   campaign: {
     id: string;
     tier: string;
-    freeDays: number;
     kicker: string;
     heading: string;
     message: string;
@@ -41,20 +38,12 @@ export interface Props {
 }
 const { campaign } = Astro.props;
 
-// Only what the terms line needs: the label and the annual price, per tier key. Same shape ClaimDialog ships.
-const tierData: Record<string, { label: string; priceAnnual: number }> = {};
-for (const [key, t] of [['member', tierDisplay('member')], ['creator', tierDisplay('creator')]] as const) {
-  if (t) tierData[key] = { label: t.label, priceAnnual: t.priceAnnual };
-}
 ---
 
 <div
   class="ic"
   data-invite-claim
   data-campaign={campaign.id}
-  data-tier={campaign.tier}
-  data-free-days={String(campaign.freeDays)}
-  data-tiers={JSON.stringify(tierData)}
   data-signup-base={SIGNUP_BASE}
   data-ref-cookie={REF_COOKIE}
   data-via-cookie={REF_VIA_COOKIE}
@@ -81,12 +70,17 @@ for (const [key, t] of [['member', tierDisplay('member')], ['creator', tierDispl
       </button>
       <div class="icd-scroll">
         <p class="icd-kicker">{campaign.kicker}</p>
-        <h2 class="icd-heading" id="icd-heading">{campaign.heading}</h2>
-        <p class="icd-message">{campaign.message}</p>
+        <h2 class="icd-heading" id="icd-heading"><span data-invite-when="open">{campaign.heading}</span><span data-invite-when="closed" hidden>{CLOSED_INVITE.heading}</span></h2>
+        <p class="icd-message" data-invite-when="open">{campaign.message}</p>
+        <p class="icd-message" data-invite-when="closed" hidden>{CLOSED_INVITE.message}</p>
 
-        <section class="icd-step">
-          {/* Filled from the tier registry by the script; empty, and so invisible, if the tier cannot be resolved. */}
-          <p class="icd-tier" data-invite-tier hidden></p>
+        <section class="icd-step" data-invite-when="closed" hidden>
+          <p class="icd-message icd-maker">{CLOSED_INVITE.maker}</p>
+          <a class="btn btn-primary icd-go" href="/submit-project/">Submit your project</a>
+        </section>
+
+        <section class="icd-step" data-invite-when="open">
+          <p class="icd-tier">The invitation makes this account a member of the network. No card is needed, and nothing is billed.</p>
 
           <div class="icd-signin">
             <div class="icd-ts" data-invite-ts data-sitekey={TURNSTILE_SITE_KEY}></div>
@@ -105,7 +99,7 @@ for (const [key, t] of [['member', tierDisplay('member')], ['creator', tierDispl
         </section>
 
         <div class="icd-foot">
-          <button type="button" class="icd-later" data-invite-close>{campaign.laterLabel}</button>
+          <button type="button" class="icd-later" data-invite-close><span data-invite-when="open">{campaign.laterLabel}</span><span data-invite-when="closed" hidden>{CLOSED_INVITE.dismiss}</span></button>
         </div>
       </div>
     </div>
@@ -168,7 +162,9 @@ for (const [key, t] of [['member', tierDisplay('member')], ['creator', tierDispl
   [data-theme="dark"] .icd-step { border-top-color: var(--line-dark); }
   .icd-tier { margin: 0 0 16px; padding: 10px 12px; font-size: 13.5px; line-height: 1.55; color: var(--fg);
     background: var(--green-tint); border-radius: var(--r-sm); }
-  .icd-tier[hidden] { display: none !important; }
+  .icd [data-invite-when][hidden] { display: none !important; }
+  .icd-maker { margin-bottom: 16px; }
+  a.icd-go { display: block; width: 100%; text-align: center; }
 
   .icd-signin { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   .icd-signin .icd-go { width: 100%; white-space: normal; text-align: center; line-height: 1.3; }

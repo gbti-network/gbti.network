@@ -304,7 +304,7 @@ export function setInviteBinding(rec, { boundGithubId = null, boundLogin = null,
  * sow-427: record that a claim pull request is open for this invite's listing. Returns { next, changed }.
  *
  * While pending the invite is NOT redeemable (inviteState reports claim_pending), which is the point: the
- * listing is about to go live, so the link must not hand a free year to the next person who opens it while the
+ * listing is about to go live, so the link must not make a member of the next person who opens it while the
  * pull request waits. Refused (changed:false) unless the invite is issued, or redeemed by this same account;
  * refused for a bound invite and another account; refused while another account holds the pending claim.
  * Recording the same claimant again only fills in `claimPr`, so a retried claim can store the number it found.

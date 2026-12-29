@@ -64,14 +64,14 @@ const MIRROR = {
 };
 
 test('summarizeStanding: the ban reason is shown (superadmin view) and a ban outranks everything', () => {
-  const s = summarizeStanding(MIRROR, '66', { status: 'paid' }, NOW);
+  const s = summarizeStanding(MIRROR, '66', { life: true }, NOW);
   assert.equal(s.effectiveStatus, 'banned');
   assert.equal(s.effectiveSource, 'ban');
   assert.equal(s.ban.reason, 'posted spam links');
 });
 
 test('summarizeStanding: staff role, news editor and an active grandfather grant', () => {
-  const s = summarizeStanding(MIRROR, '42', { status: 'none' }, NOW);
+  const s = summarizeStanding(MIRROR, '42', null, NOW);
   assert.equal(s.role, 'moderator');
   assert.equal(s.newsEditor, true);
   assert.equal(s.effectiveSource, 'staff');
@@ -79,17 +79,17 @@ test('summarizeStanding: staff role, news editor and an active grandfather grant
   assert.equal(s.ban, null);
 });
 
-test('summarizeStanding: with Stripe unreadable, a Stripe-decided status is unknown rather than a guess', () => {
-  const s = summarizeStanding(MIRROR, '500', null, NOW);
-  assert.equal(s.effectiveStatus, 'unknown');
-  assert.equal(s.effectiveSource, 'stripe-unreadable');
-  assert.equal(summarizeStanding(MIRROR, '66', null, NOW).effectiveStatus, 'banned', 'an override still decides without Stripe');
+test('summarizeStanding: somebody on no list is decided by their own grant, and nothing else', () => {
+  assert.deepEqual([summarizeStanding(MIRROR, '500', null, NOW)].map((s) => [s.effectiveStatus, s.effectiveSource]), [['none', 'none']]);
+  assert.deepEqual([summarizeStanding(MIRROR, '500', { life: true }, NOW)].map((s) => [s.effectiveStatus, s.effectiveSource]), [['paid', 'coupon']]);
+  assert.equal(summarizeStanding(MIRROR, '500', { until: '2020-01-01' }, NOW).effectiveStatus, 'none');
 });
 
 test('summarizeCoupons: the grant with whether it is still active, and codes from the redemption keys for this id only', () => {
   const s = summarizeCoupons({ code: 'CODEABLEYEAR', until: '2027-09-01T00:00:00Z' }, ['redemption:CODEABLEYEAR:42', 'redemption:HUDSINVITE:420', 'redemption:LINKEDINCONNECT:42', 'redemptions:CODEABLEYEAR'], '42', NOW);
   assert.deepEqual(s, { grant: { code: 'CODEABLEYEAR', until: '2027-09-01T00:00:00Z', active: true }, redeemed: ['CODEABLEYEAR', 'LINKEDINCONNECT'] });
   assert.equal(summarizeCoupons({ code: 'X', until: '2020-01-01' }, [], '42', NOW).grant.active, false);
+  assert.deepEqual(summarizeCoupons({ code: 'X', life: true }, [], '42', NOW).grant, { code: 'X', until: null, active: true });
 });
 
 test('invitesFor: issued and redeemed are split by the id inside the record', () => {

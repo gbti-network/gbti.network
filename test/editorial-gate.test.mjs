@@ -115,14 +115,10 @@ test('the hold note is gone, and parseEvent still reports who opened the PR with
   assert.equal(app.botOpened, true);
 });
 
-test('the runnable gate gives a hand-opened supporter PR the same verdict an app-opened one gets', async () => {
-  // A supporter on the member tier, resolved from a real Stripe-shaped customer and price map, as the gate does.
-  const priceTierMap = buildPriceTierMap({ priceTiers: { price_supporter: 'member' } });
-  const customer = { id: 'c', metadata: { github_id: '100' }, subscriptions: { data: [{ status: 'active', created: 1, items: { data: [{ price: { id: 'price_supporter' } }] } }] } };
+test('the runnable gate gives a hand-opened member PR the same verdict an app-opened one gets', async () => {
   const args = {
-    author: '100', paths: item('post', 'posts', 'x'), priceTierMap, now: new Date('2026-09-15T00:00:00Z'),
-    overrides: { roles: new Map(), bans: new Map(), grandfathers: new Map(), membersIndex: new Map([['100', 'octocat']]) },
-    stripe: { async findCustomerByGithubId() { return customer; } },
+    author: '100', paths: item('post', 'posts', 'x'), now: new Date('2026-09-15T00:00:00Z'),
+    overrides: { roles: new Map(), bans: new Map(), grandfathers: new Map([['100', { github_id: '100' }]]), membersIndex: new Map([['100', 'octocat']]) },
   };
   const d = await evaluatePR(args);
   assert.equal(d.tier, 'member');

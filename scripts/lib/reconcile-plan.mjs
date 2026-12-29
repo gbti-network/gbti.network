@@ -11,15 +11,10 @@
 // hold. Running the plan against an already-correct repo + role set yields an empty action list.
 //
 // Effective-status precedence (from membership/overrides.mjs effectiveStatus): ban > staff >
-// grandfather > Stripe. We re-read effective.status here rather than re-deriving, so the two cannot diverge.
+// member grant. We re-read effective.status here rather than re-deriving, so the two cannot diverge.
 
 import { ROLE } from '../../membership/overrides.mjs';
-import { TRIAL_DAYS } from '../../membership/derive-status.mjs';
 import { TIER } from '../../membership/tiers.mjs'; // sow-185: the paid tier axis (for the Content-Creator Discord badge)
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const REMINDER_DAY = 87; // day-87 trial reminder window opens here and closes at TRIAL_DAYS (90)
-const COUPON_REMINDER_DAYS = 14; // SOW-119: the coupon-expiry reminder window opens 14 days before `until`
 
 // The three managed Discord roles. A known member holds EXACTLY ONE of these at a time; the reconcile
 // swaps between them and never kicks, so a lapsed or banned account loses the member role while staying in
@@ -47,23 +42,6 @@ export function discordCreatorTarget(tier) {
 }
 
 /**
- * Compute the day-87 reminder eligibility for a trial member.
- * Eligible when trial_started_at + 87d <= now < trial_started_at + 90d AND the member has not
- * converted to a paid subscription. Returns false on a missing or unparseable start date (fail closed
- * means we simply do not nag, which is the safe direction for a reminder).
- */
-function inReminderWindow(trialStartedAt, converted, now) {
-  if (converted) return false;
-  if (!trialStartedAt) return false;
-  const started = new Date(trialStartedAt);
-  if (Number.isNaN(started.getTime())) return false;
-  const windowOpen = started.getTime() + REMINDER_DAY * DAY_MS;
-  const windowClose = started.getTime() + TRIAL_DAYS * DAY_MS;
-  const t = now.getTime();
-  return t >= windowOpen && t < windowClose;
-}
-
-/**
  * The files for a member that are currently published but should be drafted. sow-197: BAN ONLY, since a
  * lapse no longer drafts anything. In stable path order. repoEntry is { files: [{ path, status, visibility }] }.
  */
@@ -84,21 +62,18 @@ function filesToDraft(repoEntry) {
  *   {
  *     githubId:       string,            // immutable primary key
  *     githubLogin?:   string,            // for log lines only
- *     discordUserId?: string|null,       // for role sync + reminder DM
- *     email?:         string|null,       // for the day-87 email reminder
+ *     discordUserId?: string|null,       // for role sync
  *     username?:      string|null,       // owned folder (members-index), null if none
  *     derived:        string,            // deriveStatusFromCustomer result (informational)
  *     effective:      { status, source },// effectiveStatus result (the authority)
  *     discordRoles?:  Array<'member'|'trial'|'locked'>, // the managed roles the member currently holds
  *     trialStartedAt?: string|null,      // metadata.trial_started_at
- *     converted?:     boolean,           // has a paid/active subscription (skip the reminder)
  *   }
  * @param {object}  args.repoIndex    map username -> { files: [{ path, status, visibility }] }
  * @param {Date}    [args.now]
  * @returns {Array} ordered actions. Action shapes:
  *   { kind:'content', type:'draft', githubId, username, files:[...] }  // BAN only (sow-197)
  *   { kind:'discord', type:'add-role'|'remove-role', githubId, discordUserId, role:'member'|'trial'|'locked' }
- *   { kind:'reminder', type:'day-87', githubId, email, discordUserId }
  *   { kind:'block', githubId, username }   // informational: a ban deplatforms; content draft + the
  *                                          // Locked-role swap are emitted as their own actions above it.
  */
@@ -194,36 +169,9 @@ export function planReconcile({ members = [], repoIndex = {}, now = new Date(), 
       }
     }
 
-    // 3. Day-87 reminder: trial member inside the [87d, 90d) window who has not converted. Gated on the
-    //    EFFECTIVE status actually being a trial (SOW-142): a member who is effective-paid another way
-    //    (grandfather, staff, a coupon free year) has a Stripe trial customer too, and without this gate
-    //    they would get a bogus "trial ending" nag at day 87 of an entitlement that does not end then.
-    if (!banned && TRIAL_STATUSES.has(status) && inReminderWindow(m.trialStartedAt, m.converted, now)) {
-      actions.push({ kind: 'reminder', type: 'day-87', githubId, email: m.email ?? null, discordUserId: m.discordUserId ?? null });
-    }
+    // NO REMINDERS (sow-510): a membership has no end to warn anybody about.
 
-    // 3b. SOW-119 coupon-expiry reminder: a coupon grant inside its final COUPON_REMINDER_DAYS window and
-    //     not converted. `couponGrant` is populated by the caller from the grandfather entry when the
-    //     reason carries the coupon: prefix. Same safe direction as day-87: any doubt means no nag.
-    if (!banned && !m.converted && m.couponGrant?.until) {
-      const until = new Date(m.couponGrant.until);
-      if (!Number.isNaN(until.getTime())) {
-        const windowOpen = until.getTime() - COUPON_REMINDER_DAYS * DAY_MS;
-        if (now.getTime() >= windowOpen && now.getTime() < until.getTime()) {
-          actions.push({
-            kind: 'reminder',
-            type: 'coupon-expiry',
-            githubId,
-            email: m.email ?? null,
-            discordUserId: m.discordUserId ?? null,
-            until: until.toISOString(),
-            code: m.couponGrant.code ?? null,
-          });
-        }
-      }
-    }
-
-    // 4. Block marker: a ban is a hard deplatform. Emit it after the draft + role-removal actions so an
+    // 3. Block marker: a ban is a hard deplatform. Emit it after the draft + role-removal actions so an
     //    enactor can log the deplatform once the content and roles are handled.
     if (banned) {
       actions.push({ kind: 'block', githubId, username });
@@ -233,4 +181,4 @@ export function planReconcile({ members = [], repoIndex = {}, now = new Date(), 
   return actions;
 }
 
-export { ROLE, REMINDER_DAY, COUPON_REMINDER_DAYS };
+export { ROLE };

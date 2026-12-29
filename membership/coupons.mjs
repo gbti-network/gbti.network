@@ -1,9 +1,12 @@
-// SOW-119: the coupon registry core. Pure over the PARSED house/coupons.yml ({ coupons: [{ code, freeDays,
-// active, tier, note?, maxRedemptions?, expiresAt? }] }), like the other membership cores: callers (the CI
-// validator, the signup Worker via the coupons:config KV mirror, the admin edit core) parse or fetch the
-// yaml/mirror and pass the object. Everything FAILS CLOSED: a malformed entry never grants time, an unknown
-// or inactive or expired code resolves to null, and a bad freeDays yields no `until`.
-// Node-free (no fs / no yaml).
+// THE CAMPAIGN REGISTRY (`coupons:config` in KV), and the keys an accepted invitation is recorded under.
+//
+// sow-510: A CAMPAIGN IS A LABEL. It says where somebody came from (a LinkedIn message, the Codeable group), and a
+// personal invitation is issued under one. It used to be a coupon: one public code that gave anybody a free year. The
+// owner retired that on 2026-12-28 ("Personal links only"), so `freeDays` and `maxRedemptions` on older entries are read
+// by nothing, and `code` opens nothing. `active` decides only whether new invitations may be issued under it.
+//
+// Pure over the PARSED registry ({ coupons: [{ code, active, tier, note?, expiresAt? }] }): callers read KV and pass the
+// object. A malformed entry is skipped. Node-free (no fs / no yaml).
 //
 // sow-185 / owner ruling 2026-08-11: TIER IS EXPLICIT, NOT INHERITED. A coupon NAMES the paid tier it
 // confers, and the reconcile fold writes that name into the grandfather grant. `grantTier`'s creator
@@ -39,7 +42,6 @@ export const COUPON_CODE_RE = /^[A-Z0-9]{3,32}$/;
  */
 function normalizeEntry(e) {
   const code = normalizeCouponCode(e?.code);
-  const freeDays = Number(e?.freeDays);
   if (!COUPON_CODE_RE.test(code)) return null;
   // An explicit id is held to the same shape as a code. An unusable one is REJECTED rather than silently
   // falling back to the code: a typo'd id would otherwise mint a second campaign identity that resolves no
@@ -47,22 +49,15 @@ function normalizeEntry(e) {
   const rawId = e?.id === undefined || e?.id === null || e?.id === '' ? null : normalizeCouponCode(e.id);
   if (rawId !== null && !COUPON_CODE_RE.test(rawId)) return null;
   const id = rawId ?? code;
-  if (!Number.isInteger(freeDays) || freeDays < 1 || freeDays > 3650) return null;
-  const maxRedemptions = e?.maxRedemptions === undefined || e?.maxRedemptions === null
-    ? null
-    : Number(e.maxRedemptions);
-  if (maxRedemptions !== null && (!Number.isInteger(maxRedemptions) || maxRedemptions < 1)) return null;
   return {
     id,
     code,
-    freeDays,
     active: e?.active === true,
     // sow-185: only a real PAID tier survives. An absent, misspelled or `none` tier normalizes to null,
     // which the fold reads as "this coupon names no tier" and leaves the grant tierless, exactly as it
     // behaved before this field existed. A typo therefore costs the explicitness, never a wrong grant.
     tier: PAID_GRANT_TIERS.includes(e?.tier) ? e.tier : null,
     note: typeof e?.note === 'string' ? e.note : '',
-    maxRedemptions,
     expiresAt: typeof e?.expiresAt === 'string' && e.expiresAt ? e.expiresAt : null,
   };
 }
@@ -78,7 +73,7 @@ export function couponsFromParsed(parsed) {
   return out;
 }
 
-/** True when the coupon itself is redeemable at `now` (active and not past its own expiresAt). */
+/** True while new invitations may be issued under this campaign: active, and not past its own expiresAt. */
 export function couponIsRedeemable(coupon, now = new Date()) {
   if (!coupon || coupon.active !== true) return false;
   if (!coupon.expiresAt) return true;
@@ -87,7 +82,7 @@ export function couponIsRedeemable(coupon, now = new Date()) {
   return now.getTime() < exp.getTime();
 }
 
-/** Resolve a redeemable coupon by (case-insensitive) code, or null. */
+/** The campaign with this (case-insensitive) name while it is open for new invitations, or null. */
 export function couponByCode(parsed, code, now = new Date()) {
   const c = couponsFromParsed(parsed).get(normalizeCouponCode(code));
   return c && couponIsRedeemable(c, now) ? c : null;
@@ -106,16 +101,6 @@ export function couponByCode(parsed, code, now = new Date()) {
  */
 export function couponTier(parsed, code) {
   return couponsFromParsed(parsed).get(normalizeCouponCode(code))?.tier ?? null;
-}
-
-/** The grant end date for a redemption at `now`: now + freeDays, as an ISO string (UTC). */
-export function redemptionUntil(now, freeDays) {
-  const days = Number(freeDays);
-  if (!Number.isInteger(days) || days < 1) return null; // fail closed
-  const t = new Date(now instanceof Date ? now.getTime() : new Date(now).getTime());
-  if (Number.isNaN(t.getTime())) return null;
-  t.setUTCDate(t.getUTCDate() + days);
-  return t.toISOString();
 }
 
 /** The KV key the coupons:config mirror lives under (written by reconcile + sync-overrides-mirror). */
@@ -153,12 +138,7 @@ export function validateCoupons(parsed, { file = 'coupons.yml' } = {}) {
       else if (seenIds.has(id)) errors.push(`${file}: duplicate campaign id ${id}`);
       else seenIds.add(id);
     }
-    const days = Number(e?.freeDays);
-    if (!Number.isInteger(days) || days < 1 || days > 3650) errors.push(`${file}: coupons[${i}] freeDays must be an integer 1-3650`);
     if (typeof e?.active !== 'boolean') errors.push(`${file}: coupons[${i}] active must be true or false`);
-    if (e?.maxRedemptions !== undefined && e?.maxRedemptions !== null && (!Number.isInteger(Number(e.maxRedemptions)) || Number(e.maxRedemptions) < 1)) {
-      errors.push(`${file}: coupons[${i}] maxRedemptions must be a positive integer when set`);
-    }
     if (e?.expiresAt !== undefined && e?.expiresAt !== null && Number.isNaN(new Date(e.expiresAt).getTime())) {
       errors.push(`${file}: coupons[${i}] expiresAt must be an ISO date when set`);
     }

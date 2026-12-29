@@ -1,5 +1,5 @@
-// sow-230: the invite-link builder. What is under test is the PAIRING of a coupon to the lander that
-// describes what it grants, because getting that wrong is not a formatting bug: it is the defect that
+// sow-230: the invite-link builder. What is under test is the PAIRING of an invitation to the page that
+// describes what it gives, because getting that wrong is not a formatting bug: it is the defect that
 // retired /linkedin-invite/, where a member-tier code sat under prose selling the creator tier.
 //
 // The registry itself is deliberately NOT a fixture here. These tests pass coupon objects directly, so they
@@ -7,17 +7,18 @@
 // two other guards in this repo untrustworthy this week.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveLander, resolveDestination, blockedReason, inviteRow } from '../scripts/invite-links.mjs';
+import { resolveLander, resolveDestination, inviteRow } from '../scripts/invite-links.mjs';
 // sow-231 Phase 3: the mapping moved into membership/invites.mjs so the browser coupon manager and this CLI
 // resolve a lander identically. Importing it from its real home rather than re-exporting keeps one source.
-import { LANDER_BY_TIER, LANDER_BY_CAMPAIGN } from '../membership/invites.mjs';
+import { LANDER_BY_TIER, LANDER_BY_CAMPAIGN, newInvite } from '../membership/invites.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 
 const NOW = new Date('2026-08-15T12:00:00.000Z');
-const coupon = (over = {}) => ({ code: 'TESTCODE', tier: 'member', freeDays: 365, active: true, maxRedemptions: null, expiresAt: null, note: '', ...over });
+const coupon = (over = {}) => ({ code: 'TESTCODE', tier: 'member', active: true, expiresAt: null, note: '', ...over });
+const invite = (over = {}) => ({ ...newInvite({ campaign: 'HUDSINVITE', code: 'HUDS7F3QABCD', note: 'For Sam', now: NOW }), ...over });
 
 test('a coupon resolves to the lander for ITS tier, not to a default', () => {
   assert.equal(resolveLander(coupon({ tier: 'member' })), '/member-invite/');
@@ -58,34 +59,32 @@ test('an unknown tier resolves to NO lander rather than to a plausible one', () 
   assert.equal(resolveLander(null), null);
 });
 
-test('a coupon with no resolvable lander is NOT sendable, and says why', () => {
-  const row = inviteRow(coupon({ tier: 'wizard' }), NOW);
-  assert.equal(row.sendable, false);
-  assert.equal(row.url, null, 'no URL is offered rather than a wrong one');
-  assert.match(row.warnings.join(' '), /no lander/);
+test('an invitation prints its OWN code on the page for its campaign, and never the campaign name', () => {
+  const row = inviteRow(invite(), coupon({ code: 'HUDSINVITE' }), NOW);
+  assert.equal(row.open, true);
+  assert.equal(row.url, 'https://gbti.network/member-invite/?coupon=HUDS7F3QABCD');
+  assert.equal(row.note, 'For Sam');
+  assert.ok(!row.url.includes('HUDSINVITE'), 'the shared code makes nobody a member (sow-510)');
 });
 
-test('a tierless coupon warns about the tier rather than about the lander', () => {
-  // Two different problems that both end in "no lander", and the message has to name the real one: a missing
-  // tier is a registry defect (validateCoupons rejects it while active), a missing map entry is a code gap.
-  const row = inviteRow(coupon({ tier: null }), NOW);
-  assert.equal(row.sendable, false);
-  assert.match(row.warnings.join(' '), /no tier/);
+test('a prepared project opens its own page, and an invitation outlives its campaign', () => {
+  assert.equal(inviteRow(invite({ listingId: 'ABCDEFGHJKMNPQRS' }), coupon(), NOW).url, 'https://gbti.network/claim/?code=HUDS7F3QABCD');
+  assert.equal(inviteRow(invite(), null, NOW).url, 'https://gbti.network/member-invite/?coupon=HUDS7F3QABCD', 'the campaign was deleted; the invitation still works');
 });
 
-test('inactive and expired coupons are blocked, with the reason, and expiry fails CLOSED', () => {
-  assert.equal(blockedReason(coupon({ active: false }), NOW), 'inactive');
-  assert.match(blockedReason(coupon({ expiresAt: '2026-01-01T00:00:00.000Z' }), NOW), /^expired/);
-  assert.equal(blockedReason(coupon({ expiresAt: '2027-01-01T00:00:00.000Z' }), NOW), null, 'a future expiry does not block');
-  // An unreadable date is treated as PASSED, matching couponIsRedeemable. A date we cannot parse must never
-  // become a coupon that never expires.
-  assert.match(blockedReason(coupon({ expiresAt: 'not-a-date' }), NOW), /unreadable/);
+test('a used, revoked or expired invitation is not open, and says which', () => {
+  const at = NOW.toISOString();
+  for (const [over, state] of [[{ redeemedAt: at, redeemedBy: '1' }, 'redeemed'], [{ revokedAt: at }, 'revoked'], [{ expiresAt: '2026-01-01T00:00:00.000Z' }, 'expired']]) {
+    const row = inviteRow(invite(over), coupon(), NOW);
+    assert.deepEqual([row.open, row.state], [false, state]);
+  }
+  assert.equal(inviteRow(null, coupon(), NOW), null);
 });
 
-test('the built URL carries the code and points at the tier-matched lander', () => {
-  const row = inviteRow(coupon({ code: 'HUDSINVITE', tier: 'member' }), NOW);
-  assert.equal(row.sendable, true);
-  assert.equal(row.url, 'https://gbti.network/member-invite/?coupon=HUDSINVITE');
+test('a tier with no page is reported, and no link is offered rather than a wrong one', () => {
+  const row = inviteRow(invite(), coupon({ tier: 'wizard' }), NOW);
+  assert.equal(row.url, null);
+  assert.match(row.warning, /no page/);
 });
 
 test('sow-457: the printed link is the campaign DESTINATION, not the page describing the tier', () => {
@@ -94,14 +93,10 @@ test('sow-457: the printed link is the campaign DESTINATION, not the page descri
   // lander would hand out a link nobody is being sent, and the mistake would only surface in someone's inbox.
   const yt = coupon({ code: 'YOUTUBE2026', id: 'YOUTUBE2026', tier: 'member' });
   assert.equal(resolveDestination(yt), '/articles/100-wordpress-youtube-channels-to-subscribe-to-in-2026/');
-  const row = inviteRow(yt, NOW);
-  assert.equal(row.url, 'https://gbti.network/articles/100-wordpress-youtube-channels-to-subscribe-to-in-2026/?coupon=YOUTUBE2026');
-  assert.equal(row.lander, '/member-invite/', 'and the row still reports which page describes the tier');
+  assert.equal(inviteRow(invite({ campaign: 'YOUTUBE2026' }), yt, NOW).url, 'https://gbti.network/articles/100-wordpress-youtube-channels-to-subscribe-to-in-2026/?coupon=HUDS7F3QABCD');
   // Every OTHER campaign is unchanged: no destination means the lander IS the link.
   const plain = coupon({ code: 'HUDSINVITE', tier: 'member' });
   assert.equal(resolveDestination(plain), '/member-invite/');
-  assert.equal(inviteRow(plain, NOW).url, 'https://gbti.network/member-invite/?coupon=HUDSINVITE');
-  assert.equal(inviteRow(plain, NOW).lander, null, 'nothing to report when the two agree');
   assert.equal(resolveDestination(null), null);
 });
 

@@ -1,6 +1,6 @@
 // sow-427: PREPARED PROJECT LISTINGS, the pure core. A superadmin writes a project for someone who is not a member
-// yet; it waits in KV (never the repository), and a personal invitation lets that person claim it under their own
-// name with a free year. This module holds everything about that which can be decided without a network: the KV
+// yet; it waits in KV (never the repository), and a personal invitation lets that person become a member and claim it
+// under their own name. This module holds everything about that which can be decided without a network: the KV
 // key shapes, the sanitizers for the greeting and the message, the validation of the prepared project, the record
 // and its state machine, what a signed-out visitor may see, and the claim decision. Node-free, so the Worker, the
 // website, the agent tools and the tests share one implementation.
@@ -545,15 +545,15 @@ export function listingAdminView(rec, invite = null, now = new Date()) {
 
 /**
  * What a signed-out visitor holding the link may see. NEVER the administration note (that is on the invite and is
- * not read here), never an account number, never the code. `terms` is the campaign entry (`{ tier, freeDays }`) read
- * WITHOUT the active gate, so a retired campaign does not void a sent link.
+ * not read here), never an account number, never the code. `grantsMembership` is false for an invitation tied to
+ * somebody who is a member already, so the page leaves out the line saying it will make them one.
  *
  * sow-434 adds two fields for the preview that looks published. `suggestedNote` ('' when none) fills the pinned
  * "From the author" card and pre-fills the claim dialog's note box. `githubLogin` is the login of a TIED listing, so
  * the example profile can link their real GitHub page; it is null for an untied listing, and the account number the
  * tie is stored by never leaves (boundGithubId is read only to decide that a tie exists).
  */
-export function publicListingView(rec, terms = null) {
+export function publicListingView(rec) {
   const tied = rec?.boundGithubId !== null && rec?.boundGithubId !== undefined && rec?.boundGithubId !== '';
   const member = tied && rec?.recipientMember === true;
   return {
@@ -570,10 +570,7 @@ export function publicListingView(rec, terms = null) {
     // sow-475: the recipient is told BEFORE claiming that the preparer will appear as a contributor on the
     // item once it is theirs. Someone accepting a gift should know whose name lands on it beside their own.
     creditPreparer: rec?.creditPreparer === true,
-    // sow-480: an invitation tied to an existing member grants no year (the sign-in skips the coupon for a paying
-    // account), so it states no free-year terms, and the claim page then omits its free-year line.
-    tier: member ? null : terms?.tier ?? null,
-    freeDays: !member && Number.isInteger(terms?.freeDays) ? terms.freeDays : null,
+    grantsMembership: !member,
   };
 }
 
@@ -606,28 +603,20 @@ export const CLAIM_STATE = Object.freeze({
   not_permitted: 'not_permitted', // a banned account
   preview_only: 'preview_only', // the superadmin who prepared it, testing their own link
   publishing: 'publishing', // this account's claim pull request is open
-  redeem: 'redeem', // not paying, and signing in with the invitation would grant the free year
-  year_used: 'year_used', // not paying, and this account already used its one free year (owner decision 5)
-  year_unavailable: 'year_unavailable', // not paying, and the year cannot be granted for any other reason
-  pending_grant: 'pending_grant', // paying through a free year the merge gate cannot see yet (trap 2)
-  pending_folder: 'pending_folder', // route: paying, but no members-index folder yet (trap 2)
+  redeem: 'redeem', // not a member, and signing in with the invitation would make them one
+  year_unavailable: 'year_unavailable', // not a member, and this invitation cannot make them one now (the name is older)
+  pending_grant: 'pending_grant', // a member through a grant the merge gate cannot see yet (trap 2)
+  pending_folder: 'pending_folder', // route: a member, but no members-index folder yet (trap 2)
   ready: 'ready', // write the note and publish
   claim_failed: 'claim_failed', // route: the pull request closed without merging; the lock is released
 });
 
-// The coupon refusal reasons (workers/signup/coupons.mjs COUPON_REFUSAL) that mean "this account already had its
-// one free year". Kept as literals so this node-free core does not import Worker code; a test holds the two lists
-// together, so a new refusal reason cannot land without being placed.
-const YEAR_USED_REASONS = new Set(['grant_expired', 'locked']);
-
 /**
- * Map the coupon refusal reason for a not-paying account to the claim state. null (a redemption would grant a
- * year) is `redeem` only while the invite is still issued; `undefined` (nobody asked) fails closed.
+ * The claim state for an account that is not a member, from couponRedemptionCheck's reason. null (signing in would make
+ * them one) is `redeem` only while the invite is still issued; `undefined` (nobody asked) fails closed.
  */
 export function yearStateFor(yearRefusal, inviteStateNow = INVITE_STATE.issued) {
-  if (yearRefusal === null) return inviteStateNow === INVITE_STATE.issued ? CLAIM_STATE.redeem : CLAIM_STATE.year_unavailable;
-  if (YEAR_USED_REASONS.has(yearRefusal)) return CLAIM_STATE.year_used;
-  return CLAIM_STATE.year_unavailable;
+  return yearRefusal === null && inviteStateNow === INVITE_STATE.issued ? CLAIM_STATE.redeem : CLAIM_STATE.year_unavailable;
 }
 
 /**
@@ -638,9 +627,9 @@ export function yearStateFor(yearRefusal, inviteStateNow = INVITE_STATE.issued) 
  * @param listing     the `invite-listing:<ID>` record that invite names (or null)
  * @param claimantId  the verified GitHub account number of the caller
  * @param effective   resolveEffective's `{ status, source }` for the caller
- * @param yearRefusal couponRedemptionCheck's `reason` for (this code, this account): null when a redemption would
- *                    grant a year, a COUPON_REFUSAL value otherwise. Required for a not-paying account; leaving it
- *                    undefined reads as "the year cannot be granted", never as "redeem".
+ * @param yearRefusal couponRedemptionCheck's `reason` for (this code, this account): null when signing in would
+ *                    make them a member, a COUPON_REFUSAL value otherwise. Required for an account that is not one;
+ *                    leaving it undefined never reads as "redeem".
  *
  * Checked in this order, first match wins:
  *   0. no account number: inactive
@@ -650,8 +639,8 @@ export function yearStateFor(yearRefusal, inviteStateNow = INVITE_STATE.issued) 
  *   4. banned, or no effective status: not_permitted
  *   5. the superadmin who prepared it: preview_only (every other staff or grandfathered account claims normally)
  *   6. this account's claim is pending: publishing
- *   7. not paying: redeem, year_used or year_unavailable (yearStateFor)
- *   8. paying through a free year the merge gate cannot see yet (source coupon): pending_grant
+ *   7. not a member: redeem or year_unavailable (yearStateFor)
+ *   8. a member through a grant the merge gate cannot see yet (source coupon): pending_grant
  *   9. otherwise: ready
  */
 export function claimDecision({ invite, listing, claimantId, effective, yearRefusal, now = new Date() } = {}) {

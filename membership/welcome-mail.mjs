@@ -166,7 +166,7 @@ export function welcomeRecordFromListing(listing, { githubId } = {}) {
   return {
     githubId: id,
     name: trim(listing?.recipientName),
-    // The invitation grants a free year, so a claimant reads as paid. The sender resolves it from the coupon
+    // The invitation makes its claimant a member, which every reader calls 'paid'. The sender resolves it from the coupon
     // grant when this is absent; it is stated here because the grant is the thing the invitation IS.
     status: 'paid',
     item: {

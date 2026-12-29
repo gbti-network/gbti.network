@@ -37,22 +37,19 @@ export async function getOverridesRoster(ctx) {
       `could not load ban/grandfather state from the Worker (${err?.message ?? err}). The roster is not rendered rather than shown wrong.`);
   }
   const idxParsed = yaml.load(await readText('house/members-index.yml')) || {};
-  // Best-effort: merge the live Stripe status + tier (sow-185/sow-229) and any pending KV coupon grant (sow-229)
-  // from the admin Worker endpoint. On any failure (the Worker is down, test mode, or the caller is not admin to
-  // it) the roster still renders with 'unknown' Stripe status and no tier/pending annotation — the
-  // override-derived status (the authoritative part) never depends on this call.
+  // Best-effort: every account that has signed in (so a free account is listed and named) and any grant the daily job has
+  // not copied yet, from the admin Worker endpoint. On any failure the roster still renders every member: who is one never
+  // depends on this call.
   let stripeStatuses = null;
   let stripeLogins = null; // SOW-091: the github_id -> github_login map, to name a member with no content
-  let stripeTiers = null;   // sow-229: the live Stripe tier per member
   let pendingGrants = null; // sow-229: redeemed-but-unfolded coupon grants (KV), a display annotation only
   try {
     const r = await workerGetRosterStatuses({ token, signupBase: SIGNUP_BASE, fetch });
     stripeStatuses = r?.statuses ?? null;
     stripeLogins = r?.logins ?? null;
-    stripeTiers = r?.tiers ?? null;
     pendingGrants = r?.pendingGrants ?? null;
-  } catch { stripeStatuses = null; stripeLogins = null; stripeTiers = null; pendingGrants = null; }
-  return buildRoster({ roles: rolesParsed, bans: bansParsed, grandfathered: gfParsed, membersIndex: idxParsed, stripeStatuses, stripeLogins, stripeTiers, pendingGrants });
+  } catch { stripeStatuses = null; stripeLogins = null; pendingGrants = null; }
+  return buildRoster({ roles: rolesParsed, bans: bansParsed, grandfathered: gfParsed, membersIndex: idxParsed, stripeStatuses, stripeLogins, pendingGrants });
 }
 
 
@@ -391,23 +388,6 @@ function preparedOpError(err, context, { prefix = false } = {}) {
     return new OperationError('invalid-content', message, err.details);
   }
   return new OperationError('admin-op-failed', message, err?.details);
-}
-
-
-/** SOW-119 QA: re-verify the coupon grant against the live status oracle just before the expiry popup
- *  shows. The store's couponUntil is seeded at sign-in and never re-resolved while membership stays paid,
- *  so a member who converted to a real subscription mid-grant would keep the stale date (and the nag)
- *  until a re-login. The oracle suppresses couponUntil for Stripe-paid, so one fresh read both corrects
- *  the store and answers "is the grant still the paid source?". An unreachable oracle throws WITHOUT
- *  touching the store (the popup skips that page load and retries on the next); the store is rewritten
- *  only when the oracle actually answered. */
-export async function refreshCouponUntil(ctx) {
-  const token = ctx.store?.get?.('githubToken');
-  if (!token) return { couponUntil: null };
-  const { status, couponUntil } = await fetchStripeStatus({ token, signupBase: SIGNUP_BASE, fetch: ctx.fetch ?? globalThis.fetch });
-  if (status === 'unknown') throw new OperationError('oracle-unreachable', 'the membership oracle did not answer');
-  ctx.store?.set?.({ couponUntil: couponUntil ?? null });
-  return { couponUntil: couponUntil ?? null };
 }
 
 

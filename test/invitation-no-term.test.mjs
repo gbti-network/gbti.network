@@ -74,10 +74,8 @@ test('the controls: the scan fires on each term, and only comments are spared', 
   assert.ok(offending([['probe', "href: 'https://gbti.network/' + 'a free year'"]]).length > 0);
 });
 
-test('the claim dialog terms line still fails closed when the Worker cannot read the terms', async () => {
-  const { tierLine } = await import('../src/lib/claim-core.mjs');
-  const TIERS = { member: { label: 'Network Supporter', priceAnnual: 50 } };
-  assert.equal(tierLine({ tier: 'member', freeDays: 365 }, TIERS), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
-  assert.equal(tierLine({ tier: 'member', freeDays: null }, TIERS), null);
-  assert.equal(tierLine({ tier: 'nobody', freeDays: 365 }, TIERS), null);
+test('the claim dialog says what the invitation does, and says nothing to somebody it does nothing for', async () => {
+  const { membershipLine } = await import('../src/lib/claim-core.mjs');
+  assert.equal(membershipLine({ grantsMembership: true }), 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
+  for (const v of [{ grantsMembership: false }, { grantsMembership: 'yes' }, {}, null, undefined]) assert.equal(membershipLine(v), null, JSON.stringify(v));
 });

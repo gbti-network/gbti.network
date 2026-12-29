@@ -1,5 +1,5 @@
-// Tests the signup Worker's Stripe webhook handling (SOW-002): the dedupe split (FIX 2), the first-invoice upgrade
-// and the SOW-059 conversion freeze, and the renewal no-op (FIX 3). No network, no secrets: in-memory fakes for KV
+// Tests the signup Worker's Stripe webhook handling (SOW-002): the dedupe split (FIX 2), the SOW-059 conversion
+// freeze on a first invoice, and that no payment event touches a Discord role or anybody's membership (sow-510). No network, no secrets: in-memory fakes for KV
 // and the injected Stripe / Discord clients. Split out of test/worker.test.mjs at the 900-line limit (owner,
 // 2026-09-30); the shared fixtures live in test/lib/worker-fixtures.mjs. The entrypoint's bad-signature rejection
 // stays in test/worker.test.mjs.
@@ -14,19 +14,8 @@ import { fakeKv } from './lib/worker-fixtures.mjs';
 // Webhook dedupe split (FIX 2) and renewal no-op (FIX 3)
 // ---------------------------------------------------------------------------
 
-/** Fake Discord client capturing role mutations for the webhook handler tests. */
-function fakeRoleDiscord() {
-  const calls = { addRole: [], removeRole: [] };
-  return {
-    calls,
-    async addRole(guildId, userId, roleId) {
-      calls.addRole.push({ guildId, userId, roleId });
-    },
-    async removeRole(guildId, userId, roleId) {
-      calls.removeRole.push({ guildId, userId, roleId });
-    },
-  };
-}
+/** A Discord client that fails the test if anything here touches it. */
+const noDiscord = new Proxy({}, { get: () => () => { throw new Error('a payment event must not touch Discord'); } });
 
 /** Fake Stripe client returning a fixed customer for getCustomer (the webhook reverse lookup). */
 function fakeWebhookStripe(metadata) {
@@ -36,8 +25,6 @@ function fakeWebhookStripe(metadata) {
     },
   };
 }
-
-const WEBHOOK_CONFIG = { guildId: 'guild-1', trialRoleId: 'role-trial', memberRoleId: 'role-member' };
 
 test('isDuplicateEvent only READS (does not mark); markEventSeen persists separately (FIX 2)', async () => {
   const kv = fakeKv();
@@ -52,96 +39,32 @@ test('isDuplicateEvent only READS (does not mark); markEventSeen persists separa
   assert.equal(await isDuplicateEvent({ kv, eventId: 'evt_42' }), true);
 });
 
-test('handleStripeEvent upgrades on the FIRST invoice (billing_reason subscription_create)', async () => {
-  const discord = fakeRoleDiscord();
-  const stripe = fakeWebhookStripe({ discord_user_id: 'd-1', github_id: '5' });
-  const summary = await handleStripeEvent({
-    event: {
-      type: 'invoice.payment_succeeded',
-      data: { object: { customer: 'cus_x', billing_reason: 'subscription_create' } },
-    },
-    stripe,
-    discord,
-    config: WEBHOOK_CONFIG,
-  });
-  assert.match(summary, /upgraded/);
-  assert.deepEqual(discord.calls.addRole[0], { guildId: 'guild-1', userId: 'd-1', roleId: 'role-member' });
-  assert.deepEqual(discord.calls.removeRole[0], { guildId: 'guild-1', userId: 'd-1', roleId: 'role-trial' });
-});
+const invoice = (over = {}, created = 1700) => ({ type: 'invoice.payment_succeeded', created, data: { object: { customer: 'cus_x', billing_reason: 'subscription_create', ...over } } });
+const run = (event, metadata, onConversion) => handleStripeEvent({ event, stripe: fakeWebhookStripe(metadata), discord: noDiscord, onConversion });
 
-test('SOW-059 P1c-B: handleStripeEvent fires onConversion on the FIRST invoice with paid_at as conversionAt', async () => {
-  const discord = fakeRoleDiscord();
-  const stripe = fakeWebhookStripe({ discord_user_id: 'd-1', github_id: '5', touch_session: 'x' });
+test('SOW-059 P1c-B: the FIRST invoice fires onConversion once, with paid_at as the conversion time', async () => {
   const seen = [];
-  const summary = await handleStripeEvent({
-    event: {
-      type: 'invoice.payment_succeeded', created: 1700,
-      data: { object: { customer: 'cus_x', billing_reason: 'subscription_create', status_transitions: { paid_at: 1500 } } },
-    },
-    stripe, discord, config: WEBHOOK_CONFIG,
-    onConversion: async (a) => { seen.push(a); },
-  });
-  assert.match(summary, /upgraded/);
+  const summary = await run(invoice({ status_transitions: { paid_at: 1500 } }), { discord_user_id: 'd-1', github_id: '5', touch_session: 'x' }, async (a) => { seen.push(a); });
+  assert.match(summary, /snapshot recorded/);
   assert.equal(seen.length, 1);
   assert.equal(seen[0].githubId, '5');
   assert.equal(seen[0].conversionAt, 1500 * 1000); // paid_at (ms), not event.created, not now
   assert.equal(seen[0].customer.metadata.touch_session, 'x');
-  // the role swap still happened
-  assert.equal(discord.calls.addRole.length, 1);
 });
 
-test('SOW-059 P1c-B: a throwing onConversion is fail-soft (role swap still happens, webhook does not fail)', async () => {
-  const discord = fakeRoleDiscord();
-  const stripe = fakeWebhookStripe({ discord_user_id: 'd-1', github_id: '5' });
-  const summary = await handleStripeEvent({
-    event: { type: 'invoice.payment_succeeded', created: 1700, data: { object: { customer: 'cus_x', billing_reason: 'subscription_create' } } },
-    stripe, discord, config: WEBHOOK_CONFIG,
-    onConversion: async () => { throw new Error('kv down'); },
-  });
-  assert.match(summary, /upgraded/); // did not throw; the conversion freeze never blocks the swap
-  assert.equal(discord.calls.addRole[0].roleId, 'role-member');
+test('SOW-059 P1c-B: a snapshot that cannot be written never fails the webhook', async () => {
+  assert.match(await run(invoice(), { github_id: '5' }, async () => { throw new Error('kv down'); }), /recorded/);
 });
 
-test('SOW: a GitHub-only conversion (no discord_user_id) STILL freezes the SOW-059 snapshot; no role swap', async () => {
-  const discord = fakeRoleDiscord();
-  const stripe = fakeWebhookStripe({ github_id: '5' }); // GitHub-only member: no Discord linked yet
-  let frozen = null;
-  const summary = await handleStripeEvent({
-    event: { type: 'invoice.payment_succeeded', created: 1700, data: { object: { customer: 'cus_x', billing_reason: 'subscription_create' } } },
-    stripe, discord, config: WEBHOOK_CONFIG,
-    onConversion: async ({ githubId }) => { frozen = githubId; },
-  });
-  assert.equal(frozen, '5', 'the freeze fires for a GitHub-only member -> referral attribution is NOT lost');
-  assert.equal(discord.calls.addRole.length, 0, 'no role swap without a linked Discord');
-  assert.equal(discord.calls.removeRole.length, 0);
-  assert.match(summary, /frozen/);
-});
-
-test('SOW-059 P1c-B: onConversion does NOT fire on a renewal (only the first invoice freezes)', async () => {
-  const discord = fakeRoleDiscord();
-  const stripe = fakeWebhookStripe({ discord_user_id: 'd-1', github_id: '5' });
+test('SOW-059 P1c-B: a renewal records nothing (only the first invoice does)', async () => {
   let fired = false;
-  await handleStripeEvent({
-    event: { type: 'invoice.payment_succeeded', data: { object: { customer: 'cus_x', billing_reason: 'subscription_cycle' } } },
-    stripe, discord, config: WEBHOOK_CONFIG,
-    onConversion: async () => { fired = true; },
-  });
+  assert.match(await run(invoice({ billing_reason: 'subscription_cycle' }), { discord_user_id: 'd-1', github_id: '5' }, async () => { fired = true; }), /renewal/);
   assert.equal(fired, false);
 });
 
-test('handleStripeEvent is a no-op on annual RENEWAL invoices (FIX 3)', async () => {
-  const discord = fakeRoleDiscord();
-  const stripe = fakeWebhookStripe({ discord_user_id: 'd-1', github_id: '5' });
-  const summary = await handleStripeEvent({
-    event: {
-      type: 'invoice.payment_succeeded',
-      data: { object: { customer: 'cus_x', billing_reason: 'subscription_cycle' } },
-    },
-    stripe,
-    discord,
-    config: WEBHOOK_CONFIG,
-  });
-  assert.match(summary, /renewal/);
-  assert.equal(discord.calls.addRole.length, 0, 'no role swap on renewal');
-  assert.equal(discord.calls.removeRole.length, 0, 'no role swap on renewal');
+test('sow-510: no payment event gives, takes or changes a role: not a first payment, a failure, or a subscription ending', async () => {
+  for (const type of ['invoice.payment_succeeded', 'invoice.payment_failed', 'customer.subscription.deleted', 'customer.subscription.updated', 'customer.subscription.created', 'checkout.session.completed']) {
+    const event = { ...invoice(), type };
+    assert.ok(await run(event, { discord_user_id: 'd-1', github_id: '5' }, async () => {}), type); // noDiscord throws on any touch
+  }
 });

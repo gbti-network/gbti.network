@@ -1,23 +1,22 @@
-// SOW-011: the membership-status oracle. The local client (the Chrome extension + the npm host) holds no
-// Stripe key, so it asks the Worker for the signed-in member's Stripe-derived status. We authenticate the
-// caller by their GitHub token: verify it against GitHub /user to resolve the immutable github_id, then derive
-// the status from Stripe. The client folds in the git-native overrides (staff / grandfather / ban) itself. The
-// token is used read-only to identify the caller and is never stored.
+// SOW-011: the membership-status oracle. The clients (the site, the extension, the npm host) cannot read the member list,
+// so they ask the Worker. We authenticate the caller by their GitHub token or session cookie, resolve the immutable
+// github_id, and answer with the same rule every gate uses (ban > staff > member grant). The token is used read-only to
+// identify the caller and is never stored.
+//
+// sow-510: Stripe is not asked. Nothing bought is a membership, and no end date is reported, because there is none.
 //
 // Returns { status, body } so the router can wrap it in json() with CORS headers. Pure over injected
 // fetch/clients, so it is unit-tested with fakes (no network, no secrets).
 
 import { githubFetchUser } from './oauth.mjs';
 import { resolveIdentity } from './identity.mjs'; // sow-158 Phase 1b: bearer-or-cookie identity
-import { deriveMembership } from '../../membership/derive-status.mjs'; // sow-185: { status, tier } (status == old deriveStatus)
-import { createStripeClient } from '../../clients/stripe.mjs';
-import { rolesFromParsed, roleOf, newsEditorsFromParsed, isNewsEditor, canEditNews, grandfathersFromParsed, effectiveStatus as effectiveStatusOf } from '../../membership/overrides-core.mjs';
+import { rolesFromParsed, roleOf, newsEditorsFromParsed, isNewsEditor, canEditNews, effectiveStatus as effectiveStatusOf } from '../../membership/overrides-core.mjs';
 import { OVERRIDES_KV_KEY, MAX_OVERRIDES_AGE_MS } from './membership-content.mjs';
 import { recordUsage } from './analytics.mjs'; // SOW-061: usage analytics seam
-import { readCouponGrant } from './coupons.mjs'; // SOW-119: the coupon fast-path grant
+import { readCouponGrant } from './coupons.mjs'; // a grant the daily job has not copied into the member list yet
 import { usageBucket, overridesFromMirror } from '../../membership/usage-bucket.mjs'; // SOW-061: effective tier bucket
-import { buildEnvPriceTierMap, resolveEffectiveTier, grantTier } from '../../membership/tier-gate.mjs'; // sow-185: price map + override-aware paid tier
-import { TIER, meetsTier, isTier } from '../../membership/tiers.mjs'; // sow-185: the paid-tier axis (none < member < creator)
+import { resolveEffectiveTier } from '../../membership/tier-gate.mjs'; // sow-185: the tier behind the status
+import { TIER } from '../../membership/tiers.mjs'; // sow-185: the tier axis (none < member < creator)
 import { memberFolderFor } from './member-folder.mjs'; // sow-428: the caller's GBTI name (folder), which can differ from the login
 
 // SOW-046 C: best-effort read of the caller's NEWS-CURATOR capability from the KV overrides mirror. Used ONLY to
@@ -45,7 +44,7 @@ function computeCanCurate(mirror, githubId) {
   return canEditNews(role, isNewsEditor(githubId, newsEditorsFromParsed(mirror.roles)));
 }
 
-export async function membershipStatus(request, env, { fetchImpl = globalThis.fetch, makeStripe = createStripeClient, fetchUser = githubFetchUser, verifyCookie, now = new Date(), folderFor = memberFolderFor } = {}) {
+export async function membershipStatus(request, env, { fetchImpl = globalThis.fetch, fetchUser = githubFetchUser, verifyCookie, now = new Date(), folderFor = memberFolderFor } = {}) {
   // SOW-061: a status check with no resolvable identity is an 'anonymous' usage event, recorded before the 401.
   const anon = () => recordUsage(env, { tier: 'anonymous', event: 'status_check', request });
   // sow-158 Phase 1b: the oracle also accepts the website session cookie (allowCookie). It is a GET, so there is
@@ -55,76 +54,25 @@ export async function membershipStatus(request, env, { fetchImpl = globalThis.fe
   const githubId = String(id.githubId);
   const login = id.login;
 
-  if (!env?.STRIPE_SECRET_KEY) return { status: 500, body: { error: 'misconfigured', message: 'Stripe is not configured' } };
-  const stripe = makeStripe({ apiKey: env.STRIPE_SECRET_KEY, fetch: fetchImpl });
-
-  // deriveMembership fails closed to { status: 'none', tier: 'none' } on any lookup error, so a Stripe outage
-  // never default-opens. `derivedStatus` is IDENTICAL to the old deriveStatus (every existing line is unchanged);
-  // sow-185 additionally reads `stripeTier` (the paid tier from the subscription's price via the env price map,
-  // which is INERT / all-creator until the owner maps the $5 member price). derivedStatus stays the PRE-coupon
-  // value, used below for the tier's effective-source computation.
-  const { status: derivedStatus, tier: stripeTier } = await deriveMembership(githubId, stripe, { priceTierMap: buildEnvPriceTierMap(env), now });
-  let status = derivedStatus;
-  const stripePaid = derivedStatus === 'paid';
-  // SOW-119: the coupon fast-path. A fresh redemption reports as paid so the client unlocks immediately
-  // (the durable git grant lands at the next reconcile). The client still folds its own overrides on top,
-  // so a ban keeps outranking this exactly as it outranks a real subscription.
-  let couponUntil = null;
-  let couponTier = null; // sow-142: the tier the coupon confers, honored below instead of assuming creator
-  if (!stripePaid) {
-    const grant = await readCouponGrant(env.SIGNUP_KV, githubId, now);
-    if (grant) { status = 'paid'; couponUntil = grant.until ?? null; couponTier = grant.tier ?? null; }
-  }
   const mirror = await readFreshMirror(env, now); // one read, reused for the curator hint + the analytics bucket
-  // SOW-119 QA: the grant end date also resolves from the folded-in git grant (the mirror grandfather entry
-  // with a coupon: reason), covering a lost/expired KV record. Suppressed when Stripe itself is paid, so the
-  // countdown only reaches members whose paid status IS the coupon grant.
-  if (!stripePaid && !couponUntil) {
-    const entry = mirror?.grandfathered && typeof mirror.grandfathered === 'object'
-      ? grandfathersFromParsed(mirror.grandfathered).get(githubId)
-      : null;
-    if (entry?.until && String(entry.reason ?? '').startsWith('coupon:')) {
-      const until = new Date(entry.until);
-      if (!Number.isNaN(until.getTime()) && now.getTime() < until.getTime()) { couponUntil = until.toISOString(); couponTier = entry.tier ?? null; }
-    }
-  }
-  const canCurate = computeCanCurate(mirror, githubId); // SOW-046 C: UI hint only; the Worker re-checks on publish
-  // SOW-061 + sow-158: compute the EFFECTIVE tier (ban > staff > grandfather > Stripe) ONCE, reused for the
-  // analytics cohort AND the response. The STATIC SITE cannot read the overrides mirror, so it cannot fold staff/
-  // grandfather itself (the extension/npm hosts do); returning effectiveStatus + role lets the site label + gate
-  // (e.g. show Admin tools to a superadmin, show "Paid member" for staff) correctly. `status` stays Stripe-derived
-  // so the extension/npm keep folding their own local overrides — this is purely additive.
   const overrides = overridesFromMirror(mirror);
-  const effectiveStatus = usageBucket(status, { githubId, overrides, now });
+  // Read only when it can matter: a member on the list, or a banned account, is decided without it.
+  const listed = overrides ? effectiveStatusOf(githubId, null, overrides, now) : null;
+  const grant = listed && listed.status !== 'none' ? null : await readCouponGrant(env.SIGNUP_KV, githubId, now);
+  const canCurate = computeCanCurate(mirror, githubId); // SOW-046 C: UI hint only; the Worker re-checks on publish
+  // The one answer, reused for the analytics cohort and the response. 'unknown' when the member list cannot be read and
+  // the account holds no grant of its own: "could not look", which no client may read as "not a member".
+  const effectiveStatus = usageBucket({ githubId, grant, overrides, now });
   const role = roleOf(githubId, overrides?.roles ?? new Map());
-  // sow-185: resolve the paid TIER (none|member|creator) with the SAME rules the gate's authorizeCreator uses
-  // (membership-content resolveEffective), so the client never shows a creator perk the server denies. This is
-  // the BILLING axis, NOT the SOW-061 usageBucket above (which reuses the word "tier" for the analytics cohort).
-  // Fail closed to none: an unresolvable source resolves to none, and NO fresh mirror -> none (the gate DENIES
-  // creator on a stale/absent mirror, so the UI must not offer it either). effectiveStatusOf uses the PRE-coupon
-  // derivedStatus for the source, exactly as resolveEffective does.
-  let paidTier = TIER.none;
-  if (overrides) {
-    const eff = effectiveStatusOf(githubId, derivedStatus, overrides, now); // { status, source }
-    const gfGrant = overrides.grandfathers.get(String(githubId));
-    paidTier = resolveEffectiveTier({ source: eff.source, status: eff.status, stripeTier, grant: gfGrant });
-    // A fresh coupon grants the tier its campaign confers, and MEMBER for a tierless grant. OWNER RULING
-    // 2026-08-24: "coupons ... should only offer membership rather than creator". Guarded exactly as
-    // resolveEffective: only when the pre-coupon effective status is neither paid (nothing to add) nor banned
-    // (a ban outranks a coupon), and never a downgrade (the meetsTier guard keeps a higher existing tier, so a
-    // superadmin or a hand-set creator grandfather is not demoted by holding a member-tier coupon).
-    //
-    // grantTier() rather than a hand-rolled ternary, so this ORACLE and the membership-content GATE read the
-    // same default from one place. They disagreed silently before, and this is the surface the UI renders from.
-    const couponPaidTier = grantTier({ tier: couponTier });
-    if (couponUntil && eff.status !== 'paid' && eff.status !== 'banned' && !meetsTier(paidTier, couponPaidTier)) {
-      paidTier = couponPaidTier;
-    }
-  }
+  // The tier fails closed to none, and NO fresh mirror -> none: the gate denies on a stale or absent mirror, so the page
+  // must not offer what the gate would refuse.
+  const eff = overrides ? effectiveStatusOf(githubId, grant, overrides, now) : null;
+  const paidTier = eff ? resolveEffectiveTier({ source: eff.source, grant: grant ?? overrides.grandfathers.get(githubId) }) : TIER.none;
   recordUsage(env, { tier: effectiveStatus, event: 'status_check', request });
   // sow-428: `folder` is the caller's GBTI name, members/<folder>/, from the members index. It is what every client
   // uses as "my folder" (paths, own-content lists, self checks); `login` stays the GitHub login. For a member whose
   // name was never changed by hand the two agree, and an index outage falls back to the lowercased login.
   const folder = await folderFor(env, githubId, login, { fetchImpl });
-  return { status: 200, body: { ok: true, github_id: githubId, login: login || null, folder, status, effectiveStatus, role, canCurate, couponUntil, paidTier } };
+  // `status` was the Stripe half of the answer. It repeats effectiveStatus now, for clients that still read it.
+  return { status: 200, body: { ok: true, github_id: githubId, login: login || null, folder, status: effectiveStatus, effectiveStatus, role, canCurate, paidTier } };
 }

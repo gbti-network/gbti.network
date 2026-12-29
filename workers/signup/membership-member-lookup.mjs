@@ -261,12 +261,15 @@ async function assembleRecord(githubId, ctx) {
     const customer = await readCustomer(kv, stripe, githubId);
     return customer ? summarizeCustomer(customer, deriveMembershipFromCustomer(customer, { priceTierMap: buildEnvPriceTierMap(env), now })) : null;
   });
-  const stripeStatus = account.ok ? { status: account.data?.stripeStatus ?? 'none' } : null;
   const username = await part(async () => (await ctx.membersIndex()).get(githubId) ?? null);
 
   const sections = {
     account,
-    standing: await part(async () => summarizeStanding(await ctx.mirror(), githubId, stripeStatus, now)),
+    // The account's own grant only decides when the list says nothing, so its read failing hides the standing only then.
+    standing: await part(async () => {
+      const listed = summarizeStanding(await ctx.mirror(), githubId, null, now);
+      return listed.effectiveStatus === 'none' ? summarizeStanding(await ctx.mirror(), githubId, await kvJson(kv, couponGrantKey(githubId)), now) : listed;
+    }),
     username,
     application: await section(async () => summarizeApplication(await kvJson(kv, applicationKey(githubId)))),
     coupons: await part(async () => summarizeCoupons(

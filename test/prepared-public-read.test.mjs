@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { inviteListingRead, inviteListingImage, inactiveResponse, LISTING_READ_LIMIT, LISTING_IMAGE_LIMIT } from '../workers/signup/prepared-claim-read.mjs';
+import { inviteStateRead, INVITE_STATE_LIMIT, inviteListingRead, inviteListingImage, inactiveResponse, LISTING_READ_LIMIT, LISTING_IMAGE_LIMIT } from '../workers/signup/prepared-claim-read.mjs';
 import { newInvite, inviteKey } from '../membership/invites.mjs';
 import { newListing, validatePreparedDraft } from '../membership/prepared-listings.mjs';
 
@@ -71,7 +71,7 @@ const read = (kv, code, ip) => inviteListingRead(readReq(code, ip), {}, { kv, no
 
 const INACTIVE = JSON.stringify(inactiveResponse().body);
 
-test('a readable code shows the project and the invitation, and the tier and length of a RETIRED campaign', async () => {
+test('a readable code shows the project and the invitation, and says it makes a member', async () => {
   const kv = seeded();
   const r = await read(kv, CODE.toLowerCase());
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -81,8 +81,8 @@ test('a readable code shows the project and the invitation, and the tier and len
   assert.equal(v.message, 'Hi Sam,\n\nWe wrote this up for you.');
   assert.equal(v.preparedByLogin, 'atwellpub');
   assert.deepEqual(v.images, ['icon.png', 'cover.webp', 'shot-1.png']);
-  assert.equal(v.tier, 'member', 'terms come from the campaign without its active gate (trap 6)');
-  assert.equal(v.freeDays, 365);
+  assert.equal(v.grantsMembership, true, 'whatever has happened to its campaign (trap 6)');
+  assert.ok(!('tier' in v) && !('freeDays' in v), 'no tier and no length is sent');
 });
 
 test('the answer never carries the administration note, a code or an account number; a tie shows only as its login', async () => {
@@ -156,12 +156,11 @@ test('a limiter that throws refuses rather than letting the read through', async
   assert.equal(r.status, 429);
 });
 
-test('a stale campaign registry leaves the tier and length null rather than guessing', async () => {
+test('a campaign registry too old to read changes nothing on the page', async () => {
   const kv = seeded(records(), { 'coupons:config': JSON.stringify({ ...COUPONS, generatedAt: '2026-01-01T00:00:00.000Z' }) });
   const r = await read(kv, CODE);
   assert.equal(r.status, 200);
-  assert.equal(r.body.listing.tier, null);
-  assert.equal(r.body.listing.freeDays, null);
+  assert.equal(r.body.listing.grantsMembership, true);
 });
 
 test('no edge store is a 503, never a throw', async () => {
@@ -204,4 +203,41 @@ test('the image read has its own, wider limit under its own prefix', async () =>
   assert.ok(kv.store.has(`rl:listing-img:${ip}`));
   assert.equal(kv.store.has(`rl:listing-read:${ip}`), false, 'the two limits do not share a counter');
   assert.equal((await inviteListingImage(imgReq(CODE, 'icon.png', ''), {}, { kv, now: NOW })).status, 429, 'no IP, no image');
+});
+
+// ---- sow-510: GET /invite/state, what an invitation page asks before it offers a sign-in ---------------------------
+
+const stateReq = (code, ip = freshIp()) => new Request(`https://x/invite/state?code=${encodeURIComponent(code)}`, { headers: ip ? { 'CF-Connecting-IP': ip } : {} });
+const ask = async (kv, code, ip) => inviteStateRead(stateReq(code, ip), {}, { kv, now: NOW });
+
+test('invite state: open for a personal invitation nobody has used, closed for everything else, and one bit either way', async () => {
+  const at = NOW.toISOString();
+  const open = await ask(seeded(records({ listing: null, invite: { listingId: null } })), CODE.toLowerCase());
+  assert.deepEqual([open.status, open.body], [200, { ok: true, open: true }], 'no campaign, no note, no name');
+  assert.equal((await ask(seeded(), CODE)).body.open, true, 'a prepared project\'s invitation too');
+  const closed = [
+    ['a shared campaign code that is on', seeded({}, { 'coupons:config': JSON.stringify({ ...COUPONS, coupons: [{ code: 'CODEABLEYEAR', active: true, tier: 'member' }] }) }), 'CODEABLEYEAR'],
+    ['unknown', seeded(), 'NOSUCHCODE99'], ['malformed', seeded(), 'x!'], ['empty', seeded(), ''],
+    ['used', seeded(records({ invite: { redeemedAt: at, redeemedBy: BOUND } })), CODE],
+    ['revoked', seeded(records({ invite: { revokedAt: at } })), CODE],
+    ['claimed', seeded(records({ invite: { claimedAt: at, claimedBy: BOUND } })), CODE],
+    ['expired', seeded(records({ invite: { expiresAt: '2026-01-01T00:00:00.000Z' } })), CODE],
+  ];
+  for (const [why, kv, code] of closed) {
+    const r = await ask(kv, code);
+    assert.deepEqual([r.status, r.body], [200, { ok: true, open: false }], why);
+  }
+});
+
+test('invite state: a limit or an outage is an error, never "closed", and a guess is limited like a real code', async () => {
+  const kv = seeded();
+  const ip = '198.51.100.9';
+  for (let i = 0; i < INVITE_STATE_LIMIT.limit; i += 1) assert.equal((await ask(kv, 'NOSUCHCODE99', ip)).status, 200);
+  const over = await ask(kv, CODE, ip);
+  assert.equal(over.status, 429);
+  assert.ok(!('open' in over.body));
+  assert.equal((await inviteStateRead(stateReq(CODE), {}, { kv: null, now: NOW })).status, 503);
+  const down = await inviteStateRead(stateReq(CODE), {}, { kv: { get: async () => { throw new Error('kv down'); } }, now: NOW, limiter: async () => ({ allowed: true }) });
+  assert.equal(down.status, 503);
+  assert.ok(!('open' in down.body));
 });

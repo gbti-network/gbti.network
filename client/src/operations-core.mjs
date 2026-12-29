@@ -78,7 +78,6 @@ export function getStatus(ctx) {
     repoPath: ctx.store?.get('repoPath') ?? null,
     mcpEnabled: ctx.store?.get('mcpEnabled') ?? null,
     membership,
-    couponUntil: ctx.store?.get('couponUntil') ?? null, // SOW-119 QA: the coupon-grant end date (the expiry countdown)
     paidTier: ctx.store?.get('paidTier') ?? 'none', // sow-185: the resolved paid TIER (presentation-only; authorizeCreator is the real gate)
     canPublish: canPublish(membership),
     canStageDrafts: canStageDrafts(membership), // SOW-082: Save-draft is trial+paid (broader than canPublish)

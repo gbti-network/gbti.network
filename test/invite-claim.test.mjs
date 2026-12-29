@@ -5,8 +5,7 @@
 //      page-driven check can see that, because the broken campaign appears on no page.
 //   2. WHETHER IT OPENS AT ALL. The destination is a published article with ordinary readers. If a missing or
 //      malformed coupon ever read as present, every reader of that article would meet a popup.
-//   3. WHAT IT PROMISES. The terms line comes from the tier registry, and the copy here must not restate it.
-//      This is the defect sow-243 found shipped: five true-sounding sentences naming no tier and no price.
+//   3. WHAT IT PROMISES. No length and no price (owner, 2026-12-17), and nothing at all once the link has closed.
 //   4. THE LINK SHAPE. A fragment placed before the query makes the coupon part of the fragment, so the page
 //      never sees it and the link quietly stops being an invitation while still looking like one.
 import test from 'node:test';
@@ -16,9 +15,10 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import {
   INVITE_CLAIM_COPY, campaignForPath, couponFromSearch, inviteDestinationUrl, normalizeInvitePath,
+  inviteState, CLOSED_INVITE,
 } from '../src/lib/invite-claim-core.mjs';
 import { DESTINATION_BY_CAMPAIGN, landerFor, destinationFor, LANDER_BY_CAMPAIGN } from '../membership/invites.mjs';
-import { tierLine, buildClaimSigninUrl } from '../src/lib/claim-core.mjs';
+import { buildClaimSigninUrl } from '../src/lib/claim-core.mjs';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const loadYaml = (p) => yaml.load(fs.readFileSync(path.join(ROOT, p), 'utf8'));
@@ -85,28 +85,43 @@ test('campaignForPath hands the page its copy, and the copy states no price and 
   for (const field of ['kicker', 'heading', 'message', 'stripNote', 'openLabel', 'signinLabel', 'laterLabel']) {
     assert.ok(typeof c[field] === 'string' && c[field].trim(), `${field} must be non-empty copy`);
   }
-  // sow-243: the terms belong to tierLine() over the registry. A page that writes its own price keeps stating
-  // it after the registry changes, and that is the defect that shipped on a lander.
   const prose = [c.kicker, c.heading, c.message, c.stripNote, c.openLabel, c.signinLabel, c.laterLabel].join(' ');
-  assert.doesNotMatch(prose, /\$\d/, 'no price in the dialog copy; the price comes from house/membership-tiers.yml');
+  assert.doesNotMatch(prose, /\$\d/, 'no price in the dialog copy');
   assert.doesNotMatch(prose, /Network Supporter|Curator|Content Creator/, 'no tier name in the dialog copy');
   // Writing conventions: no em or en dashes, no contractions, in anything a reader sees.
   assert.doesNotMatch(prose, /[—–]/, 'no em or en dashes in user-facing copy');
   assert.doesNotMatch(prose, /\b\w+'(s|t|re|ll|ve|d|m)\b/i, 'no contractions in user-facing copy');
 });
 
-test('the terms line is the registry one, and it names the tier the campaign grants', () => {
-  const tiers = (loadYaml('house/membership-tiers.yml')?.tiers ?? []);
-  const member = tiers.find((t) => t.key === 'member');
-  assert.ok(member, 'the member tier must exist in the registry');
-  const copy = INVITE_CLAIM_COPY.YOUTUBE2026;
-  const line = tierLine({ tier: copy.tier, freeDays: copy.freeDays }, { member: { label: member.label, priceAnnual: member.priceAnnual } });
-  assert.ok(line, 'the terms line must resolve for the campaign the dialog ships');
-  // Owner, 2026-12-17: the line names no tier, length or price; it only has to resolve (and fail closed below).
-  assert.equal(line, 'The invitation makes this account a member of the network. No card is needed, and nothing is billed.');
-  // And it fails CLOSED: an unresolvable tier shows nothing rather than a half-built offer.
-  assert.equal(tierLine({ tier: 'wizard', freeDays: 365 }, {}), null);
-  assert.equal(tierLine({ tier: copy.tier, freeDays: null }, { member: { label: member.label, priceAnnual: 50 } }), null);
+test('sow-510: the page asks whether a link is still open, and treats no answer as no answer', async () => {
+  const asked = [];
+  const ask = (reply, code = 'abc123') => inviteState({ signupBase: 'https://signup.test/', code, fetchImpl: async (u) => { asked.push(String(u)); return reply(); } });
+  const json = (body, ok = true) => () => ({ ok, json: async () => body });
+  assert.equal(await ask(json({ ok: true, open: true })), 'open');
+  assert.equal(await ask(json({ ok: true, open: false })), 'closed');
+  assert.deepEqual(asked, ['https://signup.test/invite/state?code=ABC123', 'https://signup.test/invite/state?code=ABC123']);
+  // Saying "closed" to somebody whose invitation is good would turn them away for nothing.
+  for (const [why, reply] of [['a limit', json({ ok: false, error: 'rate_limited' }, false)], ['an odd body', json({ ok: true })], ['not JSON', () => ({ ok: true, json: async () => { throw new Error('html'); } })], ['no network', () => { throw new Error('down'); }]]) {
+    assert.equal(await ask(reply), 'unknown', why);
+  }
+  asked.length = 0;
+  assert.equal(await ask(json({ ok: true, open: true }), 'has-a-dash'), 'closed', 'not a code at all');
+  assert.deepEqual(asked, [], 'and nothing was asked about it');
+});
+
+test('the closed wording says what to do, and is the same on both kinds of page', () => {
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const prose = Object.values(CLOSED_INVITE).join(' ');
+  assert.match(prose, /Reply to the person who sent it and ask for a new one/);
+  assert.match(prose, /submit it yourself/);
+  assert.doesNotMatch(prose, /[—–]|\b\w+'(s|t|re|ll|ve|d|m)\b/i);
+  for (const p of ['src/components/invite/InviteLander.astro', 'src/components/invite/InviteClaim.astro']) {
+    const src = read(p);
+    for (const k of ['heading', 'message', 'maker']) assert.ok(src.includes(`CLOSED_INVITE.${k}`), `${p} shows ${k}`);
+    assert.match(src, /href="\/submit-project\/"/, `${p} offers the form`);
+  }
+  // Nobody is offered the sign-in before the answer is in.
+  assert.match(read('src/lib/invite-claim.ts'), /void inviteState\(\{ signupBase, code: coupon \}\)\.then\(\(state\) => \{[\s\S]*?openDialog\(\);\n  \}\);/);
 });
 
 test('couponFromSearch admits a usable code and NOTHING else, because a false positive pops at every reader', () => {

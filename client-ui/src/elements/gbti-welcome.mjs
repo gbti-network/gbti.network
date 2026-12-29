@@ -159,12 +159,10 @@ class GbtiWelcome extends GbtiElement {
     try {
       s = await this.client?.status?.();
       this._membership = s?.membership ?? 'unknown';
-      this._couponUntil = s?.couponUntil ?? null; // SOW-119 QA: a live coupon grant reframes the paid banner
       this._own = lc(s?.identity?.username || s?.identity?.login);
       this._login = s?.identity?.username || s?.identity?.login || ''; // sow-343: a new profile's display name. sow-428: the GBTI name first, never an off-brand login
     } catch {
       this._membership = 'unknown';
-      this._couponUntil = null;
       this._own = '';
     }
     // sow-357: which steps this account is offered, decided as soon as the membership is known and before
@@ -418,8 +416,8 @@ class GbtiWelcome extends GbtiElement {
 
   render() {
     if (!this._loaded) { this.set(this.css(CSS) + `<div class="splashwrap"><p class="loading">Setting up your welcome...</p></div>`); return; }
-    const ph = phaseLabel(this._membership, { couponUntil: this._couponUntil });
-    const phase = ph.phase === 'coupon' || ph.phase === 'paid' ? 'Member' : '';
+    const ph = phaseLabel(this._membership);
+    const phase = ph.phase === 'paid' ? 'Member' : '';
     this._step = Math.min(Math.max(this._step, 0), this._steps.length - 1);
     const step = this._steps[this._step].key;
     const heading = this._headingText();

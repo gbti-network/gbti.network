@@ -230,7 +230,7 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
     submission = s.rec;
   }
 
-  // The campaign: chosen at creation, where it must be redeemable right now (as a plain invite's must be); fixed
+  // The campaign: chosen at creation, where it must be active right now (as a plain invite's must be); fixed
   // afterwards, because the invitation already out names it. Changing it is Revoke, then Send again.
   let campaign = current?.campaign ?? null;
   let config = null;
@@ -238,7 +238,7 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
     config = await readCouponsConfig(kv, now);
     if (!config) return unavailable('The campaign registry is not readable right now. Try again shortly.');
     campaign = normalizeCouponCode(body?.campaign);
-    if (!couponByCode(config, campaign, now)) return bad(400, 'unknown_campaign', 'Choose an active campaign for the free year.');
+    if (!couponByCode(config, campaign, now)) return bad(400, 'unknown_campaign', 'Choose an active campaign.');
   } else if (!blank(body?.campaign) && normalizeCouponCode(body.campaign) !== current.campaign) {
     return bad(409, 'campaign_locked', 'The campaign cannot change while this invitation is out. Revoke it, then send it again with the new campaign.');
   }
@@ -311,8 +311,8 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
     if (house) return house;
   }
 
-  // sow-480: is the account this invitation is tied to ALREADY a member? Then it grants no year, and the claim page
-  // must not say it does. Asked last, so only a save that is going ahead costs the Stripe read. A check that could
+  // sow-480: is the account this invitation is tied to ALREADY a member? Then it makes nobody a member, and the claim
+  // page must not say it does. Asked last, so only a save that is going ahead costs the reads. A check that could
   // not be made (null) keeps whatever an edit already knew about the same tie; a new or removed tie starts again.
   const tiedTo = bind.binding === undefined ? (current?.boundGithubId ?? null) : (bind.binding?.boundGithubId ?? null);
   let recipientMember = null;
@@ -457,8 +457,8 @@ async function loadForOp(kv, body) {
 
 /**
  * `{ op: 'revoke', id }`. The invitation is revoked FIRST, so a failure between the two writes leaves a dead link
- * rather than a free year anybody holding the link could still redeem; the listing is then marked revoked, which
- * is what the public read and the claim check. A redeemed invite cannot be revoked (its year is already live) and is
+ * rather than one that would still make a member of anybody holding it; the listing is then marked revoked, which
+ * is what the public read and the claim check. A redeemed invite cannot be revoked (somebody is a member through it) and is
  * left as it is: the revoked listing alone stops the claim.
  */
 async function revokeListingOp(body, { kv, auth, now }) {
@@ -527,7 +527,7 @@ async function resendListingOp(body, { kv, auth, now, rand, io }) {
   const config = await readCouponsConfig(kv, now);
   if (!config) return unavailable('The campaign registry is not readable right now. Try again shortly.');
   const campaign = blank(body?.campaign) ? rec.campaign : normalizeCouponCode(body.campaign);
-  if (!couponByCode(config, campaign, now)) return bad(400, 'unknown_campaign', 'Choose an active campaign for the free year.');
+  if (!couponByCode(config, campaign, now)) return bad(400, 'unknown_campaign', 'Choose an active campaign.');
 
   const old = await readInvite(kv, rec.code);
   if (old && inviteState(old, now) === INVITE_STATE.issued) {
@@ -561,7 +561,7 @@ const publishingRefusal = () => bad(409, 'publishing', 'A claim for this listing
 
 /**
  * `{ op: 'delete', id }`. Removes the listing and its images, revoking its invitation first (an issued invite whose
- * listing is gone would still grant a free year to anybody holding the link). Refused while a claim is being
+ * listing is gone would still make a member of anybody holding the link). Refused while a claim is being
  * published. Images go before the record, so a failed image delete leaves the record for the retry to finish.
  */
 async function deleteListingOp(body, { kv, auth, now }) {

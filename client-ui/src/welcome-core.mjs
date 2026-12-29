@@ -4,29 +4,13 @@
 import { buildSocialUrl } from './social-icons.mjs'; // sow-346: a saved handle must be a link the profile can show
 
 /** Map the effective membership status to the welcome-banner phase. NEVER throws (unknown -> neutral).
- *  SOW-119 QA (2026-07-21): a coupon member's oracle status is 'paid' (publishing is unlocked), but the
- *  welcome banner must not claim they PAID. When couponUntil marks a live coupon grant, the phase says the
- *  free period plainly and names its end date. An absent, expired, or malformed couponUntil falls through
- *  to the plain paid banner (the oracle only emits couponUntil when the coupon IS the paid source). */
-export function phaseLabel(membership, { couponUntil = null, now = Date.now() } = {}) {
-  if (membership === 'paid' && couponUntil) {
-    const until = new Date(couponUntil);
-    if (!Number.isNaN(until.getTime()) && until.getTime() > now) {
-      const end = until.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-      return {
-        phase: 'coupon',
-        title: 'You are a member',
-        body: `Your access is open through ${end}: your profile, posts, projects, and prompts publish under your name. No card is on file and nothing bills automatically.`,
-        upgrade: false,
-        until: until.toISOString(),
-      };
-    }
-  }
+ *  sow-510: a member is a member; no phase names an end date, because there is none. */
+export function phaseLabel(membership) {
   switch (membership) {
     case 'paid':
       return { phase: 'paid', title: 'You are a member', body: 'Your profile, posts, projects, and prompts publish under your name. Welcome to the network.', upgrade: false };
-    case 'trialing':
-      return { phase: 'trial', title: 'Welcome to GBTI Network', body: 'Explore the community and save drafts privately. Publishing is for members of the network.', upgrade: false };
+    case 'none':
+      return { phase: 'free', title: 'Welcome to GBTI Network', body: 'Explore the community and save drafts privately. Publishing is for members of the network.', upgrade: false };
     default:
       // unknown / unreachable oracle, or a status that should not reach this view: a neutral welcome, no claim.
       return { phase: 'neutral', title: 'Welcome to GBTI Network', body: 'You are set up to author and publish through the co-op.', upgrade: false };

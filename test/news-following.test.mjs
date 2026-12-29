@@ -30,27 +30,25 @@ test('a free, banned or signed-out caller is refused and nothing is read', async
   }
 });
 
-// Through the REAL gate (no injected authorize): a fake Stripe and a fresh overrides mirror, the same fixtures the
-// membership-content tests use. This is the behaviour the owner asked for, "not available for the free tier users".
+// Through the REAL gate (no injected authorize): a fresh member list in a fake KV, as the
+// membership-content tests use. No Stripe: nothing bought is a membership. This is the behaviour the owner asked for, "not available for the free tier users".
 const freshMirror = (over = {}) => ({ generatedAt: new Date().toISOString(), roles: {}, bans: over.bans ?? { bans: [] }, grandfathered: over.grandfathered ?? { grandfathered: [] } });
 const realKv = (mirror, prefs) => ({ get: async (k) => (k === OVERRIDES_KV_KEY ? mirror : k === 'prefs:1' ? prefs : null) });
-const gateDeps = (customer) => ({ fetchUser: async () => ({ githubId: '1', githubLogin: 'u1' }), makeStripe: () => ({ findCustomerByGithubId: async () => customer }) });
-const PAID_CUSTOMER = { id: 'c', metadata: { github_id: '1' }, subscriptions: { data: [{ status: 'active', created: 1 }] } };
-const FREE_CUSTOMER = { id: 'c', metadata: { github_id: '1' }, subscriptions: { data: [] } };
+const gateDeps = { fetchUser: async () => ({ githubId: '1', githubLogin: 'u1' }) };
+const MEMBER = { grandfathered: { grandfathered: [{ github_id: '1' }] } };
 
-test('through the real gate: a free account is refused, a paying one is served, a banned one is refused', async () => {
+test('through the real gate: a free account is refused, a member is served, a banned one is refused', async () => {
   const prefs = { followedChannels: ['techcrunch'] };
-  const env = (mirror = freshMirror()) => ({ ...ENV, STRIPE_SECRET_KEY: 'rk_test', SIGNUP_KV: realKv(mirror, prefs) });
-  const run = (e, customer) => membershipNewsFollowing(req(), e, {
-    ...gateDeps(customer), queryItems: store([story('a', 'techcrunch', 1)]), sourceList: names, now: () => NOW,
+  const env = (mirror = freshMirror()) => ({ ...ENV, SIGNUP_KV: realKv(mirror, prefs) });
+  const run = (e) => membershipNewsFollowing(req(), e, {
+    ...gateDeps, queryItems: store([story('a', 'techcrunch', 1)]), sourceList: names, now: () => NOW,
   });
-  assert.equal((await run(env(), FREE_CUSTOMER)).status, 403, 'free tier');
-  assert.equal((await run(env(), null)).status, 403, 'no Stripe customer at all');
-  const ok = await run(env(), PAID_CUSTOMER);
+  assert.equal((await run(env())).status, 403, 'free account');
+  const ok = await run(env(freshMirror(MEMBER)));
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.body.items.map((i) => i.guid), ['a']);
-  assert.equal((await run(env(freshMirror({ bans: { bans: [{ github_id: '1' }] } })), PAID_CUSTOMER)).status, 403, 'banned');
-  assert.equal((await run(env(null), PAID_CUSTOMER)).status, 403, 'no overrides mirror fails closed');
+  assert.equal((await run(env(freshMirror({ ...MEMBER, bans: { bans: [{ github_id: '1' }] } })))).status, 403, 'banned');
+  assert.equal((await run(env(null))).status, 403, 'no overrides mirror fails closed');
 });
 
 test('a paying member gets only their followed sources, newest first, named, in ms', async () => {

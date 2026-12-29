@@ -34,8 +34,8 @@ SITE_BASE_URL = "https://gbti.network"   # the apex website; post-signup/checkou
 # unset, but mail-subscribe.mjs does NOT: with MAIL_FROM missing, a subscriber is written as pending and the
 # confirmation email never goes out, so the opt-in silently never completes.
 MAIL_FROM = "GBTI Network <noreply@gbti.network>"
-# sow-279: COUPON_ALERT_EMAIL is the owner recipient for the coupon-redemption notice, the abuse control for
-# the UNCAPPED free-year codes (owner ruling 2026-08-11). SET IN [env.production.vars] BELOW as a plain var,
+# sow-279: COUPON_ALERT_EMAIL is the owner recipient for the notice each accepted invitation sends (one new
+# member, for life). SET IN [env.production.vars] BELOW as a plain var,
 # owner-chosen 2026-08-26. The earlier note here said not to commit a value "to avoid publishing an address";
 # that reasoning does not apply to this one, because opportunities@gbti.network is ALREADY committed in ten
 # files at origin/main including house/coupons.yml, so a var publishes nothing new. A var is also REVIEWABLE
@@ -267,8 +267,8 @@ MAIL_MAX_PER_TICK = "10"
 # ADMIN_ALERT_EMAIL (optional): recipient for the new-subscriber notice and the weekly post-send stats email. Left
 # UNSET so both fall back to COUPON_ALERT_EMAIL below (opportunities@gbti.network, owner-chosen 2026-08-26). Set a
 # distinct address here to split admin notices off the coupon inbox.
-# sow-279 ARMED 2026-08-26 (owner-chosen recipient). The coupon-redemption abuse alarm for the three
-# uncapped free-year codes. Plain var, not a secret: the address is already public and this way it can be read
+# sow-279 ARMED 2026-08-26 (owner-chosen recipient). The notice each accepted invitation sends.
+# Plain var, not a secret: the address is already public and this way it can be read
 # back and proven to point somewhere. Fail-soft, so a bad value degrades to no alert rather than a failed signup.
 COUPON_ALERT_EMAIL = "opportunities@gbti.network"
 CORS_ALLOWED_ORIGINS = "https://gbti.network,https://preview.gbti.network"   # sow-158 Phase 1b: credentialed-CORS + CSRF Origin allow-list (never a wildcard). sow-295 (owner decision 2026-09-14): + the preview address, a gbti.network subdomain, so the SameSite=Lax session cookie and the Domain=gbti.network csrf cookie both reach it. A pages.dev preview is a different site and stays refused. test/cors-production-origins.test.mjs pins the exact pair.

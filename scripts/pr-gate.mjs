@@ -4,15 +4,14 @@
 // Runs from a `pull_request_target` workflow on the BASE branch (see
 // .github/workflows/pr-membership-gate.yml). It reads ONLY PR metadata (author github_id,
 // changed file paths via the GitHub API) and NEVER checks out or executes the PR's code. That
-// one rule is the whole security model: violating it would leak the Stripe and GitHub secrets
-// this script holds. See .data/specs/roles-and-capabilities.md "The one rule that must never
+// one rule is the whole security model: violating it would leak the GitHub
+// and KV secrets this script holds. See .data/specs/roles-and-capabilities.md "The one rule that must never
 // be broken".
 //
 // Flow per PR:
-//   1. Resolve the author github_id -> effective membership status (Stripe + git-native
-//      overrides: ban > grandfather > stripe; the staff tier of the full ban > staff >
-//      grandfather > stripe precedence is applied in step 2 by role, not here). Fail closed:
-//      any lookup error is NOT paid.
+//   1. Resolve the author github_id -> effective membership status from the member list in KV
+//      (ban > member grant; staff is applied in step 2 by role, not here). No payment record is read
+//      (sow-510). Fail closed: a list that cannot be read throws, and the check goes red.
 //   2. Classify the changed paths against the author's role and owned folder, then apply the
 //      shared decide() merge rules (the SAME module the SOW-003 scoping CI imports, so the two
 //      can never diverge).
@@ -24,16 +23,14 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-import { deriveMembership } from '../membership/derive-status.mjs';
 import { loadOverrides, roleOf, effectiveStatus } from '../membership/overrides.mjs';
 // sow-213: the overrides source resolver + the fail-closed KV read (bans/grandfathered leaving the public repo).
 import { applyOverridesSource } from './lib/overrides-source.mjs';
 import { ownedFolderFor, decide, contributionTarget } from '../membership/classify-pr.mjs';
 import { parseHostedRef, parseAdminHostedRef } from '../membership/hosted-author.mjs'; // SOW-156 hosted content + sow-161 hosted-admin canonical-head identity
-import { buildEnvPriceTierMap, resolveEffectiveTier } from '../membership/tier-gate.mjs'; // sow-185: price -> tier + override-aware tier
+import { resolveEffectiveTier } from '../membership/tier-gate.mjs'; // sow-185: the tier behind the status
 import { TIER, isTier } from '../membership/tiers.mjs'; // sow-323: no tier NAME appears in this file's copy any more
 
-import { createStripeClient } from '../clients/stripe.mjs';
 import { createGitHubClient } from '../clients/github.mjs';
 
 export const STATUS_CONTEXT = 'membership-gate';
@@ -75,13 +72,11 @@ export const CLOSE_NUDGE = Object.freeze({
 });
 
 /**
- * Whether to auto-close a PR. We close non-member and non-paid (trial) content PRs as a courtesy, but
- * ONLY when the membership lookup was healthy: deriveStatus folds a transient Stripe error into 'none',
- * which would otherwise make a real member look like a non-member during an outage. Closing is
- * destructive, so we never close on an unhealthy lookup; the red required check already blocks the merge.
+ * Whether to auto-close a PR: a label that may never merge as it stands. Closing is destructive, so it must never rest on
+ * a list that could not be read. It cannot: main() throws before any label exists when the member list is unavailable.
  */
-export function shouldAutoClose(label, stripeHealthy) {
-  return CLOSE_LABELS.includes(label) && stripeHealthy === true;
+export function shouldAutoClose(label) {
+  return CLOSE_LABELS.includes(label);
 }
 
 /**
@@ -113,14 +108,13 @@ export function shouldAutoMerge(decision, paths) {
  * @param {Array<{path:string,status:string}>|null} [a.changedFiles] changed files WITH diff status, for the
  *                                    sow-213 reappearance guard. Null (the default) leaves the guard inert.
  * @param {object}        a.overrides { roles, bans, grandfathers, membersIndex } from loadOverrides().
- * @param {object}        a.stripe    a client with findCustomerByGithubId(githubId) (may throw).
  * @param {string|number|null} [a.botId]  the reconcile bot's github_id (treated as admin).
- * @param {Date}          [a.now]     clock injection for trial/grandfather windows.
+ * @param {Date}          [a.now]     clock injection for a dated grant.
  * @param {boolean}       [a.hostedContent] sow-193: the head is a `hosted/<id>/` CONTENT branch, so the
  *                                    Tier S + Tier A hard-fails apply even to a superadmin.
  * @returns {Promise<{check:'pass'|'fail', autoMerge:boolean, label:string, reasons:string[], status:string, role:string, ownedFolder:(string|null)}>}
  */
-export async function evaluatePR({ author, paths, changedFiles = null, overrides, stripe, botId = null, now = new Date(), resolveOwner = null, priceTierMap = null, hostedContent = false }) {
+export async function evaluatePR({ author, paths, changedFiles = null, overrides, botId = null, now = new Date(), resolveOwner = null, hostedContent = false }) {
   const { roles, bans, grandfathers, membersIndex } = overrides;
   const authorId = String(author);
 
@@ -128,14 +122,10 @@ export async function evaluatePR({ author, paths, changedFiles = null, overrides
   const ownedFolder = ownedFolderFor(authorId, membersIndex);
   const isBot = botId != null && authorId === String(botId);
 
-  // deriveMembership fails closed to { status:'none', tier:'none' } on any lookup error, so the gate never
-  // throws on a Stripe outage: an unresolvable author is simply treated as unpaid. The STATUS still flows
-  // through effectiveStatus (ban > grandfather > Stripe; staff is applied by role in decide()), so overrides
-  // are preserved; the TIER is resolved additionally (sow-185) from that SAME effectiveStatus source, so a
-  // grandfathered or staff account paid WITHOUT a Stripe subscription is not wrongly denied.
-  const { status: stripeStatus, tier: stripeTier } = await deriveMembership(authorId, stripe, { priceTierMap, now });
-  const effective = effectiveStatus(authorId, stripeStatus, { bans, grandfathers }, now);
-  const tier = resolveEffectiveTier({ source: effective.source, status: effective.status, stripeTier, grant: grandfathers.get(authorId) });
+  // Membership comes from the member list alone (sow-510): no payment record is read, so a donation can never let a pull
+  // request merge. Staff is applied by role in decide(), so it is left out here; the tier comes from the SAME source.
+  const effective = effectiveStatus(authorId, null, { bans, grandfathers }, now);
+  const tier = resolveEffectiveTier({ source: effective.source, grant: grandfathers.get(authorId) });
 
   // If this is a contribution to exactly one other member's folder, resolve that owner's acceptance
   // (an APPROVED review on the head SHA), paid status, and TIER. resolveOwner is injected so the core stays
@@ -218,7 +208,6 @@ async function main() {
   // only if a bot token is not provided.
   const token = process.env.GITHUB_BOT_TOKEN || process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_CONTENT_REPO;
-  const stripeKey = process.env.STRIPE_SECRET_KEY;
   const botId = process.env.BOT_GITHUB_ID || null;
 
   if (!token) throw new Error('GITHUB_BOT_TOKEN (or GITHUB_TOKEN) is required');
@@ -232,10 +221,8 @@ async function main() {
   if (!headSha) throw new Error('could not resolve pull_request.head.sha from the event');
 
   try {
-    if (!stripeKey) throw new Error('STRIPE_SECRET_KEY is required');
     if (author == null) throw new Error('could not resolve the PR author (pull_request.user.id, or pull_request.head owner when the App bot opened it)');
 
-    const stripe = createStripeClient({ apiKey: stripeKey });
     const overrides = loadOverrides(repoRoot);
 
     // sow-213 Phase 1: bans and grandfather grants are moving out of the public repo into KV. The mode is
@@ -248,16 +235,6 @@ async function main() {
     // The whole resolution lives in applyOverridesSource so the SOW's acceptance criteria can be tested
     // against the function the gate actually runs, rather than against the KV read alone.
     await applyOverridesSource({ overrides, repoRoot, env: process.env });
-
-    // sow-185: the price-id -> tier map from the provisioned env (STRIPE_PRICE_MEMBER/CREATOR_* + legacy
-    // STRIPE_PRICE_ID), passed by pr-membership-gate.yml.
-    //
-    // This comment used to say the map was "non-empty in production ... empty only in a bare env, where
-    // tierForPrice's legacy single-price mode grants creator". Every clause was true EXCEPT the premise: the
-    // production Actions env WAS the bare env, seeding nothing, so the gate resolved every paid member to
-    // creator and admitted a $5 Network Member as a Content Creator. Fixed on both sides now: the workflow
-    // passes the ids, AND tierForPrice no longer has a branch that grants anything on an empty map.
-    const priceTierMap = buildEnvPriceTierMap(process.env);
 
     // METADATA ONLY: changed file paths + their diff status via the API. We never check out or run PR code.
     // sow-213: the status feeds the gate's reappearance guard (a PR RE-CREATING the migrated override files is
@@ -274,17 +251,14 @@ async function main() {
     const resolveOwner = async (ownerUsername) => {
       const ownerId = usernameToGithubId.get(ownerUsername);
       if (!ownerId) return { ownerApproved: false, ownerPaid: false, ownerTier: TIER.none }; // unknown owner -> fail closed
-      const ownerMembership = await deriveMembership(ownerId, stripe, { priceTierMap });
-      const ownerEff = effectiveStatus(ownerId, ownerMembership.status, {
+      const ownerEff = effectiveStatus(ownerId, null, {
         bans: overrides.bans,
         grandfathers: overrides.grandfathers,
-        roles: overrides.roles, // staff owners are paid-equivalent: a contribution to their folder must not hold on Stripe
+        roles: overrides.roles, // staff owners are paid-equivalent: a contribution to their folder must not hold
       });
       // The owner's TIER, override-aware like the author's (staff owner -> creator via the folded roles).
       const ownerTier = resolveEffectiveTier({
         source: ownerEff.source,
-        status: ownerEff.status,
-        stripeTier: ownerMembership.tier,
         grant: overrides.grandfathers.get(String(ownerId)),
       });
       let ownerApproved = false;
@@ -299,7 +273,7 @@ async function main() {
       return { ownerApproved, ownerPaid: ownerEff.status === 'paid', ownerTier };
     };
 
-    const d = await evaluatePR({ author, paths, changedFiles, overrides, stripe, botId, resolveOwner, priceTierMap, hostedContent });
+    const d = await evaluatePR({ author, paths, changedFiles, overrides, botId, resolveOwner, hostedContent });
 
     await gh.setStatus(headSha, {
       state: d.check === 'pass' ? 'success' : 'failure',
@@ -308,24 +282,12 @@ async function main() {
     });
     await gh.setLabels(number, [d.label]);
 
-    // Members only, and publishing is paid-only: auto-close a non-member PR (sign-up nudge) or a non-paid
-    // trial member's content/contribution PR (upgrade nudge), but ONLY when the Stripe lookup was healthy,
-    // so a transient outage never closes a real member's PR (the red check still blocks the merge regardless).
-    if (CLOSE_LABELS.includes(d.label)) {
-      let stripeHealthy = true;
+    // Publishing is for members: close a pull request that may never merge, with a comment saying why.
+    if (shouldAutoClose(d.label)) {
       try {
-        await stripe.findCustomerByGithubId(String(author));
-      } catch {
-        stripeHealthy = false;
-      }
-      if (shouldAutoClose(d.label, stripeHealthy)) {
-        try {
-          await gh.closePull(number, { comment: CLOSE_NUDGE[d.label] });
-        } catch (closeErr) {
-          console.error(`[pr-gate] could not auto-close PR #${number} (${d.label}): ${closeErr?.message ?? closeErr}`);
-        }
-      } else {
-        console.error(`[pr-gate] membership lookup unavailable; leaving PR #${number} red but NOT auto-closing`);
+        await gh.closePull(number, { comment: CLOSE_NUDGE[d.label] });
+      } catch (closeErr) {
+        console.error(`[pr-gate] could not auto-close PR #${number} (${d.label}): ${closeErr?.message ?? closeErr}`);
       }
     }
 

@@ -1,5 +1,5 @@
-// Reconcile enactment (SOW-005): carries out the planner's actions through the GitHub, Discord and Resend
-// clients (the ban content flip, role swaps, reminders), plus the SOW-053 conflict sweep. Split out of
+// Reconcile enactment (SOW-005): carries out the planner's actions through the GitHub and Discord
+// clients (the ban content flip, role swaps), plus the SOW-053 conflict sweep. Split out of
 // scripts/reconcile.mjs at the 900-line limit; reconcile.mjs re-exports flipStatus, surfaceConflicts and
 // enactPlan, so existing importers keep working. No top-level side effects.
 
@@ -110,42 +110,6 @@ async function enactDiscord(discord, action, env) {
   }
 }
 
-/**
- * Enact a day-87 reminder. Email (Resend) is the PRIMARY channel because Discord server-member DMs
- * are widely disabled by default and would silently vanish (see membership-and-access.md section 0).
- * The Discord DM is an optional secondary nudge. Email is attempted first when a Resend client and a
- * recipient address exist.
- */
-async function enactReminder(action, { resend, discord, env = {} } = {}) {
-  // SOW-119: the coupon-expiry nudge reuses the same delivery (email primary, Discord DM secondary).
-  const isCoupon = action.type === 'coupon-expiry';
-  const untilDate = isCoupon && action.until ? action.until.slice(0, 10) : null;
-  const body = isCoupon
-    ? `Your complimentary GBTI Network membership ends on ${untilDate}. Add a membership to keep your ` +
-      'profile, posts, projects, and prompts published and to stay in the community. Visit your account ' +
-      'to add a membership before it ends.'
-    : 'Your GBTI Network trial ends in a few days. Add a membership to keep your profile, posts, ' +
-      'projects, and prompts published. Visit your account to add a membership before day 90.';
-  const subject = isCoupon
-    ? 'Your complimentary GBTI Network membership ends soon'
-    : 'Your GBTI Network trial ends soon: add a membership to stay published';
-
-  // PRIMARY: email via Resend when configured and the action carries a recipient address.
-  if (resend && env.RESEND_FROM && action.email) {
-    await resend.sendEmail({
-      from: env.RESEND_FROM,
-      to: action.email,
-      subject,
-      text: body,
-    });
-  }
-
-  // SECONDARY (optional): a Discord DM nudge when we have a Discord user id.
-  if (discord && action.discordUserId) {
-    await discord.sendDirectMessage(action.discordUserId, body);
-  }
-}
-
 /** Human-readable one-liner per action for the printed summary. */
 export function describe(action) {
   switch (action.kind) {
@@ -153,8 +117,6 @@ export function describe(action) {
       return `content  ${action.type.padEnd(8)} ${action.username ?? action.githubId}  (${action.files.length} file(s))`;
     case 'discord':
       return `discord  ${action.type.padEnd(8)} ${action.githubId}  role=${action.role}`;
-    case 'reminder':
-      return `reminder day-87    ${action.githubId}  email=${action.email ?? 'none'}`;
     case 'block':
       return `block    banned     ${action.username ?? action.githubId}`;
     case 'unresolved':
@@ -205,14 +167,14 @@ export async function surfaceConflicts({ github, dryRun = true } = {}) {
  *
  * sow-198: every action is ISOLATED. A failure is logged against the action that caused it and the plan
  * continues, exactly as every sync step in main() already behaves. Before this, one throw abandoned every
- * remaining action, so a single failed content flip could silently skip the Discord role swaps and the
- * day-87 reminders queued behind it. That half-apply is precisely what made the 2026-08-08 run
+ * remaining action, so a single failed content flip could silently skip the Discord role swaps
+ * queued behind it. That half-apply is precisely what made the 2026-08-08 run
  * unrecoverable: it died on the last step with no record of what it had done.
  *
  * `counts` still counts ATTEMPTS per kind, so the summary line reports the plan that was run. `failures`
  * carries what went wrong so main() can exit non-zero without losing the summary.
  */
-export async function enactPlan(actions, { github, discord, resend }, env) {
+export async function enactPlan(actions, { github, discord }, env) {
   const counts = {};
   const failures = [];
   for (const action of actions) {
@@ -220,7 +182,6 @@ export async function enactPlan(actions, { github, discord, resend }, env) {
     try {
       if (action.kind === 'content') await enactContent(github, action);
       else if (action.kind === 'discord' && discord) await enactDiscord(discord, action, env);
-      else if (action.kind === 'reminder') await enactReminder(action, { resend, discord, env });
       // 'block' is enacted by re-running the gate / branch protection; the reconcile logs it. The
       // content draft + role removal for a banned member are emitted as their own actions above.
     } catch (e) {

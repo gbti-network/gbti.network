@@ -3,76 +3,18 @@
 // index.mjs calls handleBillingRoutes at the point in its router where these checks stood.
 
 import { verifySession, readSessionCookie } from './session.mjs';
-import { resolveCustomerId, createCheckout } from './checkout.mjs';
-import { buildCheckoutPriceMap, resolveCheckoutPrice } from '../../membership/checkout-prices.mjs'; // sow-185 3b: multi-price allowlist
+import { resolveCustomerId } from './checkout.mjs';
 import { startOnboarding } from './connect.mjs';
 import { verifyStripeSignature, isDuplicateEvent, markEventSeen, handleStripeEvent } from './webhook.mjs';
 import { verifyResendSignature, handleResendBounceEvent } from './resend-webhook.mjs'; // sow-324: auto-unsubscribe on email bounce
 import { freezeAndPersist } from './conversion-snapshot-store.mjs'; // SOW-059 P1c-B: freeze the attribution at conversion
 import { requireOrigin } from './csrf.mjs'; // sow-158 Phase 1b: Origin-only for form-POST routes
-import { json, redirect, clientsFromEnv, discordConfig } from './route-helpers.mjs';
+import { json, redirect, clientsFromEnv } from './route-helpers.mjs';
 
-async function handleCheckout(request, env) {
-  // Cookie-authenticated + state-changing, but it CANNOT use requireCsrf: the site drives this as a top-level
-  // form POST so the Lax cookie rides and we can 302 to Stripe, and a form cannot set X-GBTI-CSRF. Enforce the
-  // half that IS possible rather than neither (SecurityMaster, 2026-08-11).
-  const origin = requireOrigin(request, env);
-  if (!origin.ok) return json(origin.body, origin.status);
-  const session = await verifySession(readSessionCookie(request.headers.get('Cookie')), env.SESSION_SECRET);
-  if (!session) return json({ error: 'no_session' }, 401);
-
-  const { stripe } = clientsFromEnv(env);
-  const customerId = await resolveCustomerId({ githubId: session.github_id, kv: env.SIGNUP_KV, stripe });
-  if (!customerId) return json({ error: 'no_customer' }, 409); // fail closed
-
-  // sow-185 phase 3b: a requested `?tier=&period=` selects a CONFIGURED price from the allowlist, FAIL CLOSED (an
-  // unknown or un-provisioned plan is a 400, never a silent charge at the wrong price). With NEITHER param sent,
-  // the default stays the legacy Content Creator annual (env.STRIPE_PRICE_ID), so today's single-price checkout
-  // is unchanged until the client CTAs begin sending a tier + period.
-  const params = new URL(request.url).searchParams;
-  const reqTier = params.get('tier');
-  const reqPeriod = params.get('period');
-  let priceId = env.STRIPE_PRICE_ID;
-  if (reqTier || reqPeriod) {
-    priceId = resolveCheckoutPrice({ tier: reqTier, period: reqPeriod }, buildCheckoutPriceMap(env));
-    if (!priceId) return json({ error: 'invalid_plan', message: 'that membership plan is not available' }, 400);
-  }
-
-  const checkout = await createCheckout({
-    stripe,
-    customerId,
-    priceId,
-    githubId: session.github_id,
-    baseUrl: env.PUBLIC_BASE_URL,
-  });
-  return redirect(checkout.url);
-}
-
-// FIX 1: the post-payment landing. Stripe's success_url (built in checkout.mjs) points here with a
-// `gh` param. We validate that gh against the signed session cookie (the github_id MUST match the
-// session) before kicking the targeted re-gate that releases the member's held content PRs and
-// upgrades their Discord role right away. Fail closed: if the session is missing or gh does not match
-// the session, we still redirect to /account (so the browser lands somewhere sane) but we do NOT kick
-// the re-gate; the daily scheduled reconcile heals that member on its next run.
-async function handleCheckoutSuccess(request, env) {
-  const url = new URL(request.url);
-  const gh = url.searchParams.get('gh') || '';
-  const accountUrl = `${env.SITE_BASE_URL}/account`;
-
-  const session = await verifySession(readSessionCookie(request.headers.get('Cookie')), env.SESSION_SECRET);
-  // The gh param must match the authenticated session's github_id. A missing session, a missing gh,
-  // or a mismatch means we cannot trust the caller to nudge a re-gate, so we skip it (fail closed).
-  if (!session || !gh || String(session.github_id) !== String(gh)) {
-    return redirect(accountUrl);
-  }
-
-  const { kickRegate } = await import('./checkout.mjs');
-  await kickRegate(
-    { githubId: session.github_id, dispatchToken: env.REGATE_DISPATCH_TOKEN, contentRepo: env.GITHUB_CONTENT_REPO },
-    globalThis.fetch,
-  );
-  return redirect(accountUrl);
-}
+// sow-510: MEMBERSHIPS ARE NOT SOLD. The subscription checkout used to be here, and an active subscription used to make
+// an account a member. The address still answers, so an old page or bookmark is told rather than given a 404, and
+// somebody returning from an old Stripe page lands on their account. Donations get their own routes.
+const checkoutRetired = () => json({ error: 'memberships_not_sold', message: 'GBTI Network does not sell memberships. People are invited, or submit a project they made.' }, 410);
 
 // SOW-007: Stripe Connect Express onboarding for referral payouts. Gated behind REFERRAL_ENABLED (an
 // env flag the owner sets to mirror house/referral-config.yml `enabled` when the feature goes live), so
@@ -115,30 +57,18 @@ async function handleWebhook(request, env) {
   // FIX 2: check-seen BEFORE processing (return early on a true duplicate), but persist the seen-mark
   // ONLY AFTER the handler succeeds. If the handler throws (for example a transient Discord failure),
   // we do NOT mark the event seen and we return a non-2xx so Stripe retries; the retry then re-runs
-  // the idempotent handler. Marking seen up front would make a transient failure look like a duplicate
-  // on retry and silently drop the role change.
+  // the idempotent handler.
   if (await isDuplicateEvent({ kv: env.SIGNUP_KV, eventId: event.id })) {
     return json({ ok: true, duplicate: true });
   }
 
-  const { stripe, discord } = clientsFromEnv(env);
+  const { stripe } = clientsFromEnv(env);
   let summary;
   try {
     summary = await handleStripeEvent({
       event,
       stripe,
-      discord,
-      config: discordConfig(env),
-      signalDisable: async (githubId) => {
-        // Reuse the checkout re-gate dispatch mechanism to signal SOW-005 to disable content.
-        const { kickRegate } = await import('./checkout.mjs');
-        await kickRegate(
-          { githubId, dispatchToken: env.REGATE_DISPATCH_TOKEN, contentRepo: env.GITHUB_CONTENT_REPO },
-          globalThis.fetch,
-        );
-      },
-      // SOW-059 P1c-B: at the paid conversion, freeze + persist the attribution snapshot (flag-gated + idempotent;
-      // handleStripeEvent already wraps this fail-soft so it never blocks the role swap).
+      // SOW-059 P1c-B: at a first payment, freeze + persist the attribution snapshot (flag-gated + idempotent).
       onConversion: async ({ customer, conversionAt }) => {
         await freezeAndPersist({ env, customer, conversionAt });
       },
@@ -194,8 +124,8 @@ async function handleResendWebhook(request, env) {
  * Response for a path and method this group serves, or null so the router goes on to its next check.
  */
 export async function handleBillingRoutes(request, env, ctx, { pathname, method }) {
-  if (method === 'POST' && pathname === '/checkout') return await handleCheckout(request, env);
-  if (method === 'GET' && pathname === '/checkout/success') return await handleCheckoutSuccess(request, env);
+  if (method === 'POST' && pathname === '/checkout') return checkoutRetired();
+  if (method === 'GET' && pathname === '/checkout/success') return redirect(`${env.SITE_BASE_URL}/account/`);
 
   if (method === 'POST' && pathname === '/referral/connect/start') return await handleConnectOnboard(request, env);
   if (method === 'GET' && pathname === '/referral/connect/refresh') return await handleConnectOnboard(request, env);

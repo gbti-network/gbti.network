@@ -5,10 +5,9 @@
 
 import { createStripeClient } from '../../clients/stripe.mjs';
 import { discordJoinEligibility } from './signup.mjs'; // sow-356: the shared Discord join rule
-import { buildEnvPriceTierMap } from '../../membership/tier-gate.mjs'; // sow-185: price -> tier map for the Creator badge
 import { membershipStatus } from './membership-status.mjs';
 import { membershipDecrypt, membershipEncrypt } from './membership-content.mjs';
-import { inviteListingRead, inviteListingImage, inviteTitleRead } from './prepared-claim-read.mjs'; // sow-427: the signed-out read of a prepared listing by its code
+import { inviteListingRead, inviteListingImage, inviteTitleRead, inviteStateRead } from './prepared-claim-read.mjs'; // sow-427: the signed-out read of a prepared listing by its code
 import { membershipClaimStatus, membershipClaimPost } from './membership-claim.mjs'; // sow-427: claiming a prepared listing
 import { sendListingClaimedAlert } from './listing-claimed-alert.mjs'; // sow-427: the owner notice when a claim merges
 import { sendWelcomeMail } from './welcome-mail-send.mjs'; // sow-478: the claimant's own welcome email
@@ -163,11 +162,12 @@ export async function handleMemberRoutes(request, env, ctx, { pathname, method }
   // IP rate limited, and one identical 404 for every inactive case. The code is a bearer secret and the body is
   // about a person, so never cached, and varied on the bearer like the membership oracle.
   // sow-437: /invite/title is the personal title only, asked for by the site's edge function for the claim page head.
-  if (pathname === '/invite/listing' || pathname === '/invite/listing-image' || pathname === '/invite/title') {
+  if (pathname === '/invite/listing' || pathname === '/invite/listing-image' || pathname === '/invite/title' || pathname === '/invite/state') {
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: MEMBERSHIP_CORS });
     if (method === 'GET') {
       const r = pathname === '/invite/listing' ? await inviteListingRead(request, env)
         : pathname === '/invite/title' ? await inviteTitleRead(request, env)
+        : pathname === '/invite/state' ? await inviteStateRead(request, env) // sow-510: is this link still open
           : await inviteListingImage(request, env);
       return json(r.body, r.status, { ...MEMBERSHIP_CORS, 'Cache-Control': 'no-store', Vary: 'Authorization' });
     }
@@ -593,7 +593,7 @@ export async function handleMemberRoutes(request, env, ctx, { pathname, method }
       let discord = null;
       try { discord = clientsFromEnv(env).discord; } catch { discord = null; }
       // sow-356: the invite is gated by the same rule as the join; an unwired gate refuses.
-      const checkJoin = (githubId) => discordJoinEligibility({ kv: env.SIGNUP_KV, stripe: clientsFromEnv(env).stripe, githubId, priceTierMap: buildEnvPriceTierMap(env) });
+      const checkJoin = (githubId) => discordJoinEligibility({ kv: env.SIGNUP_KV, githubId });
       const r = await handleDiscordInvite(request, env, { discord, checkJoin });
       return json(r.body, r.status, { ...MEMBERSHIP_CORS, 'Cache-Control': 'no-store', Vary: 'Authorization' });
     }

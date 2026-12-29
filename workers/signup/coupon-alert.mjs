@@ -44,7 +44,7 @@ export async function sendCouponRedemptionAlert(env, record, { sendEmail, selfTe
     // (the redemption record persists in KV); breaking signup to report it is not.
     //
     // BUT SWALLOWING IS NOT THE SAME AS SAYING NOTHING, and until 2026-08-26 this did both. `house/coupons.yml`
-    // requires this notice to fail LOUDLY, precisely because it is the ONLY control on the uncapped codes rather
+    // requires this notice to fail LOUDLY, precisely because it is the ONLY thing that tells the owner about a new member rather
     // than one of several. The caller fires it through `ctx.waitUntil` and discards the resolved value, so a
     // send that Resend rejects produced no email, no log and no trace: identical, from the outside, to a code
     // that was never redeemed. Log it here rather than at the call site so every caller inherits it.
@@ -62,5 +62,5 @@ function idOf(record) { return record?.githubId ? String(record.githubId) : '?';
 
 function warnUnconfigured(record, why) {
   console.warn(`coupon-alert: notice NOT SENT for code ${codeOf(record)} / github_id ${idOf(record)}: ${why}. `
-    + 'Expected in sandbox; in production it means the alarm on the uncapped codes is off.');
+    + 'Expected in sandbox; in production it means nobody is told when an invitation makes a member.');
 }

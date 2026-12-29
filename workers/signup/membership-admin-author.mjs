@@ -27,6 +27,7 @@ import { adminHostedBranchFor } from '../../membership/hosted-author.mjs';
 import { ban, unban, grandfather, revokeGrandfather, grantRole } from '../../membership/superadmin-actions.mjs'; // sow-161 increments 2-3
 import { PAID_GRANT_TIERS } from '../../membership/tier-gate.mjs'; // sow-213: the paid tiers a grandfather grant may name
 import { TIER } from '../../membership/tiers.mjs'; // sow-323: elevation to the trusted-author tier is superadmin only
+import { forgetMemberGrant, readCouponGrant } from './coupons.mjs'; // sow-510: a removed membership stays removed
 import { appendModerationLog, KV_SOURCE, OVERRIDES_KV_KEY } from './membership-override-kv.mjs'; // sow-213 Phase 2c + Step 3 (bans/grandfathers are KV-native now, no git half)
 import { fireRepositoryDispatch } from './membership-admin-ops.mjs'; // sow-213 Phase 2b: the post-role-change mirror refresh
 import { addQuote, removeQuote, setQuoteEnabled } from '../../membership/quote-edits.mjs'; // sow-161 increment 4
@@ -144,7 +145,7 @@ function sourceIdInput(p, { enabled = false } = {}) {
   if (!id || id.length > 64 || !SOURCE_ID_RE.test(id)) return { ok: false, status: 400, body: { error: 'bad_request', message: 'a valid source id is required' } };
   return { ok: true, args: enabled ? { id, enabled: Boolean(p?.enabled) } : { id } };
 }
-// coupons (SOW-119 registry): the coupon-edits core validates freeDays / maxRedemptions / expiresAt and THROWS a
+// campaigns (the coupon registry): the coupon-edits core validates expiresAt and THROWS a
 // clean CouponEditError on a bad value (surfaced as a 400 by the config branch), so the endpoint only pre-checks
 // the code shape (a valid branch slug depends on it) and the ONE field the core would SILENTLY truncate: the note
 // (MAX_NOTE=160). Match that cap here so an over-long note is rejected, not quietly cut.
@@ -152,11 +153,9 @@ const COUPON_MAX_NOTE = 160;
 function couponAddInput(p) {
   const code = normalizeCouponCode(p?.code);
   if (!COUPON_CODE_RE.test(code)) return { ok: false, status: 400, body: { error: 'bad_request', message: 'a coupon code is 3-32 chars A-Z 0-9' } };
-  if (p?.freeDays === undefined || p?.freeDays === null || p?.freeDays === '') return { ok: false, status: 400, body: { error: 'bad_request', message: 'freeDays is required' } };
   const note = typeof p?.note === 'string' ? p.note : undefined;
   if (note && note.length > COUPON_MAX_NOTE) return { ok: false, status: 400, body: { error: 'bad_request', message: `the note is too long (max ${COUPON_MAX_NOTE} chars)` } };
-  // freeDays / maxRedemptions / expiresAt are validated (and thrown on) by addCouponEdit; pass them through.
-  return { ok: true, args: { code, freeDays: p.freeDays, note, maxRedemptions: p?.maxRedemptions ?? null, expiresAt: p?.expiresAt ?? null } };
+  return { ok: true, args: { code, note, expiresAt: p?.expiresAt ?? null } };
 }
 function couponUpdateInput(p) {
   const code = normalizeCouponCode(p?.code);
@@ -319,7 +318,7 @@ const CONFIG_OP = {
   // Coupons (KV-native as of sow-291 Phase 2: house/coupons.yml leaves the public repository because a coupon
   // code is a bearer credential). `kvKey` diverts the WRITE to coupons:config in the dispatch below; `path` is
   // kept as the retired git location for the record, and `slug` is unused for a KV op (no branch/PR). Add creates
-  // a code; update patches freeDays/active/note/etc. A coupon is deactivated (active:false), never deleted, so
+  // a code; update patches active/note/etc. A coupon is deactivated (active:false), never deleted, so
   // redemption history stays intact and an issued invite minted against it keeps resolving (sow-231 trap 1).
   'coupon-add': { path: 'house/coupons.yml', kvKey: COUPONS_MIRROR_KEY, rank: ROLE_RANK.admin, fn: addCouponEdit, input: couponAddInput, slug: (a) => idSlug(a.code) },
   'coupon-update': { path: 'house/coupons.yml', kvKey: COUPONS_MIRROR_KEY, rank: ROLE_RANK.admin, fn: updateCouponEdit, input: couponUpdateInput, slug: (a) => idSlug(a.code) },
@@ -590,7 +589,10 @@ export async function membershipAdminAuthor(request, env, deps = {}) {
       let result;
       try { result = op.fn(parsedSection, op.args({ targetId, reason, until, tier }), { actor: { githubId }, now: Date.now() }); }
       catch (e) { return { status: 400, body: { error: 'bad_request', message: e?.message || 'invalid action' } }; }
-      if (!result.changed) return { status: 200, body: { ok: true, noop: true, message: `no change (${action})` } };
+      // sow-510: somebody who joined today is a member through their own grant and is not on this list yet. Removing them
+      // is a real change, not a no-op.
+      const ownGrant = action === 'ungrandfather' ? await readCouponGrant(kv, targetId) : null;
+      if (!result.changed && !ownGrant) return { status: 200, body: { ok: true, noop: true, message: `no change (${action})` } };
 
       // sow-213 Phase 2c: THE MODERATION LOG IS WRITTEN BEFORE THE ACTION IS ENACTED, and a failure REFUSES the
       // action. Owner decision 2026-08-27: no window may exist in which a ban is enacted with no record of who
@@ -600,6 +602,13 @@ export async function membershipAdminAuthor(request, env, deps = {}) {
       const logged = await appendModerationLog({ kv, audit: result.audit });
       if (!logged.written) {
         return { status: 503, body: { error: 'unavailable', message: `the action was refused because the moderation log could not be written (${logged.reason})` } };
+      }
+
+      // The person's own grant goes BEFORE the list does: if this fails they are still a member and the admin is told, and
+      // pressing Remove again finishes it. The other order could leave them off the list and still a member.
+      if (action === 'ungrandfather') {
+        try { await forgetMemberGrant(kv, targetId); }
+        catch (e) { return { status: 502, body: { error: 'write_failed', message: `the membership was not removed: the grant could not be taken back (${e?.message || 'unknown'})` } }; }
       }
 
       // Every entry is KV-native now; mark any the pure core just added (a brand-new ban/grant) so a later

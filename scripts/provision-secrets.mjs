@@ -47,7 +47,7 @@ const REGISTRY = [
   // sow-212. NOT tracked here until 2026-08-21, which is its own small lesson: the registry README documents
   // this as a three-location secret and calls the erasure copy "the one that matters", while the tool that
   // reports what is missing had never heard of it. A secret absent from here is invisible to the status table.
-  { name: 'COUPON_LOCK_KEY', targets: ['worker', 'actions'], note: 'HMAC that keeps the one-coupon-per-member lock working after erasure without storing a github_id. NEVER ROTATE (rotation fails open and silently). The LOCAL .env copy is the one erasure needs.' },
+  { name: 'COUPON_LOCK_KEY', targets: ['worker', 'actions'], optional: true, note: 'Read only by erase-member.mjs, to find and delete the hashed coupon locks erasures before sow-510 kept. Nothing writes one any more. NEVER ROTATE while any coupon-lock: key exists in KV: the old ones could then never be found.' },
   // SOW-166: the weekly digest. All three are UNSET, and mailHash fails closed without the first, so the
   // digest cannot enrol anybody today. Generate each in a password manager and paste; see secrets-ops.
   { name: 'MAIL_SUPPRESS_KEY', targets: ['worker'], note: 'Keys mailHash, the one-way identity behind every digest key (subscriber, send-state, unsubscribe marker). NEVER ROTATE: rotation orphans every suppression marker and silently re-contacts people who opted out. ALSO needed in the local .env, because erase-member computes the hash to delete a member mail records.' },

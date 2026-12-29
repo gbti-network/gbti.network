@@ -204,7 +204,10 @@ for (const [key, name] of STORE_SECTIONS) {
     const s = r.body.record.sections;
     assert.equal(s[name].ok, false, `${name} must be unreadable`);
     assert.equal(s[name].data, undefined, 'an unreadable section carries no data at all');
-    const others = Object.entries(s).filter(([n]) => n !== name && !(name === 'account' && (n === 'mail')));
+    // sow-510: an account's own grant is part of whether it is a member, so losing that read leaves the standing unknown
+    // for somebody the list does not decide. It must say so rather than say "not a member".
+    if (name === 'coupons') assert.equal(s.standing.ok, false, 'the standing cannot be told without the grant');
+    const others = Object.entries(s).filter(([n]) => n !== name && !(name === 'account' && (n === 'mail')) && !(name === 'coupons' && n === 'standing'));
     for (const [n, v] of others) assert.equal(v.ok, true, `${n} must still read when only ${key} failed`);
   });
 }

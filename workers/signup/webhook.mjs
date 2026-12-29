@@ -1,17 +1,16 @@
-// OPTIONAL Stripe webhook (membership-and-access.md section 3, "small, real-time Discord only").
-// Deferred but built: the batch reconcile is the source of truth, so this is a fast path for instant
-// Discord role changes, not a requirement. It verifies the Stripe signature manually (Web Crypto,
-// no SDK), dedupes by event id, and is idempotent. It NEVER trusts the payload before the signature
-// verifies.
+// OPTIONAL Stripe webhook (membership-and-access.md section 3). It verifies the Stripe signature manually (Web Crypto,
+// no SDK), dedupes by event id, and is idempotent. It NEVER trusts the payload before the signature verifies.
+//
+// sow-510: A PAYMENT DECIDES NOTHING ABOUT MEMBERSHIP, so no event here gives or takes a Discord role, and a subscription
+// ending unpublishes nothing. A donor whose repeating gift stops is exactly as much a member as they were before.
 //
 // Stripe signs the webhook with a header of the form:  t=<unix>,v1=<hexHmac>[,v0=...]
 // The signed payload is `${t}.${rawBody}`; the HMAC is SHA-256 keyed by STRIPE_WEBHOOK_SECRET, hex.
 // We reject stale timestamps (replay defense) and compare in constant time.
 //
 // Event handling:
-//   invoice.payment_succeeded (first)     -> Discord: remove Trial role, add Member role
-//   customer.subscription.deleted          -> Discord: remove Member role; signal SOW-005 to disable content
-//   invoice.payment_failed                 -> no-op (grace handled by deriveStatus past_due window)
+//   invoice.payment_succeeded (first)  -> freeze the attribution snapshot (SOW-059; inert while its flag is off)
+//   everything else                    -> ignored
 
 const enc = new TextEncoder();
 
@@ -94,7 +93,7 @@ export async function verifyStripeSignature({ payload, signature, secret, tolera
  *
  * Important: this is a read-only check. The seen-mark is persisted separately by markEventSeen, and
  * ONLY after the handler succeeds. Marking before the handler runs would let a transient handler
- * failure look like a duplicate on Stripe's retry, silently dropping the role change. See FIX 2.
+ * failure look like a duplicate on Stripe's retry. See FIX 2.
  */
 export async function isDuplicateEvent({ kv, eventId }) {
   if (!kv || !eventId) return false;
@@ -123,99 +122,29 @@ export async function markEventSeen({ kv, eventId, ttlSeconds = 60 * 60 * 24 }) 
 }
 
 /**
- * Resolve the github_id for an event from its customer object via the github_id -> customer_id KV
- * index reverse lookup is not stored, so we read the Stripe Customer by id and pull metadata.
- * Returns { discordUserId, githubId } or null. Fail closed: null means we cannot act on Discord.
- */
-async function resolveDiscordTarget({ customerId, stripe }) {
-  if (!customerId) return null;
-  let customer;
-  try {
-    customer = await stripe.getCustomer(customerId);
-  } catch {
-    return null;
-  }
-  const discordUserId = customer?.metadata?.discord_user_id;
-  const githubId = customer?.metadata?.github_id;
-  if (!discordUserId) return null;
-  // Return the full customer too (SOW-059 P1c needs its touch_session / referred_by metadata to freeze the snapshot).
-  return { discordUserId: String(discordUserId), githubId: githubId ? String(githubId) : null, customer };
-}
-
-/**
- * Handle a VERIFIED Stripe event. Pure routing over injected collaborators so it is fixture-testable.
- * Returns an action summary string for logging. Idempotent: re-handling the same event reaches the
- * same end state (add/remove role calls are naturally idempotent on Discord's side).
+ * Act on a verified event. Returns a one-line summary for the log.
  *
  * @param {object} a
- * @param {object} a.event     the verified event object.
- * @param {object} a.stripe    frozen Stripe client (getCustomer).
- * @param {object} a.discord   frozen Discord client (addRole, removeRole).
- * @param {object} a.config    { guildId, trialRoleId, memberRoleId }.
- * @param {function} [a.signalDisable]  optional callback for subscription.deleted (SOW-005 signal).
+ * @param {object} a.event          the verified event object.
+ * @param {object} a.stripe         frozen Stripe client (getCustomer).
+ * @param {function} [a.onConversion]  the SOW-059 snapshot, called once, for an account's first paid invoice.
  */
-export async function handleStripeEvent({ event, stripe, discord, config, signalDisable, onConversion }) {
+export async function handleStripeEvent({ event, stripe, onConversion }) {
   const type = event?.type;
   const obj = event?.data?.object ?? {};
+  if (type !== 'invoice.payment_succeeded') return `ignored event: ${type}`;
+  // Renewals fire this too, with billing_reason "subscription_cycle"; only the first invoice is a conversion.
+  if (obj.billing_reason !== 'subscription_create') return `payment_succeeded: renewal (billing_reason=${obj.billing_reason ?? 'unknown'}), nothing to do`;
+
   const customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
-
-  if (type === 'invoice.payment_succeeded') {
-    // FIX 3: only the FIRST invoice (the conversion) upgrades Trial -> Member. Annual renewals also
-    // fire invoice.payment_succeeded, and they carry billing_reason "subscription_cycle". Swapping
-    // roles on every renewal is wasted churn (the member already holds the Member role), so gate the
-    // swap on the first invoice. Stripe stamps the first invoice with billing_reason
-    // "subscription_create".
-    if (obj.billing_reason !== 'subscription_create') {
-      return `payment_succeeded: renewal (billing_reason=${obj.billing_reason ?? 'unknown'}), no role change`;
-    }
-    // SOW: Discord is deferred, so the common case is a Customer with a github_id but NO discord_user_id at
-    // conversion. DECOUPLE the two effects: the SOW-059 conversion freeze needs only github_id + touch_session
-    // (never Discord) and MUST run for every first-invoice conversion; the Trial->Member role swap needs Discord.
-    let customer = null;
-    try { customer = customerId ? await stripe.getCustomer(customerId) : null; } catch { customer = null; }
-    const githubId = customer?.metadata?.github_id ? String(customer.metadata.github_id) : null;
-    const discordUserId = customer?.metadata?.discord_user_id ? String(customer.metadata.discord_user_id) : null;
-
-    // SOW-059 P1c: freeze + persist the attribution snapshot at this paid conversion. FAIL-SOFT (a freeze failure
-    // must never block the role swap or fail the webhook -> Stripe retry); flag-gated + idempotent (absent-only).
-    // Runs for ANY first-invoice conversion with a github_id, with or WITHOUT a linked Discord. Use the invoice
-    // paid timestamp as the conversion instant (NOT now), so the 90-day attribution window is exact.
-    if (typeof onConversion === 'function' && githubId) {
-      const paidAtSec = obj.status_transitions?.paid_at ?? obj.created ?? event?.created;
-      const conversionAt = Number.isFinite(paidAtSec) ? paidAtSec * 1000 : undefined;
-      try { await onConversion({ githubId, customer, conversionAt }); }
-      catch { /* freeze is best-effort; the role swap + webhook success must not depend on it */ }
-    }
-
-    // Trial -> Member role swap: ONLY when Discord is linked. A GitHub-only member gets the swap once they link
-    // Discord (or via reconcile), so a missing discord_user_id is SKIPPED, not an error.
-    if (discordUserId) {
-      await discord.addRole(config.guildId, discordUserId, config.memberRoleId);
-      await discord.removeRole(config.guildId, discordUserId, config.trialRoleId);
-      return `payment_succeeded: upgraded ${discordUserId} to member${githubId ? ' (snapshot frozen)' : ''}`;
-    }
-    return `payment_succeeded: conversion frozen${githubId ? '' : ' (no github_id)'}, no Discord linked yet`;
-  }
-
-  if (type === 'customer.subscription.deleted') {
-    const target = await resolveDiscordTarget({ customerId, stripe });
-    if (target) {
-      await discord.removeRole(config.guildId, target.discordUserId, config.memberRoleId);
-    }
-    // Signal SOW-005 to disable content (flip status to draft via a reconcile dispatch). Fail soft.
-    if (typeof signalDisable === 'function' && target?.githubId) {
-      try {
-        await signalDisable(target.githubId);
-      } catch {
-        // the daily reconcile heals a missed signal
-      }
-    }
-    return `subscription.deleted: downgraded ${target?.discordUserId ?? 'unknown'}, signalled disable`;
-  }
-
-  if (type === 'invoice.payment_failed') {
-    return 'payment_failed: no-op (grace handled by deriveStatus past_due window)';
-  }
-
-  return `ignored event: ${type}`;
+  let customer = null;
+  try { customer = customerId ? await stripe.getCustomer(customerId) : null; } catch { customer = null; }
+  const githubId = customer?.metadata?.github_id ? String(customer.metadata.github_id) : null;
+  if (!githubId || typeof onConversion !== 'function') return `payment_succeeded: nothing to record${githubId ? '' : ' (no github_id)'}`;
+  // The invoice's paid time, NOT now, so the 90-day attribution window is exact. Fail soft: a snapshot that cannot be
+  // written must not make Stripe retry the event.
+  const paidAtSec = obj.status_transitions?.paid_at ?? obj.created ?? event?.created;
+  const conversionAt = Number.isFinite(paidAtSec) ? paidAtSec * 1000 : undefined;
+  try { await onConversion({ githubId, customer, conversionAt }); } catch { /* best effort */ }
+  return 'payment_succeeded: snapshot recorded';
 }

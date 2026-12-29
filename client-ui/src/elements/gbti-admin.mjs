@@ -86,15 +86,15 @@ class GbtiAdmin extends GbtiElement {
 
          ${rank >= RANK.admin && capOn('membership') ? `<div class="grp">
            <h4>Member status</h4>
-           <p class="desc">Ban deplatforms a member regardless of payment; grandfather grants paid access with no Stripe subscription. Choose what the grant confers: ${tierLabel(TIER.member)} is the paid membership, and ${tierLabel(TIER.creator)} adds the Creator badge in Discord. Keyed by the immutable github_id.</p>
+           <p class="desc">Make a member adds an account to the network, with no end date. Remove membership takes it back; what they published stays. Ban locks the account out of the community and unpublishes their work, whoever they are. The ${tierLabel(TIER.creator)} option also adds the Creator badge in Discord. Give the account number (github_id), which never changes.</p>
            <input class="fld" id="gid" placeholder="github_id" />
            <input class="fld" id="reason" placeholder="Reason (optional)" />
            <select class="fld" id="gtier" aria-label="Grant level"><option value="member">Grant: ${tierLabel(TIER.member)}</option><option value="creator">Grant: ${tierLabel(TIER.member)} plus ${tierLabel(TIER.creator)}</option></select>
            <div class="btns">
              <button class="btn danger" id="ban" type="button">Ban</button>
              <button class="btn" id="unban" type="button">Unban</button>
-             <button class="btn" id="grandfather" type="button">Grandfather</button>
-             <button class="btn" id="ungrandfather" type="button">Ungrandfather</button>
+             <button class="btn" id="grandfather" type="button">Make a member</button>
+             <button class="btn" id="ungrandfather" type="button">Remove membership</button>
            </div>
          </div>` : ''}
 

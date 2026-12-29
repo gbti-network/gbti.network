@@ -44,8 +44,8 @@ test('the curator grant does NOT touch effectiveStatus (it is not a membership t
     bans: bansFromParsed({ bans: [] }),
     grandfathers: grandfathersFromParsed({ grandfathered: [] }),
   };
-  // a plain member who is a curator still derives from Stripe (here: none), NOT paid
-  const r = effectiveStatus('5', 'none', overrides);
+  // a curator with no grant is still not a member
+  const r = effectiveStatus('5', null, overrides);
   assert.equal(r.status, 'none');
-  assert.equal(r.source, 'stripe');
+  assert.equal(r.source, 'none');
 });

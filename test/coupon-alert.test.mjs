@@ -126,7 +126,7 @@ test('sendCouponRedemptionAlert: without the flag the email is a real redemption
   const env = { COUPON_ALERT_EMAIL: 'owner@example.com', MAIL_FROM: 'GBTI <noreply@example.com>' };
   const record = { code: 'HUDSINVITE', login: 'octocat', githubId: '1' };
   await sendCouponRedemptionAlert(env, record, { sendEmail: async (m) => { sent.push(m); } });
-  assert.equal(sent[0].subject, 'Coupon redeemed: HUDSINVITE by octocat');
+  assert.equal(sent[0].subject, 'Invitation accepted: octocat is now a member (HUDSINVITE)');
   assert.doesNotMatch(sent[0].text, /self-test/i);
 });
 

@@ -1,10 +1,8 @@
 // sow-279: the owner-facing coupon-redemption notice. Two PURE helpers, node-free (no fetch, no KV), so the
 // decision ("did a NEW grant happen, and what does the owner read") is unit-tested without a network.
 //
-// WHY THIS EXISTS. Every live free-year coupon is UNCAPPED (house/coupons.yml carries maxRedemptions: null on
-// all three). The owner ruling of 2026-08-11 made an owner notification on each redemption the compensating
-// abuse control for that: Turnstile and the IP rate limit stop a flood, and this is how a slow, deliberate
-// abuse of an uncapped code becomes visible in time to deactivate it. The Worker fires the notice; these
+// WHY THIS EXISTS. An accepted invitation makes somebody a member for life the moment they sign in, with nobody looking at
+// it first. This email is how the owner sees each one, in time to take it back. The Worker fires the notice; these
 // helpers own the two decisions it must get right.
 //
 // FIRE EXACTLY ONCE PER MEMBER. redeemCoupon returns { ...record, already } and is idempotent: the signup
@@ -20,24 +18,24 @@
 // disagree is worse than either half alone.
 
 import { opsEmail } from './mail-ops.mjs';
+import { memberGrantLive } from './member-grant.mjs';
 
 /**
  * The record to notify on, or null when there is nothing new to announce.
- * @param couponGrant the redeemCoupon result: `{ code, campaign?, tier?, until, redeemedAt, login?, already }`,
+ * @param couponGrant the redeemCoupon result: `{ code, campaign?, tier?, life, redeemedAt, login?, already }`,
  *                    or null when no redemption happened.
  * @param identity    `{ githubId, login? }` from the signup, so the notice can name the member even when the
  *                    grant record omitted the login.
- * @returns `{ code, campaign, tier, until, redeemedAt, login, githubId }` for a NEW grant, else null.
+ * @returns `{ code, campaign, tier, redeemedAt, login, githubId, redemptionCount }` for a NEW grant, else null.
  */
 export function newRedemptionRecord(couponGrant, { githubId, login = null } = {}) {
   // Null (no redemption) or an idempotent re-run (already === true) is nothing to announce. Anything else is a
   // grant written in THIS run.
-  if (!couponGrant || couponGrant.already === true || !couponGrant.until) return null;
+  if (!couponGrant || couponGrant.already === true || !memberGrantLive(couponGrant)) return null;
   return {
     code: couponGrant.code ? String(couponGrant.code) : '',
     campaign: couponGrant.campaign ? String(couponGrant.campaign) : (couponGrant.code ? String(couponGrant.code) : ''),
     tier: couponGrant.tier ? String(couponGrant.tier) : 'member',
-    until: couponGrant.until ? String(couponGrant.until) : '',
     redeemedAt: couponGrant.redeemedAt ? String(couponGrant.redeemedAt) : '',
     login: couponGrant.login ? String(couponGrant.login) : (login ? String(login) : ''),
     githubId: githubId === undefined || githubId === null ? '' : String(githubId),
@@ -65,7 +63,6 @@ export function couponRedemptionNotice(record, { selfTest = false } = {}) {
   const login = record?.login ? String(record.login) : '(unknown github login)';
   const githubId = record?.githubId ? String(record.githubId) : '?';
   const tier = record?.tier ? String(record.tier) : 'member';
-  const until = record?.until ? String(record.until) : '(no end date)';
   const redeemedAt = record?.redeemedAt ? String(record.redeemedAt) : '';
   // sow-279: house/coupons.yml asks for the running count so a BURST is legible without counting emails.
   // Omitted rather than guessed when it is absent or unusable: a wrong number here would be read as fact.
@@ -74,26 +71,25 @@ export function couponRedemptionNotice(record, { selfTest = false } = {}) {
 
   const subject = selfTest
     ? `[alarm self-test] Coupon redemption alarm is reachable (${code})`
-    : `Coupon redeemed: ${code} by ${login}`;
+    : `Invitation accepted: ${login} is now a member (${code})`;
   const lines = [
     selfTest
       ? 'THIS IS NOT A REDEMPTION. It is the scheduled self-test of the coupon-redemption alarm, and the'
-      : 'A free-year coupon was just redeemed.',
+      : 'Somebody just became a member through an invitation.',
     selfTest ? 'values below are synthetic. No grant was written and no member was touched.' : null,
     '',
     `Code:       ${code}`,
     campaign && campaign !== code ? `Campaign:   ${campaign}` : null,
     `Member:     ${login} (github_id ${githubId})`,
     `Tier:       ${tier}`,
-    `Free until: ${until}`,
     redeemedAt ? `Redeemed:   ${redeemedAt}` : null,
-    redemptionCount ? `Total:      ${redemptionCount} redemptions of this code, including this one` : null,
+    redemptionCount ? `Total:      ${redemptionCount} members through this campaign, including this one` : null,
     '',
     selfTest ? 'Receiving this means the alarm can still reach you: the key, the sender domain and the address' : null,
     selfTest ? 'all work. Its ABSENCE is the signal, not its arrival, so a silent week is worth checking.' : null,
-    !selfTest ? 'This is your standing record of every coupon redemption, the abuse control for the uncapped codes.' : null,
-    !selfTest ? 'If this one looks wrong, set the code to active: false in house/coupons.yml.' : null,
-    !selfTest && redemptionCount ? 'The count can lag by one under simultaneous redemptions; the emails are the record, not it.' : null,
+    !selfTest ? 'This is your standing record of every membership an invitation makes.' : null,
+    !selfTest ? 'If this one looks wrong, remove the membership or ban the account in Admin.' : null,
+    !selfTest && redemptionCount ? 'The count can lag by one when two people accept at the same moment; the emails are the record.' : null,
   ].filter((line) => line !== null);
 
   // The same facts as the text above, in the same order, as a label/value block. A row is OMITTED on exactly
@@ -104,9 +100,8 @@ export function couponRedemptionNotice(record, { selfTest = false } = {}) {
     campaign && campaign !== code ? ['Campaign', campaign] : null,
     ['Member', `${login} (github_id ${githubId})`],
     ['Tier', tier],
-    ['Free until', until],
     redeemedAt ? ['Redeemed', redeemedAt] : null,
-    redemptionCount ? ['Total redemptions', `${redemptionCount}, including this one`] : null,
+    redemptionCount ? ['Members through this campaign', `${redemptionCount}, including this one`] : null,
   ].filter((row) => row !== null);
 
   // The closing guidance. On a real notice it tells the owner what to DO about a redemption that looks wrong.
@@ -115,17 +110,17 @@ export function couponRedemptionNotice(record, { selfTest = false } = {}) {
   const guidance = selfTest
     ? 'Receiving this means the alarm can still reach you: the key, the sender domain and the address all work. '
       + 'Its ABSENCE is the signal, not its arrival, so a silent week is worth checking.'
-    : 'This is your standing record of every coupon redemption, the abuse control for the uncapped codes. '
-      + 'If this one looks wrong, set the code to active: false in house/coupons.yml.'
-      + (redemptionCount ? ' The count can lag by one under simultaneous redemptions; the emails are the record, not it.' : '');
+    : 'This is your standing record of every membership an invitation makes. '
+      + 'If this one looks wrong, remove the membership or ban the account in Admin.'
+      + (redemptionCount ? ' The count can lag by one when two people accept at the same moment; the emails are the record.' : '');
 
   const { html } = opsEmail({
-    title: selfTest ? 'Coupon redemption alarm self-test' : 'Coupon redeemed',
+    title: selfTest ? 'Coupon redemption alarm self-test' : 'Invitation accepted',
     // A real notice opens with a plain lead sentence. The self-test does NOT: its warning is the entire point
     // of that email, so it goes in as an alert band instead, where a reader who only glances at the top of the
     // message still cannot mistake it for a redemption. Getting that wrong would train the owner to skim the
     // one notice this control exists to make them read.
-    lead: selfTest ? '' : 'A free-year coupon was just redeemed.',
+    lead: selfTest ? '' : 'Somebody just became a member through an invitation.',
     sections: [
       ...(selfTest
         ? [{

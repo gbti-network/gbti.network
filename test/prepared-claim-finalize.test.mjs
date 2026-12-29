@@ -51,7 +51,7 @@ test('sow-478: finalize MERGED also returns the CLAIMANT welcome record, built b
   assert.equal(imageKeys(kv).length, 0);
 });
 
-test('finalize MERGED: invite claimed (no year ever again), images deleted, listing claimed + minimized, ONE notify', async () => {
+test('finalize MERGED: invite claimed (it makes nobody else a member), images deleted, listing claimed + minimized, ONE notify', async () => {
   const { kv, listing, invite } = await locked();
   const gh = ghFake([], { pulls: new Map([[77, pull(77, { state: 'closed', merged: true })]]) });
   const f = await finalizeIfMerged({}, { listing, invite }, deps(kv, gh));
@@ -66,7 +66,7 @@ test('finalize MERGED: invite claimed (no year ever again), images deleted, list
   assert.equal(i.claimedBy, CLAIMANT);
   const kvWithCoupons = kv;
   kvWithCoupons.store.set('coupons:config', JSON.stringify({ generatedAt: NOW.toISOString(), coupons: [{ code: CAMPAIGN, freeDays: 365, active: true, tier: 'member' }] }));
-  assert.deepEqual(await resolveRedeemable(kvWithCoupons, CODE, NOW), { coupon: null, invite: null }, 'a claimed invite resolves to nothing');
+  assert.deepEqual(await resolveRedeemable(kvWithCoupons, CODE, NOW), null, 'a claimed invite resolves to nothing');
 
   const l = listingOf(kv);
   assert.equal(listingState(l), LISTING_STATE.claimed);

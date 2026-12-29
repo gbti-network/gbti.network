@@ -62,12 +62,12 @@ test('sow-185: reconcile.yml carries ALL FIVE price vars, including the legacy i
   }
 });
 
-test('sow-185: reconcile.yml and pr-membership-gate.yml agree on every price id', () => {
-  const rec = workflowPrices(read('.github/workflows/reconcile.yml'));
-  const gate = workflowPrices(read('.github/workflows/pr-membership-gate.yml'));
-  assert.equal(Object.keys(gate).length, 5, 'the gate workflow must carry the same five');
-  // Compared as whole objects so an id present in one and absent from the other fails, not just a mismatch.
-  assert.deepEqual(rec, gate, 'the two workflows must resolve a member to the same tier');
+test('sow-510: the merge gate carries no Stripe key and no price, because nothing bought is a membership', () => {
+  // It runs on pull_request_target, so a credential it does not need is one it must not hold.
+  const gate = read('.github/workflows/pr-membership-gate.yml');
+  assert.match(gate, /CF_KV_NAMESPACE_ID/, 'control: the workflow was read, and it still reads the member list');
+  assert.deepEqual(workflowPrices(gate), {});
+  assert.doesNotMatch(gate, /secrets\.STRIPE/);
 });
 
 test('sow-185: the wired ids are the PRODUCTION wrangler set, not the bare [vars] set', () => {

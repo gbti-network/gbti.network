@@ -369,72 +369,20 @@ test('POST /webhook with a bad signature returns 400 (fail closed)', async () =>
   );
 });
 
-test('GET /checkout/success with a matching session kicks regate and redirects to /account', async () => {
-  const env = fakeEnv();
+test('the old checkout: POST /checkout says memberships are not sold, and its return address lands on the account page', async () => {
   const session = await signSession({ githubId: '424242', githubLogin: 'octocat' }, SECRET);
-  let dispatched = null;
-  await withFetch(
-    (url, opts) => {
-      if (url.includes('/dispatches')) {
-        dispatched = JSON.parse(opts.body);
-        return { status: 204 }; // GitHub repository_dispatch accepted
-      }
-      return { status: 200, body: '' };
-    },
-    async () => {
-      const res = await worker.fetch(
-        req('GET', '/checkout/success?gh=424242&session_id=cs_test', {
-          headers: { Cookie: sessionCookieHeader(session) },
-        }),
-        env,
-        {},
-      );
-      assert.equal(res.status, 302);
-      assert.equal(res.headers.get('Location'), 'https://gbti.test/account');
-      assert.ok(dispatched, 'a repository_dispatch was kicked');
-      assert.equal(dispatched.event_type, 'regate');
-      assert.equal(dispatched.client_payload.github_id, '424242');
-    },
-  );
-});
-
-test('GET /checkout/success without a session redirects to /account but does NOT kick regate (fail closed)', async () => {
-  const env = fakeEnv();
-  let dispatched = false;
-  await withFetch(
-    (url) => {
-      if (url.includes('/dispatches')) dispatched = true;
-      return { status: 204 };
-    },
-    async () => {
-      const res = await worker.fetch(req('GET', '/checkout/success?gh=424242'), env, {});
-      assert.equal(res.status, 302);
-      assert.equal(res.headers.get('Location'), 'https://gbti.test/account');
-      assert.equal(dispatched, false, 'no re-gate without a valid session');
-    },
-  );
-});
-
-test('GET /checkout/success with a session that does not match gh does NOT kick regate (fail closed)', async () => {
-  const env = fakeEnv();
-  const session = await signSession({ githubId: '111', githubLogin: 'someone' }, SECRET);
-  let dispatched = false;
-  await withFetch(
-    (url) => {
-      if (url.includes('/dispatches')) dispatched = true;
-      return { status: 204 };
-    },
-    async () => {
-      const res = await worker.fetch(
-        req('GET', '/checkout/success?gh=424242', { headers: { Cookie: sessionCookieHeader(session) } }),
-        env,
-        {},
-      );
-      assert.equal(res.status, 302);
-      assert.equal(res.headers.get('Location'), 'https://gbti.test/account');
-      assert.equal(dispatched, false, 'gh must equal the session github_id to nudge');
-    },
-  );
+  const headers = { Cookie: sessionCookieHeader(session) };
+  await withFetch(() => ({ status: 204 }), async (calls) => {
+    const sold = await worker.fetch(req('POST', '/checkout', { headers }), fakeEnv(), {});
+    assert.equal(sold.status, 410);
+    assert.equal((await sold.json()).error, 'memberships_not_sold');
+    for (const h of [headers, {}]) {
+      const back = await worker.fetch(req('GET', '/checkout/success?gh=424242&session_id=cs_test', { headers: h }), fakeEnv(), {});
+      assert.equal(back.status, 302);
+      assert.equal(back.headers.get('Location'), 'https://gbti.test/account/');
+    }
+    assert.deepEqual(calls, [], 'nothing is asked of Stripe and nothing is dispatched');
+  });
 });
 
 test('unknown route returns 404', async () => {

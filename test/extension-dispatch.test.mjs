@@ -425,37 +425,6 @@ test('sow-291 Phase 2: /api/coupon-pool is admin-gated and reads the registry fr
   assert.notEqual(denied.status, 200);
 });
 
-test('SOW-119 QA: /api/coupon-refresh rewrites the cached couponUntil from the live oracle', async () => {
-  const data = { githubToken: 'tok', couponUntil: '2027-01-01T00:00:00.000Z' };
-  const store = { get: (k) => data[k] ?? null, set: (patch) => Object.assign(data, patch) };
-  // The oracle answers Stripe-paid (couponUntil suppressed): the stale grant date must be CLEARED.
-  const ctx = { ...ctxFor(), store, fetch: async () => ({ ok: true, json: async () => ({ status: 'paid', couponUntil: null }) }) };
-  const r = await dispatch(ctx, { pathname: '/api/coupon-refresh' });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.couponUntil, null);
-  assert.equal(data.couponUntil, null, 'the stale store value is cleared');
-});
-
-test('SOW-119 QA: /api/coupon-refresh leaves the store untouched when the oracle is unreachable', async () => {
-  const data = { githubToken: 'tok', couponUntil: '2027-01-01T00:00:00.000Z' };
-  const store = { get: (k) => data[k] ?? null, set: (patch) => Object.assign(data, patch) };
-  const ctx = { ...ctxFor(), store, fetch: async () => { throw new Error('oracle down'); } };
-  const r = await dispatch(ctx, { pathname: '/api/coupon-refresh' });
-  assert.equal(r.status, 400);
-  assert.equal(data.couponUntil, '2027-01-01T00:00:00.000Z', 'a transient outage must not wipe a real grant');
-});
-
-test('SOW-119 QA: /api/coupon-refresh reports a still-live grant (and keeps the store fresh)', async () => {
-  const until = '2027-06-01T00:00:00.000Z';
-  const data = { githubToken: 'tok', couponUntil: '2027-01-01T00:00:00.000Z' };
-  const store = { get: (k) => data[k] ?? null, set: (patch) => Object.assign(data, patch) };
-  const ctx = { ...ctxFor(), store, fetch: async () => ({ ok: true, json: async () => ({ status: 'paid', couponUntil: until }) }) };
-  const r = await dispatch(ctx, { pathname: '/api/coupon-refresh' });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.couponUntil, until);
-  assert.equal(data.couponUntil, until);
-});
-
 // sow-419 (owner, 2026-09-28: "I want to add social queue support back into the extension for superadmins. I miss
 // it."): the Social Queue popup is back in the avatar menu, so its relay is back. It forwards the member's token to the
 // Worker's /membership/social-queue, which is the superadmin gate; the extension decides nothing about the role.

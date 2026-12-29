@@ -13,6 +13,7 @@ import { githubFetchUser } from './oauth.mjs';
 import { resolveIdentity } from './identity.mjs'; // sow-161: cookie-session identity for the website admin surface
 import { rolesFromParsed, roleOf, isAdminRole, newsEditorsFromParsed, isNewsEditor, canEditNews, bansFromParsed, isBanned } from '../../membership/overrides-core.mjs';
 import { deriveMembershipFromCustomer } from '../../membership/derive-status.mjs'; // sow-229: both axes (status + tier) from one customer
+import { memberGrantLive } from '../../membership/member-grant.mjs';
 import { buildEnvPriceTierMap } from '../../membership/tier-gate.mjs'; // sow-229: env price -> tier map for the live Stripe tier
 import { TIER } from '../../membership/tiers.mjs';
 import { createStripeClient } from '../../clients/stripe.mjs';
@@ -147,7 +148,7 @@ export async function authorizeNewsEditor(request, env, deps = {}) {
 
 // sow-229: list coupon redemptions from the Worker KV BINDING. This is deliberately NOT the REST-based
 // scripts/lib/coupon-grants.mjs listCouponRedemptions (that reader is for the Node reconcile and speaks the
-// Cloudflare KV REST API); inside the Worker we read the binding. Returns { github_id -> { code, until, tier } }
+// Cloudflare KV REST API); inside the Worker we read the binding. Returns { github_id -> { code, tier } }
 // for every `redemption:<CODE>:<id>` record, so the roster can annotate a grant a member has redeemed but
 // reconcile has not yet folded into house/grandfathered.yml. Best-effort and fail-soft: any KV error yields {}
 // (the roster still renders, just without the pending annotation). Billing-class data, so it never leaves the
@@ -165,8 +166,8 @@ async function listPendingGrants(env) {
         const [, code, id] = m;
         let value = null;
         try { value = await env.SIGNUP_KV.get(k.name, 'json'); } catch { value = null; }
-        if (!value?.until) continue; // no recorded bound -> nothing to annotate
-        out[id] = { code, until: value.until, tier: value.tier ?? null }; // last record wins for a member with two codes
+        if (value?.revokedAt || !memberGrantLive(value)) continue; // taken back, or damaged: nothing to annotate
+        out[id] = { code, tier: value.tier ?? null }; // last record wins for a member with two codes
       }
       cursor = page?.list_complete ? '' : (page?.cursor || '');
     } while (cursor);

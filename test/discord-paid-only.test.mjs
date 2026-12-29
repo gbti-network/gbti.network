@@ -35,6 +35,8 @@ const freshMirror = (over = {}) => ({
   generatedAt: NOW.toISOString(), roles: { superadmins: [], admins: [], moderators: [] },
   bans: { bans: [] }, grandfathered: { grandfathered: [] }, ...over,
 });
+/** The member list with the test account on it. Only this makes a member (sow-510). */
+const memberMirror = (over = {}) => freshMirror({ grandfathered: { grandfathered: [{ github_id: '12345' }] }, ...over });
 const mirrorKv = (mirror) => ({ get: async (k) => (k === 'overrides:mirror' ? mirror : null), put: async () => {} });
 
 function fakeStripe(searchHit) {
@@ -91,48 +93,35 @@ test('sow-356: the join rule is built from the SAME sets as the role rule, so th
 });
 
 test('sow-356: resolveSignupRole names WHY it refused', async () => {
-  const ask = (customer, mirror = freshMirror()) => resolveSignupRole({ kv: mirrorKv(mirror), githubId: '12345', customer, now: NOW });
-  assert.deepEqual(await ask(freeCustomer), { access: 'locked', creator: false, eligible: false, reason: 'free' });
-  assert.deepEqual(await ask(lapsedCustomer), { access: 'locked', creator: false, eligible: false, reason: 'lapsed' });
-  assert.deepEqual(await ask(null), { access: 'locked', creator: false, eligible: false, reason: 'free' });
-  const banned = freshMirror({ bans: { bans: [{ github_id: '12345', reason: 'spam' }] } });
-  assert.deepEqual(await ask(paidCustomer, banned), { access: 'locked', creator: false, eligible: false, reason: 'banned' });
-  const paid = await ask(paidCustomer);
-  assert.equal(paid.eligible, true);
-  assert.equal(paid.reason, 'eligible');
+  const ask = (mirror) => resolveSignupRole({ kv: mirrorKv(mirror), githubId: '12345', now: NOW });
+  assert.deepEqual(await ask(freshMirror()), { access: 'locked', creator: false, eligible: false, reason: 'free' });
+  assert.deepEqual(await ask(memberMirror({ bans: { bans: [{ github_id: '12345', reason: 'spam' }] } })), { access: 'locked', creator: false, eligible: false, reason: 'banned' });
+  assert.deepEqual(await ask(memberMirror()), { access: 'member', creator: false, eligible: true, reason: 'eligible' });
 });
 
-test('sow-356: a broken overrides copy does NOT lock out a paying member', async () => {
-  // The refusal must not inherit the fail-closed answer of the ROLE. `locked` is what every failure path
-  // returns, so reading eligibility as `access !== locked` would refuse a subscriber whenever the mirror is
-  // stale or unreadable: today that only delays their role until the daily sync. Both stay true here: the role
-  // falls back to locked, and the join still happens.
-  const stale = freshMirror({ generatedAt: '2026-08-01T00:00:00.000Z' });
-  for (const [label, kv] of [['absent', mirrorKv(null)], ['stale', mirrorKv(stale)], ['throwing', { get: async () => { throw new Error('kv down'); } }]]) {
-    const r = await resolveSignupRole({ kv, githubId: '12345', customer: paidCustomer, now: NOW });
-    assert.equal(r.access, 'locked', `${label}: the role still fails closed`);
-    if (label === 'throwing') {
-      // A throw is indistinguishable from a bug, so it refuses. The two readable-but-untrustworthy cases do not.
-      assert.equal(r.eligible, false, 'a thrown read refuses');
-      assert.equal(r.reason, 'unknown');
-    } else {
-      assert.equal(r.eligible, true, `${label}: a paying member still joins`);
-    }
+test('sow-356: a list that cannot be read refuses as "unknown", never as "free", and an own grant still joins', async () => {
+  // "We could not look" is not "you are not a member": the page says try again for one and shows the way in for the other.
+  const stale = memberMirror({ generatedAt: '2026-08-01T00:00:00.000Z' });
+  for (const [label, mirror] of [['absent', null], ['stale', stale]]) {
+    const r = await resolveSignupRole({ kv: mirrorKv(mirror), githubId: '12345', now: NOW });
+    assert.deepEqual(r, { access: 'locked', creator: false, eligible: false, reason: 'unknown' }, label);
+    const own = { get: async (k) => (k === 'overrides:mirror' ? mirror : k === couponGrantKey('12345') ? { life: true } : null) };
+    assert.equal((await resolveSignupRole({ kv: own, githubId: '12345', now: NOW })).eligible, true, label);
   }
-  // And the same fallback refuses a free account, so it is not a hole.
-  const free = await resolveSignupRole({ kv: mirrorKv(null), githubId: '12345', customer: freeCustomer, now: NOW });
-  assert.deepEqual(free, { access: 'locked', creator: false, eligible: false, reason: 'free' });
+  const throwing = { get: async () => { throw new Error('kv down'); } };
+  assert.equal((await resolveSignupRole({ kv: throwing, githubId: '12345', now: NOW })).reason, 'unknown');
 });
 
 // ---------------------------------------------------------------------------
 // 2. The join
 // ---------------------------------------------------------------------------
 
-test('sow-356: a free, lapsed or banned account is neither added to the server nor recorded as linked', async () => {
-  const banned = freshMirror({ bans: { bans: [{ github_id: '12345', reason: 'spam' }] } });
+test('sow-356: a free or banned account, or one with only a subscription, is neither added to the server nor recorded as linked', async () => {
+  const banned = memberMirror({ bans: { bans: [{ github_id: '12345', reason: 'spam' }] } });
   const cases = [
     ['free', { customer: freeCustomer }, 'free'],
-    ['lapsed', { customer: lapsedCustomer }, 'lapsed'],
+    ['an old trial clock', { customer: lapsedCustomer }, 'free'],
+    ['a live subscription', { customer: paidCustomer }, 'free'],
     ['banned', { customer: paidCustomer, mirror: banned }, 'banned'],
     ['no customer at all', { customer: null }, 'free'],
   ];
@@ -150,8 +139,8 @@ test('sow-356: a free, lapsed or banned account is neither added to the server n
   }
 });
 
-test('sow-356: a paying member still joins, with the role and the recorded link', async () => {
-  const { result, discord, stripe } = await link({ customer: paidCustomer });
+test('sow-356: a member still joins, with the role and the recorded link', async () => {
+  const { result, discord, stripe } = await link({ customer: freeCustomer, mirror: memberMirror() });
   assert.equal(result.discordLinked, true);
   assert.deepEqual(result.discordOutcome, { joined: true, roleAssigned: true, role: 'member' });
   assert.deepEqual(discord.calls.addGuildMember[0].opts.roles, ['role-member']);
@@ -159,14 +148,13 @@ test('sow-356: a paying member still joins, with the role and the recorded link'
   assert.equal(stripe.calls.update[0].args.metadata.discord_user_id, 'd-987', 'and the link IS recorded');
 });
 
-test('sow-356: a live invite grant joins, because an invite is a paid membership', async () => {
-  // The coupon population is the reason the rule is not simply "has a Stripe subscription". A grant is
-  // authoritative before the nightly fold lands, and resolveSignupRole reads the EXISTING grant from KV, which
+test('sow-356: a live invite grant joins, because an invitation is a membership', async () => {
+  // A grant is authoritative before the nightly fold lands, and resolveSignupRole reads the EXISTING grant from KV, which
   // is what the deferred Discord leg always carries.
-  const grant = { until: '2027-09-17T00:00:00.000Z', tier: 'member' };
+  const grant = { life: true, tier: 'member' };
   const kv = { get: async (k) => (k === 'overrides:mirror' ? freshMirror() : (k === couponGrantKey('12345') ? grant : null)), put: async () => {} };
   const discord = fakeDiscord();
-  const stripe = fakeStripe(freeCustomer); // no subscription: the grant is the whole reason they may join
+  const stripe = fakeStripe(freeCustomer);
   const result = await runSignup({ identity: IDENTITY, stripe, discord, kv, config: CONFIG, now: NOW });
   assert.equal(result.discordLinked, true, 'an invitee joins');
   assert.deepEqual(discord.calls.addGuildMember[0].opts.roles, ['role-member']);
@@ -192,16 +180,11 @@ test('sow-356: the decision is taken BEFORE the Customer write, not after it', a
 // 3. The endpoints that could route around the join
 // ---------------------------------------------------------------------------
 
-test('sow-356: discordJoinEligibility answers from the record, and says when it could not look', async () => {
-  const ask = (customer) => discordJoinEligibility({ kv: mirrorKv(freshMirror()), stripe: fakeStripe(customer), githubId: '12345', now: NOW });
-  assert.deepEqual(await ask(paidCustomer), { known: true, eligible: true, reason: 'eligible' });
-  assert.deepEqual(await ask(freeCustomer), { known: true, eligible: false, reason: 'free' });
-  const broken = { findCustomerByGithubId: async () => { throw new Error('stripe down'); } };
-  assert.deepEqual(
-    await discordJoinEligibility({ kv: mirrorKv(freshMirror()), stripe: broken, githubId: '12345', now: NOW }),
-    { known: false, eligible: false, reason: 'unknown' },
-    'a failed lookup is not a yes',
-  );
+test('sow-356: discordJoinEligibility answers from the list, and says when it could not look', async () => {
+  const ask = (kv) => discordJoinEligibility({ kv, githubId: '12345', now: NOW });
+  assert.deepEqual(await ask(mirrorKv(memberMirror())), { known: true, eligible: true, reason: 'eligible' });
+  assert.deepEqual(await ask(mirrorKv(freshMirror())), { known: true, eligible: false, reason: 'free' });
+  assert.deepEqual(await ask({ get: async () => { throw new Error('kv down'); } }), { known: false, eligible: false, reason: 'unknown' }, 'a failed lookup is not a yes');
 });
 
 test('sow-356: the invite endpoint refuses an account that may not be in the server', async () => {
@@ -209,14 +192,14 @@ test('sow-356: the invite endpoint refuses an account that may not be in the ser
   const fetchUser = async () => ({ githubId: '12345', githubLogin: 'octocat' });
   const env = { DISCORD_INVITE_URL: 'https://discord.gg/vanity' }; // a static fallback IS available
   const kv = { get: async () => null, put: async () => {} };
-  const real = (customer) => (githubId) => discordJoinEligibility({ kv: mirrorKv(freshMirror()), stripe: fakeStripe(customer), githubId, now: NOW });
+  const real = (mirror) => (githubId) => discordJoinEligibility({ kv: mirrorKv(mirror), githubId, now: NOW });
 
-  const free = await handleDiscordInvite(req, env, { fetchUser, kv, checkJoin: real(freeCustomer) });
+  const free = await handleDiscordInvite(req, env, { fetchUser, kv, checkJoin: real(freshMirror()) });
   assert.equal(free.status, 403);
   assert.equal(free.body.error, 'membership_required');
   assert.ok(!JSON.stringify(free.body).includes('discord.gg'), 'and no invite leaks in the refusal');
 
-  const paid = await handleDiscordInvite(req, env, { fetchUser, kv, checkJoin: real(paidCustomer) });
+  const paid = await handleDiscordInvite(req, env, { fetchUser, kv, checkJoin: real(memberMirror()) });
   assert.equal(paid.status, 200);
   assert.equal(paid.body.url, 'https://discord.gg/vanity');
 
@@ -237,7 +220,8 @@ test('sow-356: the invite ROUTE is wired to the gate, not just the handler', asy
     STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PRICE_ID: 'price_x', DISCORD_BOT_TOKEN: 'bot-token',
     DISCORD_GUILD_ID: 'guild-1', DISCORD_INVITE_URL: 'https://discord.gg/vanity',
   };
-  const drive = async (customer) => {
+  const drive = async (customer, mirror) => {
+    env.SIGNUP_KV = mirrorKv({ ...mirror, generatedAt: new Date(Date.now() - 1000).toISOString() }); // the route runs on the real clock
     const original = globalThis.fetch;
     globalThis.fetch = async (url) => {
       const u = String(url);
@@ -252,10 +236,10 @@ test('sow-356: the invite ROUTE is wired to the gate, not just the handler', asy
       return { status: res.status, body: await res.json() };
     } finally { globalThis.fetch = original; }
   };
-  const free = await drive(freeCustomer);
-  assert.equal(free.status, 403, 'a free account gets no invite from the route either');
+  const free = await drive(paidCustomer, freshMirror());
+  assert.equal(free.status, 403, 'an account with only a subscription gets no invite from the route either');
   assert.equal(free.body.error, 'membership_required');
-  const paid = await drive(paidCustomer);
+  const paid = await drive(freeCustomer, memberMirror());
   assert.equal(paid.status, 200);
   assert.equal(paid.body.url, 'https://discord.gg/vanity');
 });

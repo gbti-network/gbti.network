@@ -16,21 +16,19 @@ import assert from 'node:assert/strict';
 
 import { signSession } from '../workers/signup/session.mjs';
 import worker, { packState, unpackState } from '../workers/signup/index.mjs';
-import { fakeEnv, withFetch, req } from './lib/worker-fixtures.mjs';
+import { fakeEnv, withFetch, req, kvWithMembers } from './lib/worker-fixtures.mjs';
 
-// sow-356: the link start now reads the Customer to decide whether this account may be in the server at all, so
-// these cases route Stripe explicitly. Without it the route would reach the real api.stripe.com, and the test
-// would pass on a failed lookup (which continues, by design) rather than on the case it names.
+// The member list decides who may link; the Stripe Customer is only where the Discord id is recorded, so it is routed here.
 const stripeSearch = (customer) => (url) => {
   if (url.includes('api.stripe.com/v1/customers/search')) return { status: 200, body: { data: customer ? [customer] : [] } };
   return { status: 200, body: '' };
 };
 
 test('SOW Part C: /discord/link/start with a session -> Discord OAuth carrying the verified github_id + a nonce', async () => {
-  const env = fakeEnv();
+  const env = fakeEnv({ SIGNUP_KV: kvWithMembers('424242') });
   const session = await signSession({ githubId: '424242', githubLogin: 'octocat' }, env.SESSION_SECRET);
-  const paying = { id: 'cus_x', metadata: { github_id: '424242' }, subscriptions: { data: [{ status: 'active', items: { data: [{ price: { id: 'price_x' } }] } }] } };
-  await withFetch(stripeSearch(paying), async () => {
+  const member = { id: 'cus_x', metadata: { github_id: '424242' } };
+  await withFetch(stripeSearch(member), async () => {
     const res = await worker.fetch(req('GET', '/discord/link/start', { headers: { Cookie: 'gbti_session=' + session } }), env, {});
     assert.equal(res.status, 302);
     const location = res.headers.get('Location');
@@ -45,9 +43,9 @@ test('SOW Part C: /discord/link/start with a session -> Discord OAuth carrying t
 
 test('sow-356: /discord/link/start turns a free account back BEFORE the Discord sign-in', async () => {
   // Refusing at the callback alone would walk a free account through a Discord consent screen for something it
-  // cannot have. A failed Stripe read still continues, because the callback resolves again and refuses there: a
-  // billing hiccup should cost a paying member a click, not the ability to join.
-  const env = fakeEnv();
+  // cannot have. A member list that cannot be read still continues, because the callback resolves again and refuses there:
+  // a hiccup should cost a member a click, not the ability to join.
+  const env = fakeEnv({ SIGNUP_KV: kvWithMembers('1') });
   const session = await signSession({ githubId: '424242', githubLogin: 'octocat' }, env.SESSION_SECRET);
   const free = { id: 'cus_x', metadata: { github_id: '424242' } };
   await withFetch(stripeSearch(free), async () => {
@@ -55,9 +53,10 @@ test('sow-356: /discord/link/start turns a free account back BEFORE the Discord 
     assert.equal(res.status, 302);
     assert.equal(res.headers.get('Location'), 'https://gbti.test/membership/?discord=members-only');
   });
-  await withFetch(() => ({ status: 500, body: 'stripe down' }), async () => {
+  env.SIGNUP_KV = fakeEnv().SIGNUP_KV; // no list at all
+  await withFetch(stripeSearch(free), async () => {
     const res = await worker.fetch(req('GET', '/discord/link/start', { headers: { Cookie: 'gbti_session=' + session } }), env, {});
-    assert.ok((res.headers.get('Location') || '').startsWith('https://discord.com/api/oauth2/authorize'), 'an unreadable record continues');
+    assert.ok((res.headers.get('Location') || '').startsWith('https://discord.com/api/oauth2/authorize'), 'an unreadable list continues');
   });
 });
 
@@ -84,10 +83,10 @@ const discordCallback = (customer) => (url) => {
 };
 
 test('SOW Part C: the Discord-link callback links discord_user_id + role to the EXISTING Customer (nonce-checked)', async () => {
-  const env = fakeEnv({ DISCORD_INVITE_URL: 'https://discord.gg/test' });
+  const env = fakeEnv({ DISCORD_INVITE_URL: 'https://discord.gg/test', SIGNUP_KV: kvWithMembers('5') });
   const startState = await packState({ githubId: '5', githubLogin: 'octocat', nonce: 'n1', link: true }, env);
-  const paying = { id: 'cus_x', metadata: { github_id: '5' }, subscriptions: { data: [{ status: 'active', items: { data: [{ price: { id: 'price_x' } }] } }] } };
-  await withFetch(discordCallback(paying), async (calls) => {
+  const member = { id: 'cus_x', metadata: { github_id: '5' } };
+  await withFetch(discordCallback(member), async (calls) => {
     const res = await worker.fetch(
       req('GET', '/signup/discord/callback?code=dcode&state=' + encodeURIComponent(startState), { headers: { Cookie: 'gbti_oauth_nonce=n1' } }),
       env, {},
@@ -101,14 +100,14 @@ test('SOW Part C: the Discord-link callback links discord_user_id + role to the 
   });
 });
 
-test('sow-356: a lapsed account is refused the link, recorded nowhere, and lands on the membership page', async () => {
+test('sow-356: an account that is not a member is refused the link, even with a live subscription, recorded nowhere, and lands on the membership page', async () => {
   // The whole refusal, end to end, in the order it has to hold: no guild call, nothing written to Stripe, and a
   // destination that is NOT the server invite. The invite URL is configured here, so landing on the membership
   // page is a decision rather than a fallback.
-  const env = fakeEnv({ DISCORD_INVITE_URL: 'https://discord.gg/test' });
+  const env = fakeEnv({ DISCORD_INVITE_URL: 'https://discord.gg/test', SIGNUP_KV: kvWithMembers('1') });
   const startState = await packState({ githubId: '5', githubLogin: 'octocat', nonce: 'n1', link: true }, env);
-  const lapsed = { id: 'cus_x', metadata: { github_id: '5', trial_started_at: '2020-01-01T00:00:00.000Z' } };
-  await withFetch(discordCallback(lapsed), async (calls) => {
+  const subscriber = { id: 'cus_x', metadata: { github_id: '5' }, subscriptions: { data: [{ status: 'active', items: { data: [{ price: { id: 'price_x' } }] } }] } };
+  await withFetch(discordCallback(subscriber), async (calls) => {
     const res = await worker.fetch(
       req('GET', '/signup/discord/callback?code=dcode&state=' + encodeURIComponent(startState), { headers: { Cookie: 'gbti_oauth_nonce=n1' } }),
       env, {},

@@ -18296,24 +18296,23 @@ function memberFolder(v) {
   return typeof v === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v) ? v : null;
 }
 async function fetchStripeStatus({ token, signupBase, fetch = globalThis.fetch } = {}) {
-  if (!token || !signupBase) return { status: "unknown", effectiveStatus: "unknown", couponUntil: null, paidTier: "none", folder: null };
+  if (!token || !signupBase) return { status: "unknown", effectiveStatus: "unknown", paidTier: "none", folder: null };
   try {
     const res = await fetch(`${String(signupBase).replace(/\/$/, "")}/membership/status`, {
       headers: { Authorization: `Bearer ${token}` }
     });
-    if (!res.ok) return { status: "unknown", effectiveStatus: "unknown", couponUntil: null, paidTier: "none", folder: null };
+    if (!res.ok) return { status: "unknown", effectiveStatus: "unknown", paidTier: "none", folder: null };
     const data = await res.json();
-    return { status: data?.status ?? "unknown", effectiveStatus: typeof data?.effectiveStatus === "string" ? data.effectiveStatus : "unknown", couponUntil: data?.couponUntil ?? null, paidTier: typeof data?.paidTier === "string" ? data.paidTier : "none", folder: memberFolder(data?.folder) };
+    return { status: data?.status ?? "unknown", effectiveStatus: typeof data?.effectiveStatus === "string" ? data.effectiveStatus : "unknown", paidTier: typeof data?.paidTier === "string" ? data.paidTier : "none", folder: memberFolder(data?.folder) };
   } catch {
-    return { status: "unknown", effectiveStatus: "unknown", couponUntil: null, paidTier: "none", folder: null };
+    return { status: "unknown", effectiveStatus: "unknown", paidTier: "none", folder: null };
   }
 }
 async function resolveMembership({ githubId, token, signupBase, readFile, fetch = globalThis.fetch, now = Date.now() } = {}) {
-  const { status: stripeStatus, effectiveStatus: effectiveStatus2, couponUntil: workerCouponUntil, paidTier: workerPaidTier, folder } = await fetchStripeStatus({ token, signupBase, fetch });
+  const { status: stripeStatus, effectiveStatus: effectiveStatus2, paidTier: workerPaidTier, folder } = await fetchStripeStatus({ token, signupBase, fetch });
   const membership = effectiveStatus2 && effectiveStatus2 !== "unknown" ? effectiveStatus2 : stripeStatus || "unknown";
-  const couponUntil = membership === "banned" ? null : workerCouponUntil ?? null;
   const paidTier = membership === "banned" ? "none" : workerPaidTier ?? "none";
-  return { stripeStatus, membership, couponUntil, paidTier, folder: folder ?? null };
+  return { stripeStatus, membership, paidTier, folder: folder ?? null };
 }
 
 // membership/devlog-core.mjs
@@ -18538,8 +18537,8 @@ function buildContext(store) {
       const id = store.get("identity");
       if (!token || !id?.githubId) return "unknown";
       if (!membershipFlight) {
-        membershipFlight = resolveMembership({ githubId: String(id.githubId), token, signupBase: SIGNUP_BASE, readFile: (p) => reader.readFile(p) }).then(({ stripeStatus, membership, couponUntil, paidTier, folder }) => {
-          store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? "none" });
+        membershipFlight = resolveMembership({ githubId: String(id.githubId), token, signupBase: SIGNUP_BASE, readFile: (p) => reader.readFile(p) }).then(({ stripeStatus, membership, paidTier, folder }) => {
+          store.set({ stripeStatus, membership, paidTier: paidTier ?? "none" });
           const cur = store.get("identity");
           if (folder && cur && String(cur.githubId) === String(id.githubId) && cur.username !== folder && !store.get("repoPath")) store.set({ identity: { ...cur, username: folder } });
           return membership ?? "unknown";
@@ -18676,8 +18675,6 @@ function getStatus(ctx2) {
     repoPath: ctx2.store?.get("repoPath") ?? null,
     mcpEnabled: ctx2.store?.get("mcpEnabled") ?? null,
     membership,
-    couponUntil: ctx2.store?.get("couponUntil") ?? null,
-    // SOW-119 QA: the coupon-grant end date (the expiry countdown)
     paidTier: ctx2.store?.get("paidTier") ?? "none",
     // sow-185: the resolved paid TIER (presentation-only; authorizeCreator is the real gate)
     canPublish: canPublish(membership),
@@ -22084,8 +22081,8 @@ async function confirmDeviceLogin(ctx2, {
   const overridesReadable = readFile && readFile("house/roles.yml") != null;
   if (overridesReadable) {
     try {
-      const { stripeStatus, membership, couponUntil, paidTier, folder } = await resolveMembershipImpl({ githubId: user.id, token, signupBase, readFile, fetch });
-      ctx2.store.set({ stripeStatus, membership, couponUntil: couponUntil ?? null, paidTier: paidTier ?? "none" });
+      const { stripeStatus, membership, paidTier, folder } = await resolveMembershipImpl({ githubId: user.id, token, signupBase, readFile, fetch });
+      ctx2.store.set({ stripeStatus, membership, paidTier: paidTier ?? "none" });
       workerFolder = folder ?? null;
     } catch {
       ctx2.store.set({ membership: "unknown" });
@@ -23003,7 +23000,7 @@ var TOOLS = [
   // optional `suggestedNote`, a factual starting point their note box opens with, which they edit or keep.
   {
     name: "prepare_listing",
-    description: "SUPERADMIN ONLY. Prepare a PROJECT listing for someone who is not a member yet, and get back a private invitation link to send them. Nothing is published now: the project waits privately until the recipient opens the link, signs in (for someone who is not a member yet, the invitation carries the free year of `campaign`; tied with `githubLogin` to an account that is already a member, it grants no year and the page offers none, so never mention a free year in `message` to an existing member), writes their own author note and publishes it in their own folder. The author note belongs to the recipient, so this tool takes no authorNote: they write and publish their own when they claim it. You may pass `suggestedNote`, a starting point that pre-fills their note box and that they edit or keep. State facts about the work in it; never invent their reasons. Write facts about the work only (what it does, its features, its links), never first-person claims about the person, their motives or their history. input is the item frontmatter (a project unless `type` says prompt): title, slug (lowercase letters, digits and hyphens, at most 64 characters), shortDescription, icon and featuredImage (16:10) as ./images/<name> references; optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, pricingUrl, links[] (http or https, public only; each type is one of " + CONTENT_LINK_TYPES_SENTENCE + "), license (an exact id from house/licenses.yml, call list_vocabulary for the full list) and licenseUrl, gallery[], video. The markdown `body` is the project description. Pass every referenced image in `images` as { name, path } (a file on this machine, local agent server only) or { name, dataBase64 }: a lowercase png, jpg, webp or gif name, at most 12 images of 1 MB each. A new listing that sets neither banner nor bannerPreset gets the plain dark header (bannerPreset ink). `githubLogin` ties the invitation to one GitHub account; leave it out and the first person to use the link can claim it. Pass `id` from an earlier call to edit that listing (input and body then replace the stored project). Returns { id, code, link, state, bound }, plus boundLogin and boundGithubId for a tied listing, read back after the save so you can check the account number is the person you meant. The link works until it is claimed or revoked, so send it to the recipient only.",
+    description: "SUPERADMIN ONLY. Prepare a PROJECT listing for someone who is not a member yet, and get back a private invitation link to send them. Nothing is published now: the project waits privately until the recipient opens the link, signs in (which makes somebody who is not a member yet a member, for life; never mention a length, a price or a free year in `message`), writes their own author note and publishes it in their own folder. The author note belongs to the recipient, so this tool takes no authorNote: they write and publish their own when they claim it. You may pass `suggestedNote`, a starting point that pre-fills their note box and that they edit or keep. State facts about the work in it; never invent their reasons. Write facts about the work only (what it does, its features, its links), never first-person claims about the person, their motives or their history. input is the item frontmatter (a project unless `type` says prompt): title, slug (lowercase letters, digits and hyphens, at most 64 characters), shortDescription, icon and featuredImage (16:10) as ./images/<name> references; optional: categories[] (an ordered taxonomy path, call list_vocabulary for the tree), tags[], pricing, pricingUrl, links[] (http or https, public only; each type is one of " + CONTENT_LINK_TYPES_SENTENCE + "), license (an exact id from house/licenses.yml, call list_vocabulary for the full list) and licenseUrl, gallery[], video. The markdown `body` is the project description. Pass every referenced image in `images` as { name, path } (a file on this machine, local agent server only) or { name, dataBase64 }: a lowercase png, jpg, webp or gif name, at most 12 images of 1 MB each. A new listing that sets neither banner nor bannerPreset gets the plain dark header (bannerPreset ink). `githubLogin` ties the invitation to one GitHub account; leave it out and the first person to use the link can claim it. Pass `id` from an earlier call to edit that listing (input and body then replace the stored project). Returns { id, code, link, state, bound }, plus boundLogin and boundGithubId for a tied listing, read back after the save so you can check the account number is the person you meant. The link works until it is claimed or revoked, so send it to the recipient only.",
     inputSchema: obj(
       {
         type: { type: "string", enum: ["project", "prompt"], description: "Optional. What is being prepared. Defaults to project (sow-475)." },
@@ -23012,9 +23009,9 @@ var TOOLS = [
         recipientName: { type: "string", description: "The name the invitation greets, at most 60 characters." },
         message: { type: "string", description: 'Your personal message to the recipient, plain text, at most 1000 characters. It is shown only on the invitation page, after a greeting the page adds on its own ("Hi <recipientName>,"), so do not open with a greeting.' },
         suggestedNote: { type: "string", description: "Optional. A suggested author note, plain text, at most 2000 characters. It is a starting point they can edit or keep: it shows in the preview as a suggestion and pre-fills the note box when they claim the listing, and nothing is published until they submit their own. State facts about the work; never invent their reasons, motives or history. On an edit, an empty string clears it." },
-        githubLogin: { type: "string", description: "Optional. The GitHub account of the recipient. Only that account can claim the listing or its free year. When that account is already a member, the invitation offers no free year." },
+        githubLogin: { type: "string", description: "Optional. The GitHub account of the recipient. Only that account can claim the listing." },
         creditPreparer: { type: "boolean", description: "Optional (sow-475). When true, YOU are added to the claimed item's contributors, because GBTI authored it rather than writing about the recipient's own work. Set only on a create; the recipient is shown it on the claim page before deciding. Default false." },
-        campaign: { type: "string", description: "The coupon campaign whose free year the invitation grants to someone who is not a member yet. It must be active." },
+        campaign: { type: "string", description: "The campaign CODE this person is recorded under: where they came from. It must be active. They are not shown it." },
         images: {
           type: "array",
           description: "The images the project references, each staged privately before the save. Give each as { name, path } with a file on this machine (local agent server only; PNG, JPEG, GIF or WebP, at most 1 MB), or as { name, dataBase64 }. The save waits until every staged image reads back.",

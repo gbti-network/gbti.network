@@ -7,11 +7,10 @@ import assert from 'node:assert/strict';
 import {
   deleteKvKey, eraseActivity, eraseFollows, eraseLookupCache, eraseNewsOpens, planErasure, runErasure,
   eraseDiscordRoles, eraseContent, eraseStripeCustomer, ACTIVITY_KEY, FOLLOWS_KEY, LOOKUP_KEY, MEMBERS_INDEX_PATH,
-  eraseCouponGrant, eraseCouponRedemptions, COUPON_GRANT_KEY, minimizeCouponGrant, eraseCouponLock,
+  eraseCouponGrant, eraseCouponRedemptions, COUPON_GRANT_KEY, eraseCouponLock,
   minimizeRedeemedInvites, eraseNotifications, NOTIFICATIONS_KEY, eraseReverseFollows,
 } from '../scripts/lib/erase-member.mjs';
 import { FOLLOWERS_KEY } from '../membership/member-followers.mjs';
-import { GRANDFATHERED_PATH } from '../scripts/lib/coupon-grants.mjs';
 import { couponLockKey } from '../membership/coupon-lock.mjs';
 import { parseArgs } from '../scripts/erase-member.mjs';
 
@@ -388,37 +387,25 @@ test('couponLockKey is keyed, stable, id-specific, and null without a salt', asy
   assert.equal(await couponLockKey(null, '9'), null);
 });
 
-test('minimizeCouponGrant writes the hashed lock BEFORE deleting the raw record', async () => {
-  const order = [];
-  const fetchImpl = async (url, init = {}) => {
-    const key = decodeURIComponent(url.split('/values/')[1]);
-    if (init.method === 'PUT') { order.push(`put:${key}`); return { ok: true }; }
-    if (init.method === 'DELETE') { order.push(`del:${key}`); return { ok: true }; }
-    return { ok: true, text: async () => JSON.stringify({ code: 'CODEABLEYEAR', until: '2027-01-01T00:00:00.000Z' }) };
-  };
+test('sow-510: erasure deletes the grant AND the lock an earlier erasure left, and the plan says so', async () => {
+  // The lock existed to stop one person taking a free year twice. A membership has no length, so there is nothing to take
+  // twice, and keeping a trace of somebody who asked to be erased is no longer worth anything.
+  const gone = [];
+  const fetchImpl = async (url, init = {}) => { if (init.method === 'DELETE') gone.push(decodeURIComponent(url.split('/values/')[1])); return { ok: true, text: async () => '{}' }; };
   const env = { ...CF, COUPON_LOCK_KEY: 's3cret' };
-  const res = await minimizeCouponGrant({ githubId: '9', env, fetchImpl });
-  assert.equal(res.deleted, true);
-  const lockKey = await couponLockKey('s3cret', '9');
-  // Order is load-bearing: dying between the two must leave a duplicate lock (harmless), never no lock.
-  assert.deepEqual(order, [`put:${lockKey}`, 'del:coupon-grant:9']);
-});
-
-test('minimizeCouponGrant KEEPS the raw record when no salt is configured (fail closed)', async () => {
-  const calls = [];
-  const fetchImpl = async (url, init = {}) => { calls.push(init.method ?? 'GET'); return { ok: true, text: async () => '{}' }; };
-  const res = await minimizeCouponGrant({ githubId: '9', env: CF, fetchImpl });
-  assert.equal(res.skipped, true);
-  assert.match(res.reason, /COUPON_LOCK_KEY/);
-  assert.match(res.reason, /KEPT/, 'says plainly that the raw record was left in place');
-  assert.equal(calls.length, 0, 'nothing is deleted: losing the lock would restore the coupon exploit');
-});
-
-test('erasure MINIMIZES the coupon grant; it does not delete it (owner ruling)', async () => {
+  assert.equal((await eraseCouponGrant({ githubId: '9', env, fetchImpl })).deleted, true);
+  assert.equal((await eraseCouponLock({ githubId: '9', env, fetchImpl })).deleted, true);
+  assert.deepEqual(gone, ['coupon-grant:9', await couponLockKey('s3cret', '9')]);
   const plan = planErasure({ githubId: '9', username: 'alice' });
-  const step = plan.find((s) => s.step === 'coupon-grant');
-  assert.match(step.action, /MINIMIZE/);
-  assert.doesNotMatch(step.action, /Hard-delete/);
+  for (const step of ['coupon-grant', 'coupon-lock']) assert.ok(plan.some((s) => s.step === step), step);
+  assert.doesNotMatch(plan.find((s) => s.step === 'coupon-grant').action, /MINIMIZE|keep/i);
+});
+
+test('without the salt the lock cannot be found, which is reported, and the grant is still deleted', async () => {
+  const r = await eraseCouponLock({ githubId: '9', env: CF, fetchImpl: async () => { throw new Error('should not fetch'); } });
+  assert.equal(r.skipped, true);
+  assert.match(r.reason, /COUPON_LOCK_KEY/);
+  assert.equal((await eraseCouponGrant({ githubId: '9', env: CF, fetchImpl: async () => ({ ok: true }) })).deleted, true);
 });
 
 // --- Stripe delete (opt-in) ---------------------------------------------------------------------------------

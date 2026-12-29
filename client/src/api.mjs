@@ -61,7 +61,7 @@ import {
   listInvitesOp,
   createInviteOp,
   updateInviteOp,
-  refreshCouponUntil, governanceAdminOp } from './operations.mjs';
+  governanceAdminOp } from './operations.mjs';
 import { getSettings, updateSettings, getBilling, getReferral } from './settings-ops.mjs';
 import { fieldsFor } from './form-fields.mjs';
 import { renderMarkdown } from './markdown.mjs';
@@ -209,7 +209,6 @@ export async function handleApi(reqInfo, ctx) {
     if (method === 'POST') return run(() => createInviteOp(ctx, body ?? {}));
     if (method === 'PATCH') return run(() => updateInviteOp(ctx, body ?? {}));
   }
-  if (method === 'GET' && pathname === '/api/coupon-refresh') return run(() => refreshCouponUntil(ctx)); // SOW-119 QA: live-oracle recheck before the expiry popup
 
   // Role-gated admin/superadmin actions (the operations enforce the capability; the gate is authoritative).
   if (method === 'POST' && pathname === '/api/admin') {

@@ -7,18 +7,19 @@ import { membershipCouponUsage } from '../workers/signup/membership-coupons-admi
 
 const CTX = { actor: { githubId: '2002207', login: 'atwellpub' }, now: new Date('2026-07-15T12:00:00.000Z') };
 // sow-185: the shipped shape now names a tier on every active coupon.
-const POOL = { coupons: [{ code: 'CODEABLEYEAR', freeDays: 365, active: true, tier: 'creator', note: '', maxRedemptions: null, expiresAt: null }] };
+const POOL = { coupons: [{ code: 'CODEABLEYEAR', freeDays: 365, active: true, tier: 'creator', note: '', maxRedemptions: null, expiresAt: null }] }; // an entry from before sow-510
 
 test('addCouponEdit adds a normalized coupon and rejects dups + junk', () => {
-  const r = addCouponEdit(POOL, { code: ' summer25 ', freeDays: 90, note: 'Summer promo' }, CTX);
+  const r = addCouponEdit(POOL, { code: ' summer25 ', note: 'Summer promo' }, CTX);
   assert.equal(r.changed, true);
   assert.equal(r.next.coupons.length, 2);
-  assert.deepEqual(r.next.coupons[1], { code: 'SUMMER25', freeDays: 90, active: true, tier: 'member', note: 'Summer promo', maxRedemptions: null, expiresAt: null });
+  assert.deepEqual(r.next.coupons[1], { code: 'SUMMER25', active: true, tier: 'member', note: 'Summer promo', expiresAt: null });
   assert.equal(r.audit.action, 'coupon-add');
-  assert.throws(() => addCouponEdit(POOL, { code: 'codeableyear', freeDays: 30 }, CTX), CouponEditError);
-  assert.throws(() => addCouponEdit(POOL, { code: 'bad code', freeDays: 30 }, CTX), CouponEditError);
-  assert.throws(() => addCouponEdit(POOL, { code: 'OK', freeDays: 0 }, CTX), CouponEditError);
-  assert.throws(() => addCouponEdit(POOL, { code: 'OKOK', freeDays: 30, maxRedemptions: 0 }, CTX), CouponEditError);
+  assert.throws(() => addCouponEdit(POOL, { code: 'codeableyear' }, CTX), CouponEditError);
+  assert.throws(() => addCouponEdit(POOL, { code: 'bad code' }, CTX), CouponEditError);
+  assert.throws(() => addCouponEdit(POOL, { code: 'OK' }, CTX), CouponEditError); // two characters
+  const old = addCouponEdit(POOL, { code: 'OKOK', freeDays: 0, maxRedemptions: 0 }, CTX).next.coupons[1];
+  assert.ok(!('freeDays' in old) && !('maxRedemptions' in old), 'a length and a limit an older screen still sends are not stored');
 });
 
 // sow-185: an added coupon is `active: true`, and validateCoupons rejects an active coupon naming no tier,
@@ -26,26 +27,25 @@ test('addCouponEdit adds a normalized coupon and rejects dups + junk', () => {
 test('addCouponEdit always writes a tier: the default is recorded as a value, not left to grantTier', () => {
   // `creator` on purpose: it must DIFFER from DEFAULT_COUPON_TIER, or this passes whether the explicit
   // value is honored or silently ignored in favour of the default.
-  const explicit = addCouponEdit(POOL, { code: 'CREATORONLY', freeDays: 30, tier: 'creator' }, CTX);
+  const explicit = addCouponEdit(POOL, { code: 'CREATORONLY', tier: 'creator' }, CTX);
   assert.equal(explicit.next.coupons[1].tier, 'creator', 'an explicit tier is honored');
   assert.equal(explicit.audit.detail.tier, 'creator', 'and recorded in the audit');
 
-  const defaulted = addCouponEdit(POOL, { code: 'NOTIERGIVEN', freeDays: 30 }, CTX);
+  const defaulted = addCouponEdit(POOL, { code: 'NOTIERGIVEN' }, CTX);
   assert.equal(defaulted.next.coupons[1].tier, 'member', 'the default is WRITTEN INTO THE FILE');
 
-  assert.throws(() => addCouponEdit(POOL, { code: 'JUNKTIER', freeDays: 30, tier: 'creater' }, CTX), CouponEditError);
-  assert.throws(() => addCouponEdit(POOL, { code: 'NONETIER', freeDays: 30, tier: 'none' }, CTX), CouponEditError);
+  assert.throws(() => addCouponEdit(POOL, { code: 'JUNKTIER', tier: 'creater' }, CTX), CouponEditError);
+  assert.throws(() => addCouponEdit(POOL, { code: 'NONETIER', tier: 'none' }, CTX), CouponEditError);
 });
 
 test('updateCouponEdit patches fields, is idempotent, and validates', () => {
-  const r = updateCouponEdit(POOL, { code: 'codeableyear', patch: { active: false, freeDays: 180 } }, CTX);
+  const r = updateCouponEdit(POOL, { code: 'codeableyear', patch: { active: false } }, CTX);
   assert.equal(r.changed, true);
   assert.equal(r.next.coupons[0].active, false);
-  assert.equal(r.next.coupons[0].freeDays, 180);
   const same = updateCouponEdit(POOL, { code: 'CODEABLEYEAR', patch: { active: true } }, CTX);
   assert.equal(same.changed, false); // already active
   assert.throws(() => updateCouponEdit(POOL, { code: 'NOPE', patch: { active: false } }, CTX), CouponEditError);
-  assert.throws(() => updateCouponEdit(POOL, { code: 'CODEABLEYEAR', patch: {} }, CTX), CouponEditError);
+  for (const patch of [{}, { freeDays: 90 }, { maxRedemptions: 3 }]) assert.throws(() => updateCouponEdit(POOL, { code: 'CODEABLEYEAR', patch }, CTX), CouponEditError);
 });
 
 test('updateCouponEdit patches the tier and heals a legacy active coupon that names none', () => {
@@ -56,7 +56,7 @@ test('updateCouponEdit patches the tier and heals a legacy active coupon that na
 
   // A HAND-WRITTEN legacy entry can be active with no tier. Editing it must not produce a file CI rejects,
   // and the admin UI has no field to escape that dead end with, so the edit heals it and says so.
-  const legacy = { coupons: [{ code: 'LEGACY', freeDays: 30, active: true }] };
+  const legacy = { coupons: [{ code: 'LEGACY', active: true }] };
   const healed = updateCouponEdit(legacy, { code: 'LEGACY', patch: { note: 'touched' } }, CTX);
   assert.equal(healed.changed, true);
   assert.equal(healed.next.coupons[0].tier, 'member');
@@ -89,7 +89,7 @@ function fakeKv(seed = {}) {
 }
 
 const NOW = new Date('2026-07-15T12:00:00.000Z');
-const MIRROR = JSON.stringify({ generatedAt: NOW.toISOString(), coupons: [{ code: 'CODEABLEYEAR', freeDays: 365, active: true, maxRedemptions: null, expiresAt: null }] });
+const MIRROR = JSON.stringify({ generatedAt: NOW.toISOString(), coupons: [{ code: 'CODEABLEYEAR', active: true, maxRedemptions: null, expiresAt: null }] });
 const okAuth = async () => ({ ok: true, githubId: '2002207' });
 const noAuth = async () => ({ ok: false, status: 403, body: { error: 'forbidden' } });
 const req = (body) => new Request('https://x/y', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

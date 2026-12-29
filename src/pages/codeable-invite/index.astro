@@ -5,7 +5,7 @@
 // of that markup here, and two more copies at /member-invite/ and /curator-invite/.
 //
 // THIS INVITE CONFERS `member`, NOT `creator` (owner ruling 2026-08-24: the coupons "should only offer
-// membership rather than creator"). house/coupons.yml names `tier: member` on CODEABLEYEAR, and that tier is
+// membership rather than creator"). house/campaigns.yml names `tier: member` on its campaign, and that tier is
 // stamped into the redemption record, so this page and the grant agree only if BOTH say member. The constants
 // are named for what they are; `const creator = tierDisplay('member')` would be a false name.
 //
@@ -24,9 +24,9 @@
 // that the answers telling a Codeable expert publishing sat at a higher tier were false and are rewritten. The
 // publishing answer stays on the page because the audience asks it, and the answer is now yes.
 //
-// THE CAMPAIGN. A shared link carries a plain visible ?coupon=CODEABLEYEAR, which prefills the coupon field
-// (QA 2026-07-18: no secret token links); with no parameter the field is hand-editable. The parity test reads
-// this line to check that the campaign's tier and this page's tier agree.
+// THE CAMPAIGN. A link carries its own personal invitation in ?coupon=, which prefills the field
+// (QA 2026-07-18: no secret token links); with no parameter the field is hand-editable. house/campaigns.yml
+// names the campaigns that send people here, and test/invite-lander-parity.test.mjs checks that their tier is this page's.
 import InviteLander from '../../components/invite/InviteLander.astro';
 // sow-323: tierLabel/TIER are gone from this import with the answers that named the other paid tier. One paid
 // plan means there is no second product for this page to name.
@@ -41,7 +41,7 @@ const memberBenefits = memberTier?.benefits ?? [];
 const faqs = [
   ['What does this invite give me?', 'Membership of the GBTI Network, with everything listed above, at no cost. It is a full membership, not a limited preview.'],
   ['Do I need a card to claim it?', 'No. No card is collected at any point, and nothing is ever billed.'],
-  ['How do I claim it?', 'Sign in with GitHub from this page. Your coupon is already applied, so there is nothing to enter or remember.'],
+  ['How do I claim it?', 'Sign in with GitHub from this page. Your invitation is already applied, so there is nothing to enter or remember.'],
   ['Can I pass this on to someone else?', 'It is meant for you, but the link works for whoever opens it first, so treat it as personal rather than forwardable.'],
   ['What is the GBTI Network?', 'A professional publishing network for developers. Members read and discuss the work published across it, publish their own articles, projects and prompts, and take part in a private community.'],
   // ASKED AND ANSWERED PLAINLY, because the audience makes it the obvious question. Codeable experts are

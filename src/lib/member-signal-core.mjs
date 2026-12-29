@@ -6,7 +6,7 @@
 const FOLDER_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
- * Map the /membership/status payload ({ ok, github_id, login, status, canCurate, couponUntil }) into a
+ * Map the /membership/status payload ({ ok, github_id, login, status, canCurate }) into a
  * MemberSignal, or null when there is no signed-in member. Presentation only (it drives header chrome, never a
  * security decision). `role` defaults to 'member': the status oracle does not return the role, and the admin menu
  * item is extension-relay-only, so a cookie-hydrated header surfaces no role-gated actions.
