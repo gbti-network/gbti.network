@@ -59,4 +59,4 @@ Install it from the [VS Code marketplace](https://marketplace.visualstudio.com/i
 
 ## Follow the GBTI Network
 
-You can follow what the GBTI Network publishes with a [free account](https://gbti.network/login/).
+If you have made a developer tool of your own, you can [submit it to the GBTI Network](https://gbti.network/submit-project/).

@@ -183,7 +183,7 @@ To help reduce errors, add the words you would like to retain in quotations like
 
 ## Final Thoughts
 
-That is the end of this tutorial/article. I hope you found it both novel and educational! It was written for the [GBTI Network](https://gbti.network), a private community of product developers who learn from each other on a weekly basis. If you like content like this, consider [creating a free account](https://gbti.network/login/) to follow what we publish as we stay on the cutting edge of new trends.
+That is the end of this tutorial/article. I hope you found it both novel and educational! It was written for the [GBTI Network](https://gbti.network), a private community of product developers who learn from each other on a weekly basis. If you made something of your own that developers could use, [submit it to the network](https://gbti.network/submit-project/).
 
 Thanks for paying attention!
 
