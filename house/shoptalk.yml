@@ -38,12 +38,12 @@ shoptalk:
 
   # Shown on the homepage card.
   card_description: >-
-    Our weekly open call: demos, feedback, and whatever you are stuck on. Everyone is welcome.
+    Our weekly call for members: demos, feedback, and whatever you are stuck on.
 
   # Written into the calendar entry itself. Keep it self-contained: a member reading this in their calendar app
   # six weeks from now has no other context and cannot click back to the page they got it from.
   calendar_description: >-
-    The GBTI Network weekly open call: demos, feedback, and whatever you are stuck on.
+    The GBTI Network weekly call for members: demos, feedback, and whatever you are stuck on.
     Details and the current schedule live at https://gbti.network/
 
   # Where the call actually happens.
