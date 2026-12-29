@@ -222,7 +222,7 @@ export const WRITING_RULES = Object.freeze([
   },
   {
     name: 'pictures',
-    rule: 'A picture of your own is written as ./images/<name> and its file is sent in the images argument of add_post, add_product or add_prompt (the file rules are under images). A site path such as /og-image.png is used as written and needs no upload. Give every picture alt text that says what it shows.',
+    rule: 'A picture of your own is written as ./images/<name> and its file is sent in the images argument of add_post, add_product or add_prompt (the file rules are under images). A site path such as /og-image.png is used as written and needs no upload. Give every picture alt text that says what it shows. For a picture made somewhere else (a stock photo, an official still, another site), send credit (the credit line, such as "Photo by Jane Doe on Pexels") and source (the https page it came from) with it in images, and credit it in the footnotes too. Publishing removes each picture\'s existing metadata, including any record that an image generator made it, and writes in the page it is published on with its credit.',
   },
   {
     name: 'links',

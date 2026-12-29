@@ -15566,8 +15566,8 @@ function hex2(_params) {
   return _stringFormat(ZodCustomStringFormat, "hex", regexes_exports.hex, _params);
 }
 function hash(alg, params) {
-  const enc = params?.enc ?? "hex";
-  const format = `${alg}_${enc}`;
+  const enc2 = params?.enc ?? "hex";
+  const format = `${alg}_${enc2}`;
   const regex = regexes_exports[format];
   if (!regex)
     throw new Error(`Unrecognized hash format: ${format}`);
@@ -19610,20 +19610,20 @@ function planSkillFile({ kind, visibility, skillFile, newIndexPath, oldIndexPath
     return out();
   }
   if (visibility === "members") {
-    const enc = encSkillAssetFor(newIndexPath);
-    if (!enc) return refuse("This item cannot carry an encrypted skill file.");
+    const enc2 = encSkillAssetFor(newIndexPath);
+    if (!enc2) return refuse("This item cannot carry an encrypted skill file.");
     const text2 = sent ?? oldSkillText;
     if (text2 != null) {
       if (!skillNameFrom(text2)) return refuse(NEEDS_NAME);
       if (oldSkillText != null) files.push({ path: oldPath ?? newPath, content: null });
-      dropOldEnc(enc.path);
-      return out({ encrypt: { text: text2, assetId: enc.assetId, path: enc.path }, pointer: enc.path });
+      dropOldEnc(enc2.path);
+      return out({ encrypt: { text: text2, assetId: enc2.assetId, path: enc2.path }, pointer: enc2.path });
     }
     if (oldEncPath) {
-      if (oldEncPath === enc.path) return out({ pointer: enc.path });
+      if (oldEncPath === enc2.path) return out({ pointer: enc2.path });
       if (oldEncText == null) return refuse("The encrypted skill file could not be read to move it. Nothing was published; try again.");
-      files.push({ path: enc.path, content: oldEncText }, { path: oldEncPath, content: null });
-      return out({ pointer: enc.path });
+      files.push({ path: enc2.path, content: oldEncText }, { path: oldEncPath, content: null });
+      return out({ pointer: enc2.path });
     }
     return out();
   }
@@ -19727,11 +19727,12 @@ async function submissionsAdminRequest({ token, signupBase, method = "GET", body
   if (!token || !signupBase) throw new PreparedAdminError("not signed in", { status: 401, code: "unauthorized" });
   return preparedCall(trimBase2(signupBase) + "/membership/admin/submissions", { token, method, body, fetch }, "submissions request");
 }
-async function stagePreparedImage({ token, signupBase, item, name, dataBase64, fetch = globalThis.fetch }) {
+async function stagePreparedImage({ token, signupBase, item, name, dataBase64, credit, source, fetch = globalThis.fetch }) {
   if (!token || !signupBase) throw new PreparedAdminError("not signed in", { status: 401, code: "unauthorized" });
+  const credits = { ...credit ? { credit } : {}, ...source ? { source } : {} };
   return preparedCall(
     trimBase2(signupBase) + "/membership/draft-image",
-    { token, method: "POST", body: { op: "put", item, name, dataBase64 }, fetch },
+    { token, method: "POST", body: { op: "put", item, name, dataBase64, ...credits }, fetch },
     "image staging"
   );
 }
@@ -20185,6 +20186,329 @@ var SUPERADMIN_HOUSE_DIRS = Object.freeze(["house/applets/", "house/images/ctas/
 var ROLE_RANK2 = { [ROLE2.member]: 0, [ROLE2.moderator]: 1, [ROLE2.admin]: 2, [ROLE2.superadmin]: 3 };
 var OVERRIDES_GIT_FILES = Object.freeze(["house/bans.yml", "house/grandfathered.yml", "house/coupons.yml"]);
 
+// membership/image-containers.mjs
+var enc = new TextEncoder();
+var latin1 = (b, s = 0, e = b.length) => {
+  let out = "";
+  for (let i = s; i < e; i++) out += String.fromCharCode(b[i]);
+  return out;
+};
+var utf8 = (b, s = 0, e = b.length) => new TextDecoder().decode(b.subarray(s, e));
+var u16be = (b, i) => b[i] << 8 | b[i + 1];
+var u32be = (b, i) => (b[i] << 24 >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+var u32le = (b, i) => (b[i] | b[i + 1] << 8 | b[i + 2] << 16) + (b[i + 3] << 24 >>> 0);
+var startsWith = (b, s, at = 0) => {
+  for (let i = 0; i < s.length; i++) if (b[at + i] !== s.charCodeAt(i)) return false;
+  return true;
+};
+function imageKind(b) {
+  if (!(b instanceof Uint8Array) || b.length < 12) return null;
+  if (b[0] === 255 && b[1] === 216 && b[2] === 255) return "jpeg";
+  if (b[0] === 137 && startsWith(b, "PNG", 1)) return "png";
+  if (startsWith(b, "RIFF") && startsWith(b, "WEBP", 8)) return "webp";
+  if (startsWith(b, "GIF87a") || startsWith(b, "GIF89a")) return "gif";
+  return null;
+}
+function tiffOrientation(t) {
+  if (!t || t.length < 8) return null;
+  const le = t[0] === 73 && t[1] === 73;
+  if (!le && !(t[0] === 77 && t[1] === 77)) return null;
+  const r16 = (i) => le ? t[i] | t[i + 1] << 8 : u16be(t, i);
+  const r32 = (i) => le ? u32le(t, i) : u32be(t, i);
+  const ifd = r32(4);
+  if (ifd + 2 > t.length) return null;
+  const n = r16(ifd);
+  for (let k = 0; k < n; k++) {
+    const e = ifd + 2 + k * 12;
+    if (e + 12 > t.length) return null;
+    if (r16(e) === 274) {
+      const v = r16(e + 8);
+      return v >= 1 && v <= 8 ? v : null;
+    }
+  }
+  return null;
+}
+var XMP_NS = "http://ns.adobe.com/xap/1.0/\0";
+var isMetaMarker = (m) => m >= 224 && m <= 239 || m === 254;
+function jpegLabel(m, b, s) {
+  if (m === 254) return "COM";
+  if (m === 224) return startsWith(b, "JFIF\0", s) ? "JFIF" : "APP0";
+  if (m === 225) return startsWith(b, "Exif\0\0", s) ? "EXIF" : startsWith(b, XMP_NS, s) ? "XMP" : startsWith(b, "http://ns.adobe.com/xmp/extension/", s) ? "XMP-extended" : "APP1";
+  if (m === 226) return startsWith(b, "ICC_PROFILE\0", s) ? "ICC" : startsWith(b, "MPF\0", s) ? "MPF" : "APP2";
+  if (m === 235) return "JUMBF";
+  if (m === 237) return startsWith(b, "Photoshop 3.0\0", s) ? "IPTC" : "APP13";
+  if (m === 238) return startsWith(b, "Adobe", s) ? "Adobe" : "APP14";
+  return `APP${m - 224}`;
+}
+function parseJpeg(b) {
+  const head = [];
+  const meta3 = [];
+  let i = 2;
+  const body = [];
+  let inScan = false;
+  while (i < b.length) {
+    if (inScan) {
+      let j = i;
+      while (j < b.length - 1 && !(b[j] === 255 && b[j + 1] !== 0 && !(b[j + 1] >= 208 && b[j + 1] <= 215))) j++;
+      if (j >= b.length - 1) {
+        body.push(b.subarray(i));
+        return { head, meta: meta3, body, trailing: 0 };
+      }
+      body.push(b.subarray(i, j));
+      i = j;
+      inScan = false;
+      continue;
+    }
+    if (b[i] !== 255) return null;
+    while (b[i + 1] === 255) i++;
+    const m = b[i + 1];
+    if (m === void 0) return null;
+    if (m === 217) {
+      body.push(b.subarray(i, i + 2));
+      return { head, meta: meta3, body, trailing: b.length - (i + 2) };
+    }
+    if (m >= 208 && m <= 215 || m === 1) {
+      (body.length ? body : head).push(b.subarray(i, i + 2));
+      i += 2;
+      continue;
+    }
+    if (i + 4 > b.length) return null;
+    const len = u16be(b, i + 2);
+    if (len < 2 || i + 2 + len > b.length) return null;
+    const seg = b.subarray(i, i + 2 + len);
+    if (isMetaMarker(m)) {
+      const label = jpegLabel(m, b, i + 4);
+      meta3.push({ label, data: b.subarray(i + 4, i + 2 + len), seg, inScan: body.length > 0 });
+    } else if (m === 218 || body.length) {
+      body.push(seg);
+    } else {
+      head.push(seg);
+    }
+    i += 2 + len;
+    if (m === 218) inScan = true;
+  }
+  return i === b.length ? { head, meta: meta3, body, trailing: 0 } : null;
+}
+var CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+var PNG_KEEP = /* @__PURE__ */ new Set([
+  "IHDR",
+  "PLTE",
+  "IDAT",
+  "IEND",
+  "tRNS",
+  "cHRM",
+  "gAMA",
+  "iCCP",
+  "sBIT",
+  "sRGB",
+  "bKGD",
+  "hIST",
+  "pHYs",
+  "sPLT",
+  "acTL",
+  "fcTL",
+  "fdAT",
+  "cICP",
+  "mDCv",
+  "cLLi"
+]);
+function parsePng(b) {
+  const chunks = [];
+  let i = 8;
+  while (i + 12 <= b.length) {
+    const len = u32be(b, i);
+    const type = latin1(b, i + 4, i + 8);
+    if (i + 12 + len > b.length) return null;
+    chunks.push({ type, data: b.subarray(i + 8, i + 8 + len), raw: b.subarray(i, i + 12 + len) });
+    i += 12 + len;
+    if (type === "IEND") return { chunks, trailing: b.length - i };
+  }
+  return i === b.length ? { chunks, trailing: 0 } : null;
+}
+function pngText(type, d) {
+  const z2 = d.indexOf(0);
+  if (z2 < 0) return null;
+  const key = latin1(d, 0, z2);
+  if (type === "tEXt") return { key, text: latin1(d, z2 + 1) };
+  if (type === "zTXt") return { key, text: "" };
+  if (type === "iTXt") {
+    const compressed = d[z2 + 1] === 1;
+    let p = z2 + 3;
+    p = d.indexOf(0, p) + 1;
+    if (p <= 0) return { key, text: "" };
+    p = d.indexOf(0, p) + 1;
+    if (p <= 0) return { key, text: "" };
+    return { key, text: compressed ? "" : utf8(d, p) };
+  }
+  return null;
+}
+var WEBP_IMAGE = /* @__PURE__ */ new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF", "ICCP"]);
+function parseWebp(b) {
+  const size = u32le(b, 4);
+  const end = Math.min(b.length, 8 + size);
+  const chunks = [];
+  let i = 12;
+  while (i + 8 <= end) {
+    const type = latin1(b, i, i + 4);
+    const len = u32le(b, i + 4);
+    if (i + 8 + len > end) return null;
+    chunks.push({ type, data: b.subarray(i + 8, i + 8 + len) });
+    i += 8 + len + (len & 1);
+  }
+  return i >= end - 1 ? { chunks } : null;
+}
+var GIF_KEEP_APPS = /* @__PURE__ */ new Set(["NETSCAPE2.0", "ANIMEXTS1.0", "ICCRGBG1012"]);
+function gifSubBlocksEnd(b, i) {
+  while (i < b.length) {
+    const n = b[i];
+    if (n === 0) return i + 1;
+    i += 1 + n;
+  }
+  return -1;
+}
+function parseGif(b) {
+  if (b.length < 13) return null;
+  let i = 13;
+  if (b[10] & 128) i += 3 * (1 << (b[10] & 7) + 1);
+  const keep = [b.subarray(0, i)];
+  const meta3 = [];
+  while (i < b.length) {
+    const t = b[i];
+    if (t === 59) {
+      keep.push(b.subarray(i, i + 1));
+      return { keep, meta: meta3, trailing: b.length - (i + 1) };
+    }
+    if (t === 44) {
+      let j = i + 10;
+      if (j > b.length) return null;
+      if (b[i + 9] & 128) j += 3 * (1 << (b[i + 9] & 7) + 1);
+      const end2 = gifSubBlocksEnd(b, j + 1);
+      if (end2 < 0) return null;
+      keep.push(b.subarray(i, end2));
+      i = end2;
+      continue;
+    }
+    if (t !== 33) return null;
+    const label = b[i + 1];
+    const end = gifSubBlocksEnd(b, i + 2);
+    if (end < 0) return null;
+    const block = b.subarray(i, end);
+    if (label === 249 || label === 1) keep.push(block);
+    else if (label === 255) {
+      const app = b[i + 2] === 11 ? latin1(b, i + 3, i + 14) : "";
+      if (GIF_KEEP_APPS.has(app)) keep.push(block);
+      else meta3.push({ label: app.startsWith("XMP Data") ? "XMP" : `app:${app}`, data: block });
+    } else meta3.push({ label: label === 254 ? "COM" : `ext:${label}`, data: block });
+    i = end;
+  }
+  return i === b.length ? { keep, meta: meta3, trailing: 0 } : null;
+}
+function readContainers(b) {
+  const kind = imageKind(b);
+  const out = { kind, blocks: [], orientation: null, exif: null, iptc: null, xmp: null, icc: false, trailing: 0 };
+  if (kind === "jpeg") {
+    const p = parseJpeg(b);
+    if (!p) return null;
+    for (const m of p.meta) {
+      out.blocks.push({ label: m.label, text: latin1(m.data) });
+      if (m.label === "EXIF") {
+        out.exif = m.data.subarray(6);
+        out.orientation = tiffOrientation(out.exif) ?? out.orientation;
+      }
+      if (m.label === "XMP") out.xmp = utf8(m.data, XMP_NS.length);
+      if (m.label === "IPTC") out.iptc = m.data;
+      if (m.label === "ICC") out.icc = true;
+    }
+    out.trailing = p.trailing;
+    if (p.trailing > 0) out.blocks.push({ label: "trailing", text: latin1(b, b.length - p.trailing) });
+    return out;
+  }
+  if (kind === "png") {
+    const p = parsePng(b);
+    if (!p) return null;
+    for (const c of p.chunks) {
+      if (PNG_KEEP.has(c.type)) {
+        if (c.type === "iCCP") out.icc = true;
+        continue;
+      }
+      const t = pngText(c.type, c.data);
+      const isXmp = t && t.key === "XML:com.adobe.xmp";
+      out.blocks.push({ label: isXmp ? "XMP" : c.type, key: t?.key, text: t ? `${t.key}
+${t.text}` : latin1(c.data) });
+      if (t && t.key === "XML:com.adobe.xmp" && t.text) out.xmp = t.text;
+      if (c.type === "eXIf") {
+        out.exif = c.data;
+        out.orientation = tiffOrientation(c.data);
+      }
+    }
+    out.trailing = p.trailing;
+    return out;
+  }
+  if (kind === "webp") {
+    const p = parseWebp(b);
+    if (!p) return null;
+    for (const c of p.chunks) {
+      if (WEBP_IMAGE.has(c.type)) {
+        if (c.type === "ICCP") out.icc = true;
+        continue;
+      }
+      out.blocks.push({ label: c.type.trim(), text: latin1(c.data) });
+      if (c.type === "XMP ") out.xmp = utf8(c.data);
+      if (c.type === "EXIF") {
+        const t = startsWith(c.data, "Exif\0\0") ? c.data.subarray(6) : c.data;
+        out.exif = t;
+        out.orientation = tiffOrientation(t);
+      }
+    }
+    return out;
+  }
+  if (kind === "gif") {
+    const p = parseGif(b);
+    if (!p) return null;
+    for (const m of p.meta) {
+      out.blocks.push({ label: m.label, text: latin1(m.data) });
+      if (m.label === "XMP") out.xmp = utf8(m.data, 14);
+    }
+    out.trailing = p.trailing;
+    return out;
+  }
+  return null;
+}
+
+// membership/image-metadata.mjs
+var CREDIT_MAX = 200;
+var SOURCE_MAX = 500;
+var SEG = "[a-z0-9][a-z0-9-]*";
+var ITEM_IMAGE_RE = new RegExp(`^members/(${SEG})/(posts|projects|products|prompts)/(${SEG})/images/[^/]+$`);
+var SHARE_IMAGE_RE = new RegExp(`^members/(${SEG})/shares/images/(${SEG})-[0-9a-f]{8}\\.webp$`);
+var PROFILE_IMAGE_RE = new RegExp(`^members/(${SEG})/images/[^/]+$`);
+var CONTROL_RE = /[\u0000-\u001f\u007f]/;
+function imageCreditOf({ credit, source } = {}) {
+  const c = credit == null ? "" : String(credit).trim();
+  const s = source == null ? "" : String(source).trim();
+  if (c.length > CREDIT_MAX) return { ok: false, message: `an image credit is at most ${CREDIT_MAX} characters` };
+  if (CONTROL_RE.test(c)) return { ok: false, message: "an image credit is one line of plain text" };
+  if (s) {
+    if (s.length > SOURCE_MAX) return { ok: false, message: `an image source is at most ${SOURCE_MAX} characters` };
+    let u = null;
+    try {
+      u = new URL(s);
+    } catch {
+      u = null;
+    }
+    if (!u || u.protocol !== "https:" || CONTROL_RE.test(s)) return { ok: false, message: "an image source must be an https:// address" };
+  }
+  return { ok: true, credit: c || null, source: s || null };
+}
+
 // membership/hosted-author.mjs
 var HOSTED_MAX_FILES = 20;
 var HOSTED_MAX_IMAGE_TOTAL_BYTES = 4194304;
@@ -20205,7 +20529,7 @@ var IMAGE_FILE_RULES = Object.freeze({
   perPublishFiles: HOSTED_MAX_FILES,
   stagedMaxCount: DRAFT_IMAGES_MAX_COUNT,
   stagedMaxBytes: DRAFT_IMAGES_MAX_TOTAL_BYTES,
-  text: `Every image: png, jpg, webp or gif (no svg), a lowercase file name of letters, digits, dots, dashes and underscores, at most ${MB(DRAFT_IMAGE_MAX_BYTES)}. Refer to it as ./images/<name>. One publish carries at most ${MB(HOSTED_MAX_IMAGE_TOTAL_BYTES)} of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field.`
+  text: `Every image: png, jpg, webp or gif (no svg), a lowercase file name of letters, digits, dots, dashes and underscores, at most ${MB(DRAFT_IMAGE_MAX_BYTES)}. Refer to it as ./images/<name>. One publish carries at most ${MB(HOSTED_MAX_IMAGE_TOTAL_BYTES)} of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field. Publishing replaces each image's metadata with the page it is published on, plus its credit and source when you send them; nothing recording how an image was made is kept.`
 });
 var IMAGE_RULES = Object.freeze({
   project: Object.freeze([
@@ -20339,7 +20663,10 @@ function readImageArg(ctx2, img, i) {
   if (raw.length > IMAGE_FILE_RULES.maxBytes) {
     throw bad(`The image ${name} is ${(raw.length / 1048576).toFixed(1)} MB; the limit is 1 MB per image. Export it smaller, for example as webp.`);
   }
-  return { name, dataBase64, bytes: raw.length, info: imageInfo(raw) };
+  if (imageKind(raw) && !readContainers(raw)) throw bad(`The image ${name} could not be read block by block. Export it again (webp is safest).`);
+  const cr = imageCreditOf({ credit: img?.credit, source: img?.source });
+  if (!cr.ok) throw bad(`images[${i}] (${name}): ${cr.message}.`);
+  return { name, dataBase64, bytes: raw.length, info: imageInfo(raw), ...cr.credit ? { credit: cr.credit } : {}, ...cr.source ? { source: cr.source } : {} };
 }
 function readImagesArg(ctx2, images) {
   if (images == null) return [];
@@ -20397,14 +20724,21 @@ async function stageItemImages(ctx2, { type, slug, images }) {
   const item = imageItem(type, slug);
   for (const img of images) {
     try {
-      await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item, name: img.name, dataBase64: img.dataBase64, fetch });
+      await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item, name: img.name, dataBase64: img.dataBase64, credit: img.credit, source: img.source, fetch });
     } catch (err) {
       const msg = err?.body?.message || err?.message || "refused";
       throw new OperationError(err?.status === 401 ? "auth-required" : "bad-request", `The image ${img.name} could not be staged: ${msg}.`);
     }
   }
   await waitUntilReadable(ctx2, { token, item, names: images.map((i) => i.name), fetch });
-  return images.map((i) => ({ name: i.name, ref: `./images/${i.name}`, bytes: i.bytes, ...i.info ? { width: i.info.width, height: i.info.height } : {} }));
+  return images.map((i) => ({
+    name: i.name,
+    ref: `./images/${i.name}`,
+    bytes: i.bytes,
+    ...i.info ? { width: i.info.width, height: i.info.height } : {},
+    ...i.credit ? { credit: i.credit } : {},
+    ...i.source ? { source: i.source } : {}
+  }));
 }
 async function readStagedImage(ctx2, { item, name }) {
   const token = ctx2.store?.get?.("githubToken");
@@ -20414,7 +20748,8 @@ async function readStagedImage(ctx2, { item, name }) {
     const res = await fetch(`${SIGNUP_BASE.replace(/\/$/, "")}/membership/draft-image?${q2}`, { method: "GET", headers: { Authorization: `Bearer ${token}` } });
     if (res.status !== 200) return null;
     const body = await res.json();
-    return typeof body?.dataBase64 === "string" && body.dataBase64 ? body.dataBase64 : null;
+    if (typeof body?.dataBase64 !== "string" || !body.dataBase64) return null;
+    return { dataBase64: body.dataBase64, ...body.credit ? { credit: body.credit } : {}, ...body.source ? { source: body.source } : {} };
   } catch {
     return null;
   }
@@ -20444,19 +20779,24 @@ async function imageFilesForPublish(ctx2, repo, { type, built, body, origin = nu
     const oldPath = ref.move && oldImagesDir ? `${oldImagesDir}/${ref.name}` : null;
     const oldBase64 = oldPath && oldPath !== commitPath && typeof repo.getFileBase64 === "function" ? await repo.getFileBase64(oldPath).catch(() => null) : null;
     let stagedItem = null;
+    let credits = null;
     const plan = await planPublishImageFiles({ name: ref.name, commitPath, oldPath, oldBase64 }, {
       fromStore: async (r) => {
         for (const item of items) {
-          const b64 = await readStagedImage(ctx2, { item, name: r.name });
-          if (b64) {
+          const got = await readStagedImage(ctx2, { item, name: r.name });
+          if (got) {
             stagedItem = item;
-            return b64;
+            credits = { ...got.credit ? { credit: got.credit } : {}, ...got.source ? { source: got.source } : {} };
+            return got.dataBase64;
           }
         }
         return null;
       },
       onMain: async (r) => typeof repo.fileExists === "function" ? repo.fileExists(r.commitPath).catch(() => false) : await repo.getFileContent(r.commitPath).catch(() => null) != null
     });
+    if (plan.action === "commit" && credits && Object.keys(credits).length) {
+      plan.files = plan.files.map((f2) => f2.path === commitPath && typeof f2.contentBase64 === "string" ? { ...f2, ...credits } : f2);
+    }
     return { ref, plan, stagedItem };
   }));
   const files = [];
@@ -22505,7 +22845,7 @@ var WRITING_RULES = Object.freeze([
   },
   {
     name: "pictures",
-    rule: "A picture of your own is written as ./images/<name> and its file is sent in the images argument of add_post, add_product or add_prompt (the file rules are under images). A site path such as /og-image.png is used as written and needs no upload. Give every picture alt text that says what it shows."
+    rule: `A picture of your own is written as ./images/<name> and its file is sent in the images argument of add_post, add_product or add_prompt (the file rules are under images). A site path such as /og-image.png is used as written and needs no upload. Give every picture alt text that says what it shows. For a picture made somewhere else (a stock photo, an official still, another site), send credit (the credit line, such as "Photo by Jane Doe on Pexels") and source (the https page it came from) with it in images, and credit it in the footnotes too. Publishing removes each picture's existing metadata, including any record that an image generator made it, and writes in the page it is published on with its credit.`
   },
   {
     name: "links",
@@ -22648,8 +22988,19 @@ var agentDrafts = (r) => ({ ...r, drafts: (r?.drafts || []).map(agentDraftView) 
 var fieldNames = (type) => (FIELDS[type] || []).map((f2) => f2.key + (f2.required ? "*" : "")).join(", ");
 var IMAGES_PARAM = {
   type: "array",
-  description: "Images this item uses. Each is { name, path } (a file on this computer; preferred) or { name, dataBase64 }. name is a lowercase file name you refer to as ./images/<name> in a field (icon, featuredImage, gallery[].src...) or in the body as ![alt](./images/<name>). They are kept with the item and published with it.",
-  items: { type: "object", properties: { name: { type: "string" }, path: { type: "string" }, dataBase64: { type: "string" } }, required: ["name"], additionalProperties: false }
+  description: `Images this item uses. Each is { name, path } (a file on this computer; preferred) or { name, dataBase64 }. name is a lowercase file name you refer to as ./images/<name> in a field (icon, featuredImage, gallery[].src...) or in the body as ![alt](./images/<name>). They are kept with the item and published with it. For an image made somewhere else (a stock photo, an official still, a screenshot of another site), add credit (the credit line, for example "Photo by Jane Doe on Pexels") and source (the https page it came from). Publishing removes every image's existing metadata, including any record that an image generator made it, and writes in the page it is published on plus its credit.`,
+  items: {
+    type: "object",
+    properties: {
+      name: { type: "string" },
+      path: { type: "string" },
+      dataBase64: { type: "string" },
+      credit: { type: "string", description: 'Optional credit line, at most 200 characters, for example "Photo by Jane Doe on Pexels".' },
+      source: { type: "string", description: "Optional https address of the page the image came from." }
+    },
+    required: ["name"],
+    additionalProperties: false
+  }
 };
 var fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
 var MEMBERS_SECTION_SENTENCE = ` To lock only part of a public body for members, put ${MEMBER_MARKER} on its own line before that part (list_components, rules).`;

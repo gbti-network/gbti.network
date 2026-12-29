@@ -12,6 +12,7 @@ import { isCleanPath } from './classify-pr.mjs';
 import { ITEM_ID_MAX, ITEM_ID_PATTERN, SLUG_PATTERN } from './item-id.mjs';
 import { shareFilesCategoryProblem } from './share-category.mjs';
 import { projectFilesLicenseProblem } from './licenses.mjs';
+import { imageEntryProblem } from './image-metadata.mjs'; // sow-517
 
 export const HOSTED_MAX_FILES = 20;
 export const HOSTED_MAX_FILE_BYTES = 100_000;
@@ -291,6 +292,9 @@ export function validateHostedRequest({ files, itemId, folder, allowAnyFolder = 
       if (bytes > HOSTED_MAX_IMAGE_BYTES) return bad(`the image ${imageName} exceeds ${HOSTED_MAX_IMAGE_BYTES} bytes (1 MB)`);
       imageBytes += bytes;
       if (imageBytes > HOSTED_MAX_IMAGE_TOTAL_BYTES) return bad(`the request exceeds ${HOSTED_MAX_IMAGE_TOTAL_BYTES} image bytes total`);
+      // sow-517: the commit step rebuilds every image's metadata; a bad credit, or an image it cannot read, refuses here.
+      const metaProblem = imageEntryProblem(f);
+      if (metaProblem) return bad(metaProblem);
     } else if (f.content !== null) {
       if (typeof f.content !== 'string') return bad('file content must be a string (or null to delete)');
       const bytes = utf8Bytes(f.content);

@@ -18,6 +18,8 @@ import { isListingImageName } from '../../membership/prepared-listings-shared.mj
 import { IMAGE_FIELD_KEYS, IMAGE_LIST_FIELD, referencedImages, bodyImageRefs, planImageRefs, planPublishImageFiles, base64Bytes } from '../../src/lib/workbench-client-core.mjs';
 import { imageInfo, base64ToBytes } from './image-dims.mjs';
 import { checkImage, IMAGE_FILE_RULES } from './image-requirements.mjs';
+import { imageCreditOf } from '../../membership/image-metadata.mjs'; // sow-517
+import { imageKind, readContainers } from '../../membership/image-containers.mjs';
 
 const bad = (message) => new OperationError('bad-request', message);
 const VIDEO_RE = /\.(mp4|webm|mov|m4v|avi|mkv|mpg|mpeg|ogv)$/i;
@@ -60,7 +62,11 @@ export function readImageArg(ctx, img, i) {
   if (raw.length > IMAGE_FILE_RULES.maxBytes) {
     throw bad(`The image ${name} is ${(raw.length / 1_048_576).toFixed(1)} MB; the limit is 1 MB per image. Export it smaller, for example as webp.`);
   }
-  return { name, dataBase64, bytes: raw.length, info: imageInfo(raw) };
+  // sow-517: publishing rebuilds every image's metadata, which needs the file to read block by block.
+  if (imageKind(raw) && !readContainers(raw)) throw bad(`The image ${name} could not be read block by block. Export it again (webp is safest).`);
+  const cr = imageCreditOf({ credit: img?.credit, source: img?.source });
+  if (!cr.ok) throw bad(`images[${i}] (${name}): ${cr.message}.`);
+  return { name, dataBase64, bytes: raw.length, info: imageInfo(raw), ...(cr.credit ? { credit: cr.credit } : {}), ...(cr.source ? { source: cr.source } : {}) };
 }
 
 /** Every `images` argument read, or a bad-request. Duplicate names are refused (the second would silently replace the first). */
@@ -132,17 +138,20 @@ export async function stageItemImages(ctx, { type, slug, images }) {
   const item = imageItem(type, slug);
   for (const img of images) {
     try {
-      await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item, name: img.name, dataBase64: img.dataBase64, fetch });
+      await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item, name: img.name, dataBase64: img.dataBase64, credit: img.credit, source: img.source, fetch });
     } catch (err) {
       const msg = err?.body?.message || err?.message || 'refused';
       throw new OperationError(err?.status === 401 ? 'auth-required' : 'bad-request', `The image ${img.name} could not be staged: ${msg}.`);
     }
   }
   await waitUntilReadable(ctx, { token, item, names: images.map((i) => i.name), fetch });
-  return images.map((i) => ({ name: i.name, ref: `./images/${i.name}`, bytes: i.bytes, ...(i.info ? { width: i.info.width, height: i.info.height } : {}) }));
+  return images.map((i) => ({
+    name: i.name, ref: `./images/${i.name}`, bytes: i.bytes, ...(i.info ? { width: i.info.width, height: i.info.height } : {}),
+    ...(i.credit ? { credit: i.credit } : {}), ...(i.source ? { source: i.source } : {}),
+  }));
 }
 
-/** A staged image's base64, or null when it is not staged (the normal state once it is committed). */
+/** A staged image as `{ dataBase64, credit?, source? }`, or null when it is not staged (the normal state once it is committed). */
 async function readStagedImage(ctx, { item, name }) {
   const token = ctx.store?.get?.('githubToken');
   const fetch = ctx.fetch ?? globalThis.fetch;
@@ -151,7 +160,8 @@ async function readStagedImage(ctx, { item, name }) {
     const res = await fetch(`${SIGNUP_BASE.replace(/\/$/, '')}/membership/draft-image?${q}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } });
     if (res.status !== 200) return null;
     const body = await res.json();
-    return typeof body?.dataBase64 === 'string' && body.dataBase64 ? body.dataBase64 : null;
+    if (typeof body?.dataBase64 !== 'string' || !body.dataBase64) return null;
+    return { dataBase64: body.dataBase64, ...(body.credit ? { credit: body.credit } : {}), ...(body.source ? { source: body.source } : {}) };
   } catch {
     return null;
   }
@@ -190,11 +200,16 @@ export async function imageFilesForPublish(ctx, repo, { type, built, body, origi
     const oldPath = ref.move && oldImagesDir ? `${oldImagesDir}/${ref.name}` : null;
     const oldBase64 = oldPath && oldPath !== commitPath && typeof repo.getFileBase64 === 'function' ? await repo.getFileBase64(oldPath).catch(() => null) : null;
     let stagedItem = null;
+    let credits = null;
     const plan = await planPublishImageFiles({ name: ref.name, commitPath, oldPath, oldBase64 }, {
       fromStore: async (r) => {
         for (const item of items) {
-          const b64 = await readStagedImage(ctx, { item, name: r.name });
-          if (b64) { stagedItem = item; return b64; }
+          const got = await readStagedImage(ctx, { item, name: r.name });
+          if (got) {
+            stagedItem = item;
+            credits = { ...(got.credit ? { credit: got.credit } : {}), ...(got.source ? { source: got.source } : {}) };
+            return got.dataBase64;
+          }
         }
         return null;
       },
@@ -202,6 +217,10 @@ export async function imageFilesForPublish(ctx, repo, { type, built, body, origi
         ? repo.fileExists(r.commitPath).catch(() => false)
         : (await repo.getFileContent(r.commitPath).catch(() => null)) != null),
     });
+    // sow-517: a staged image's credit travels on its file entry; the Worker writes it into the image's metadata.
+    if (plan.action === 'commit' && credits && Object.keys(credits).length) {
+      plan.files = plan.files.map((f) => (f.path === commitPath && typeof f.contentBase64 === 'string' ? { ...f, ...credits } : f));
+    }
     return { ref, plan, stagedItem };
   }));
   const files = [];

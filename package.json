@@ -27,6 +27,7 @@
     "check:load-retry": "node scripts/check-load-retry.mjs",
     "check:membership-cta": "node scripts/check-membership-cta.mjs",
     "check:media": "node scripts/check-media.mjs",
+    "images:metadata": "node scripts/images-metadata.mjs",
     "check:overflow": "node scripts/check-overflow.mjs",
     "check:redirects": "node scripts/check-redirects.mjs",
     "check:save-controls": "node scripts/check-save-controls.mjs",

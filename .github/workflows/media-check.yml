@@ -2,28 +2,57 @@ name: Media check
 
 # Enforce the content media policy (content-schemas.md): no committed video, web image formats
 # only, a per-image size cap, and podcast audio only in public/media/podcasts/. Runs on content PRs and on pushes to main.
+# sow-517: also no image-generation record in any published image, and every image a push or pull request adds or
+# changes carries the record of the page it is published on (scripts/lib/image-record-check.mjs).
 on:
   pull_request:
     paths:
       - 'house/**'
       - 'members/**'
-      - 'public/media/**'
+      - 'public/**'
+      - 'src/**/*.png'
+      - 'src/**/*.jpg'
+      - 'src/**/*.jpeg'
+      - 'src/**/*.webp'
+      - 'src/**/*.gif'
   push:
     branches: [main]
     paths:
       - 'house/**'
       - 'members/**'
-      - 'public/media/**'
+      - 'public/**'
+      - 'src/**/*.png'
+      - 'src/**/*.jpg'
+      - 'src/**/*.jpeg'
+      - 'src/**/*.webp'
+      - 'src/**/*.gif'
 
 jobs:
   media-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # sow-517: the image record check needs the files this push or pull request changed
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       # The checker measures image dimensions (sharp) and reads the item frontmatter (js-yaml) since 112e76a3, so it
       # needs the packages. Without this step every run died on ERR_MODULE_NOT_FOUND before checking anything.
       - run: npm ci
+      # sow-517: the images this push or pull request added or changed must carry their page record. A push whose
+      # "before" is all zeros (a new branch) or no longer exists (a force push) checks generation records only.
+      - name: Compute changed files
+        env:
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          BASE_PUSH: ${{ github.event.before }}
+        run: |
+          base="${BASE_PR:-$BASE_PUSH}"
+          if [ -n "$base" ] && ! echo "$base" | grep -qE '^0+$' && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git -c core.quotePath=false diff --name-only --diff-filter=AMR "$base" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-files.txt"
+            echo "CHANGED_FILES_FILE=$RUNNER_TEMP/changed-files.txt" >> "$GITHUB_ENV"
+            echo "$(wc -l < "$RUNNER_TEMP/changed-files.txt") changed files"
+          else
+            echo "no usable base commit; checking generation records only"
+          fi
       - run: node scripts/check-media.mjs

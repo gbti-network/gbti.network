@@ -18,6 +18,7 @@
 // (membership/hosted-author.mjs validateHostedRequest).
 
 import { parseMembersIndex } from '../../membership/hosted-author.mjs';
+import { prepareImageEntry } from '../../membership/image-metadata.mjs';
 
 const GH = 'https://api.github.com';
 export const GH_HEADERS = (token) => ({ Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'gbti-network' });
@@ -86,6 +87,9 @@ export async function applyFile(fetchImpl, instToken, upstream, branch, f, attem
   const existing = await ghJson(fetchImpl, `${url}?ref=${encodeURIComponent(branch)}`, { headers: GH_HEADERS(instToken) });
   const sha = existing.res.ok ? existing.data?.sha : undefined;
   const isBinary = f.contentBase64 !== undefined && f.contentBase64 !== null;
+  // sow-517: an image is written with its metadata rebuilt: anything recording how it was made goes, and a record of
+  // the page it is published on (and its credit, when the entry carries one) goes in. Pixels are copied unchanged.
+  if (isBinary && attempt === 0) f = prepareImageEntry(f).entry;
   if (f.content === null && !isBinary) {
     if (!sha) return { ok: true, skipped: true }; // deleting a file that does not exist is a no-op
     const res = await fetchImpl(url, {

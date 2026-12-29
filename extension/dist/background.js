@@ -15509,8 +15509,8 @@ function hex2(_params) {
   return _stringFormat(ZodCustomStringFormat, "hex", regexes_exports.hex, _params);
 }
 function hash(alg, params) {
-  const enc = params?.enc ?? "hex";
-  const format = `${alg}_${enc}`;
+  const enc2 = params?.enc ?? "hex";
+  const format = `${alg}_${enc2}`;
   const regex = regexes_exports[format];
   if (!regex)
     throw new Error(`Unrecognized hash format: ${format}`);
@@ -19744,6 +19744,24 @@ var SUPERADMIN_HOUSE_DIRS = Object.freeze(["house/applets/", "house/images/ctas/
 var ROLE_RANK2 = { [ROLE2.member]: 0, [ROLE2.moderator]: 1, [ROLE2.admin]: 2, [ROLE2.superadmin]: 3 };
 var OVERRIDES_GIT_FILES = Object.freeze(["house/bans.yml", "house/grandfathered.yml", "house/coupons.yml"]);
 
+// membership/image-containers.mjs
+var enc = new TextEncoder();
+var CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+// membership/image-metadata.mjs
+var SEG = "[a-z0-9][a-z0-9-]*";
+var ITEM_IMAGE_RE = new RegExp(`^members/(${SEG})/(posts|projects|products|prompts)/(${SEG})/images/[^/]+$`);
+var SHARE_IMAGE_RE = new RegExp(`^members/(${SEG})/shares/images/(${SEG})-[0-9a-f]{8}\\.webp$`);
+var PROFILE_IMAGE_RE = new RegExp(`^members/(${SEG})/images/[^/]+$`);
+
 // membership/hosted-author.mjs
 var HOSTED_MAX_FILES = 20;
 var HOSTED_MAX_IMAGE_TOTAL_BYTES = 4194304;
@@ -19764,7 +19782,7 @@ var IMAGE_FILE_RULES = Object.freeze({
   perPublishFiles: HOSTED_MAX_FILES,
   stagedMaxCount: DRAFT_IMAGES_MAX_COUNT,
   stagedMaxBytes: DRAFT_IMAGES_MAX_TOTAL_BYTES,
-  text: `Every image: png, jpg, webp or gif (no svg), a lowercase file name of letters, digits, dots, dashes and underscores, at most ${MB(DRAFT_IMAGE_MAX_BYTES)}. Refer to it as ./images/<name>. One publish carries at most ${MB(HOSTED_MAX_IMAGE_TOTAL_BYTES)} of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field.`
+  text: `Every image: png, jpg, webp or gif (no svg), a lowercase file name of letters, digits, dots, dashes and underscores, at most ${MB(DRAFT_IMAGE_MAX_BYTES)}. Refer to it as ./images/<name>. One publish carries at most ${MB(HOSTED_MAX_IMAGE_TOTAL_BYTES)} of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field. Publishing replaces each image's metadata with the page it is published on, plus its credit and source when you send them; nothing recording how an image was made is kept.`
 });
 var IMAGE_RULES = Object.freeze({
   project: Object.freeze([
@@ -20383,9 +20401,9 @@ async function getComment(ctx, { id } = {}) {
   if (!id || typeof id !== "string") throw new OperationError("bad-request", "a comment id is required");
   const item = await ctx.reader.get(idn.username, `members/${idn.username}/comments/${id}.md`);
   if (!item) throw new OperationError("not-found", "no such comment in your folder");
-  const enc = item.frontmatter?.encryptedBody;
-  if (enc) {
-    const { text } = await decryptMemberAsset(ctx, { encPath: enc });
+  const enc2 = item.frontmatter?.encryptedBody;
+  if (enc2) {
+    const { text } = await decryptMemberAsset(ctx, { encPath: enc2 });
     return { ...item, body: text };
   }
   return item;

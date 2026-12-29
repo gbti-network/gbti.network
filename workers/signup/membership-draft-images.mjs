@@ -1,8 +1,8 @@
 // The staged-image store's IO half, modelled on membership-drafts.mjs (same shape of problem: per-member,
 // private, erasable, one read-modify-write behind an authorizer).
 //
-//   GET  /membership/draft-image?name=<file>&item=<type>:<slug>      -> { ok, dataBase64, contentType } | 404
-//   POST /membership/draft-image {op:'put', item, name, dataBase64}   -> { ok, name, bytes }
+//   GET  /membership/draft-image?name=<file>&item=<type>:<slug>      -> { ok, dataBase64, contentType, credit?, source? } | 404
+//   POST /membership/draft-image {op:'put', item, name, dataBase64, credit?, source?}   -> { ok, name, bytes }
 //   POST /membership/draft-image {op:'delete', item, name}            -> { ok }
 //
 // Auth = SIGNED-IN, non-banned (authorizeMember), the same bar as the draft store itself: SOW-011 lets a
@@ -28,6 +28,7 @@ import {
   DraftImageError, draftImageKey, draftImagePrefix, legacyDraftImageKey, imageNameOf, itemTokenOf,
   validateDraftImage, checkDraftImageQuota, contentTypeFor,
 } from '../../membership/draft-images.mjs';
+import { imageCreditOf } from '../../membership/image-metadata.mjs'; // sow-517: an image's credit rides with its staged bytes
 
 /**
  * Every staged image a member holds, as `[{ key, id, bytes }]`, read from key metadata so no value is fetched.
@@ -73,7 +74,8 @@ export async function handleDraftImage(request, env, { kv = env?.SIGNUP_KV, now,
     // gone and the caller is expected to fall back to the CDN. Say so plainly so the client can tell the
     // difference between "not staged" and "something broke".
     if (!stored) return { status: 404, body: { error: 'not_found', message: 'that image is not staged' } };
-    return { status: 200, body: { ok: true, name, dataBase64: stored.dataBase64, contentType: stored.contentType || contentTypeFor(name) } };
+    const credits = { ...(stored.credit ? { credit: stored.credit } : {}), ...(stored.source ? { source: stored.source } : {}) };
+    return { status: 200, body: { ok: true, name, dataBase64: stored.dataBase64, contentType: stored.contentType || contentTypeFor(name), ...credits } };
   }
   if (method !== 'POST') return { status: 405, body: { error: 'method_not_allowed' } };
 
@@ -97,6 +99,10 @@ export async function handleDraftImage(request, env, { kv = env?.SIGNUP_KV, now,
   const item = itemTokenOf(payload?.item);
   if (!item) return { status: 400, body: { error: 'bad_request', message: 'a valid item is required to stage an image' } };
 
+  // sow-517: an optional credit line and source address, written into the image's metadata when it is published.
+  const credit = imageCreditOf({ credit: payload.credit, source: payload.source });
+  if (!credit.ok) return { status: 400, body: { error: 'invalid', message: credit.message } };
+
   let checked;
   try {
     checked = validateDraftImage({ name: payload.name, dataBase64: payload.dataBase64 });
@@ -107,7 +113,10 @@ export async function handleDraftImage(request, env, { kv = env?.SIGNUP_KV, now,
   }
 
   const at = now ? now() : Date.now();
-  const value = { dataBase64: String(payload.dataBase64), contentType: contentTypeFor(checked.name), bytes: checked.bytes, at };
+  const value = {
+    dataBase64: String(payload.dataBase64), contentType: contentTypeFor(checked.name), bytes: checked.bytes, at,
+    ...(credit.credit ? { credit: credit.credit } : {}), ...(credit.source ? { source: credit.source } : {}),
+  };
   // The size also rides in key METADATA so the quota check above can total a member's usage from a list()
   // without fetching every image body.
   await kv.put(draftImageKey(auth.githubId, item, checked.name), JSON.stringify(value), { metadata: { bytes: checked.bytes } });

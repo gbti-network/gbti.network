@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import sharp from 'sharp';
 import { sizedImageRefs, undersizeProblem, AUDIO_FILE, podcastFileProblem, contentAudioProblem, audioBlockSources } from './lib/media-rules.mjs';
+import { IMAGE_RECORD_ROOTS, isRecordCheckedImage, imageRecordProblems } from './lib/image-record-check.mjs';
 
 const ROOT = path.resolve(fileURLToPath(import.meta.url), '../..');
 const ROOTS = ['house', 'members'];
@@ -120,6 +121,29 @@ for (const root of ROOTS) {
   }
 }
 
+// sow-517: no published image may record that an image generator made it, and an image this push or pull request
+// added or changed must carry the record of where it is published (scripts/lib/image-record-check.mjs). CHANGED_FILES
+// (or CHANGED_FILES_FILE, one path per line, which keeps a path with a space whole) is set by the workflow; run
+// locally without either, only the generation records are checked.
+const changedFiles = new Set([
+  ...(process.env.CHANGED_FILES || '').trim().split(/[\s,]+/),
+  ...(process.env.CHANGED_FILES_FILE && fs.existsSync(process.env.CHANGED_FILES_FILE)
+    ? fs.readFileSync(process.env.CHANGED_FILES_FILE, 'utf8').split('\n') : []),
+].map((s) => s.trim()).filter(Boolean));
+let recordChecked = 0;
+let recordChanged = 0;
+for (const root of IMAGE_RECORD_ROOTS) {
+  for (const f of walk(path.join(ROOT, root))) {
+    const rel = path.relative(ROOT, f).split(path.sep).join('/');
+    if (!isRecordCheckedImage(rel)) continue;
+    recordChecked += 1;
+    const changed = changedFiles.has(rel);
+    if (changed) recordChanged += 1;
+    errors.push(...imageRecordProblems({ rel, bytes: new Uint8Array(fs.readFileSync(f)), changed }));
+  }
+}
+if (!recordChecked) errors.push('no image was checked for image-generation records, so that check proved nothing');
+
 if (errors.length) {
   console.error(`✗ media check failed (${errors.length} issue${errors.length === 1 ? '' : 's'}):`);
   for (const e of errors) console.error('  - ' + e);
@@ -132,4 +156,5 @@ if (!measured) {
 console.log(`✓ media check passed (no committed video, no oversized or non-web images; ${measured} featured/gallery `
   + `image${measured === 1 ? '' : 's'} measured against the size floor`
   + `${skipped.length ? `, ${skipped.length} skipped with no file on disk` : ''}`
-  + `${audioFiles || audioRefs ? `; ${audioFiles} audio file${audioFiles === 1 ? '' : 's'}, ${audioRefs} audio block source${audioRefs === 1 ? '' : 's'} found` : ''})`);
+  + `${audioFiles || audioRefs ? `; ${audioFiles} audio file${audioFiles === 1 ? '' : 's'}, ${audioRefs} audio block source${audioRefs === 1 ? '' : 's'} found` : ''}`
+  + `; ${recordChecked} image${recordChecked === 1 ? '' : 's'} free of image-generation records, ${recordChanged} changed and carrying their page record)`);

@@ -237,10 +237,12 @@ export async function submissionsAdminRequest({ token, signupBase, method = 'GET
  * `POST /membership/draft-image` put, keyed by the caller's account number and `item`). The prepared save then
  * copies it into the listing and deletes the staged copy, so the bytes never have to ride inside the save body.
  */
-export async function stagePreparedImage({ token, signupBase, item, name, dataBase64, fetch = globalThis.fetch }) {
+export async function stagePreparedImage({ token, signupBase, item, name, dataBase64, credit, source, fetch = globalThis.fetch }) {
   if (!token || !signupBase) throw new PreparedAdminError('not signed in', { status: 401, code: 'unauthorized' });
+  // sow-517: an image's credit and source, when given, are staged with it and written into its metadata on publish.
+  const credits = { ...(credit ? { credit } : {}), ...(source ? { source } : {}) };
   return preparedCall(trimBase(signupBase) + '/membership/draft-image',
-    { token, method: 'POST', body: { op: 'put', item, name, dataBase64 }, fetch }, 'image staging');
+    { token, method: 'POST', body: { op: 'put', item, name, dataBase64, ...credits }, fetch }, 'image staging');
 }
 
 /**

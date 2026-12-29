@@ -19,6 +19,7 @@ import {
   MANIFEST_PATH, planShareCovers, parseManifest, serializeManifest, switchToCopy, restoreOriginal, shareKey,
 } from './lib/share-covers.mjs';
 import { shareCoverFileName, shareCoverUrl, parseShareCoverUrl } from '../membership/share-cover-url.mjs';
+import { prepareImageForCommit, imageCreditOf, SITE_URL } from '../membership/image-metadata.mjs';
 
 const ROOT = process.cwd();
 export const MAX_COPY_BYTES = 300 * 1024;
@@ -106,6 +107,22 @@ async function copyImage(source, get) {
   return toCopy(res.body);
 }
 
+/**
+ * sow-517: a copy with its record written in: the share page it is published on, a credit naming the site the preview
+ * came from, and that page (or the image) as its source. Done before the copy is hashed, because its name and the
+ * manifest carry that hash. An address the record cannot hold (not https, too long) is left out rather than failing
+ * the copy; the copy itself is a fresh WebP, so it carries no other metadata.
+ */
+export function withShareRecord(buf, { author, id, source, lookup = null }) {
+  const from = lookup || source || '';
+  let host = '';
+  try { host = new URL(from).hostname.replace(/^www\./, ''); } catch { host = ''; }
+  const credit = host ? `Preview image from ${host}` : null;
+  const src = imageCreditOf({ source: from }).ok && from ? from : null;
+  const r = prepareImageForCommit(new Uint8Array(buf), { pageUrl: `${SITE_URL}/shares/${author}/${id}/`, credit, source: src });
+  return r.ok ? Buffer.from(r.bytes) : buf;
+}
+
 /** STAGE 1. Fetch and convert every due item into outDir (mirroring repo paths) and write the updated manifest there. */
 export async function runFetch({ outDir, get = safeGet, now = Date.now(), budgetMs = RUN_BUDGET_MS, log = console.log, root = ROOT } = {}) {
   const shares = readShares(root);
@@ -128,14 +145,15 @@ export async function runFetch({ outDir, get = safeGet, now = Date.now(), budget
     }
     const copy = await copyImage(source, get);
     if (copy.error) { covers[item.key] = { ...record, source, failed: copy.error, triedAt: dayOf(now) }; log(`${item.key}: ${copy.error}`); continue; }
-    const sha256 = crypto.createHash('sha256').update(copy.out).digest('hex');
+    const out = withShareRecord(copy.out, { author: item.author, id: item.id, source, lookup: item.kind === 'lookup' ? item.url : null });
+    const sha256 = crypto.createHash('sha256').update(out).digest('hex');
     const file = shareCoverFileName(item.id, sha256);
     const dest = path.join(outDir, 'members', item.author, 'shares', 'images', file);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, copy.out);
+    fs.writeFileSync(dest, out);
     covers[item.key] = { ...record, source, file, sha256, copiedAt: dayOf(now) };
     written++;
-    log(`${item.key}: copied ${file} (${copy.out.length} bytes)`);
+    log(`${item.key}: copied ${file} (${out.length} bytes)`);
   }
   const manifestText = serializeManifest(covers);
   const before = serializeManifest(manifest);

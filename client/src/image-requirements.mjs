@@ -22,7 +22,9 @@ export const IMAGE_FILE_RULES = Object.freeze({
   stagedMaxBytes: DRAFT_IMAGES_MAX_TOTAL_BYTES,
   text: `Every image: png, jpg, webp or gif (no svg), a lowercase file name of letters, digits, dots, dashes and underscores, `
     + `at most ${MB(DRAFT_IMAGE_MAX_BYTES)}. Refer to it as ./images/<name>. One publish carries at most ${MB(HOSTED_MAX_IMAGE_TOTAL_BYTES)} `
-    + `of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field.`,
+    + `of new images and ${HOSTED_MAX_FILES} files in all. Video files are never accepted: use the embed block or a project's video field. `
+    + `Publishing replaces each image's metadata with the page it is published on, plus its credit and source when you send them; `
+    + `nothing recording how an image was made is kept.`,
 });
 
 /**

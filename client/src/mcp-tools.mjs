@@ -66,8 +66,17 @@ const agentDrafts = (r) => ({ ...r, drafts: (r?.drafts || []).map(agentDraftView
 const fieldNames = (type) => (FIELDS[type] || []).map((f) => f.key + (f.required ? '*' : '')).join(', ');
 const IMAGES_PARAM = {
   type: 'array',
-  description: 'Images this item uses. Each is { name, path } (a file on this computer; preferred) or { name, dataBase64 }. name is a lowercase file name you refer to as ./images/<name> in a field (icon, featuredImage, gallery[].src...) or in the body as ![alt](./images/<name>). They are kept with the item and published with it.',
-  items: { type: 'object', properties: { name: { type: 'string' }, path: { type: 'string' }, dataBase64: { type: 'string' } }, required: ['name'], additionalProperties: false },
+  description: 'Images this item uses. Each is { name, path } (a file on this computer; preferred) or { name, dataBase64 }. name is a lowercase file name you refer to as ./images/<name> in a field (icon, featuredImage, gallery[].src...) or in the body as ![alt](./images/<name>). They are kept with the item and published with it. For an image made somewhere else (a stock photo, an official still, a screenshot of another site), add credit (the credit line, for example "Photo by Jane Doe on Pexels") and source (the https page it came from). Publishing removes every image\'s existing metadata, including any record that an image generator made it, and writes in the page it is published on plus its credit.',
+  items: {
+    type: 'object',
+    properties: {
+      name: { type: 'string' }, path: { type: 'string' }, dataBase64: { type: 'string' },
+      credit: { type: 'string', description: 'Optional credit line, at most 200 characters, for example "Photo by Jane Doe on Pexels".' },
+      source: { type: 'string', description: 'Optional https address of the page the image came from.' },
+    },
+    required: ['name'],
+    additionalProperties: false,
+  },
 };
 const fieldsAndImages = (type) => ` Every field it takes: ${fieldNames(type)} (* required); call list_fields for what each one means and accepts. Images: send them in \`images\` and refer to each as ./images/<name>. ${imageRulesText(type)}`;
 // Chain #6: the add tools say how to lock part of a body; list_components carries the whole rule.

@@ -238,7 +238,15 @@ test('the tool descriptions list every field and the image rules, and the note i
 });
 
 test('one publish carries at most 4 MB of new images, and says so before a pull request opens', async () => {
-  const big = (w, h) => { const b = new Uint8Array(900_000); b.set(png(w, h)); return b64(b); };
+  // sow-517: the padding sits inside a chunk, so the file reads block by block like a real one (publishing rebuilds
+  // every image's metadata and refuses one it cannot walk); the size is what this test measures.
+  const big = (w, h) => {
+    const head = png(w, h);
+    const b = new Uint8Array(900_000);
+    b.set(head);
+    b.set([...u32be(900_000 - head.length - 12), 0x49, 0x44, 0x41, 0x54], head.length);
+    return b64(b);
+  };
   const shots = Array.from({ length: 4 }, (_, i) => ({ name: `shot-${i}.png`, dataBase64: big(1600, 1000) }));
   const input = { ...PROJECT, gallery: shots.map((s) => ({ src: `./images/${s.name}`, caption: 'A screen' })) };
   const { ctx, calls } = world();

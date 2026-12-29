@@ -7,6 +7,7 @@
 // rank before calling this.
 
 import yaml from 'js-yaml'; // already in the Worker bundle (content-ops)
+import { prepareImageEntry } from '../../membership/image-metadata.mjs';
 
 const GH = 'https://api.github.com';
 const GH_HEADERS = (token) => ({ Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'gbti-network' });
@@ -36,6 +37,8 @@ export async function applyFile(fetchImpl, instToken, upstream, branch, f, attem
   const exData = await existing.json().catch(() => ({}));
   const sha = existing.ok ? exData?.sha : undefined;
   const isBinary = f.contentBase64 !== undefined && f.contentBase64 !== null;
+  // sow-517: the same image rebuild as the member publish path (hosted-commit.mjs applyFile).
+  if (isBinary && attempt === 0) f = prepareImageEntry(f).entry;
   if (f.content === null && !isBinary) {
     if (!sha) return { ok: true, skipped: true }; // deleting a file that is already gone is a no-op
     const res = await fetchImpl(url, {
