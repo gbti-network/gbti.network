@@ -12,7 +12,8 @@ tags:
   - government-debt
   - finance
   - monetary-policy
-image: https://i.ytimg.com/vi/boR0LfQ26aY/maxresdefault.jpg
+image: https://gbti.network/media/shares/atwellpub/20261229000924-if-the-world-is-350-trillion-in-debt-who-is-the--51f2902e.webp
+imageSource: https://i.ytimg.com/vi/boR0LfQ26aY/maxresdefault.jpg
 creatorUrl: https://www.youtube.com/@LockStockFinance
 creatorName: Lock Stock Finance
 sourceName: YouTube
