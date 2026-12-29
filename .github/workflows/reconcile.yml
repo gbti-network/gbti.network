@@ -6,12 +6,18 @@ name: Reconcile membership
 # The owner runs it LOCALLY FIRST with a dry run to review the plan before any scheduled apply:
 #   node scripts/reconcile.mjs --dry-run   # prints the plan, changes nothing
 #   node scripts/reconcile.mjs --apply     # enacts it
-# This workflow runs the apply path. The reconcile is idempotent: a no-op run yields an empty plan.
+# This workflow runs the apply path, unless it is started by hand with dry_run on. The reconcile is idempotent: a no-op run yields an empty plan.
 
 on:
   schedule:
     - cron: '17 7 * * *'   # daily at 07:17 UTC (off the hour to avoid the cron rush)
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        # sow-510: a local dry run cannot stand in for this one, because the local Stripe key is the test-mode one.
+        description: 'Report only: print the plan against the live data and change nothing.'
+        type: boolean
+        default: false
   # The checkout-success return URL (SOW-002 Worker) fires repository_dispatch type 'regate' with
   # client_payload.github_id after a payment, so a just-paid member is reconciled immediately (held
   # PRs released, Discord role upgraded, content published) instead of waiting for the daily run.
@@ -54,8 +60,10 @@ jobs:
           node-version: '22'
       - run: npm ci
       - name: Reconcile (apply)
-        run: node scripts/reconcile.mjs --apply
+        # Empty on a schedule or a dispatch, so only a hand-started run that asked for a report gets one.
+        run: node scripts/reconcile.mjs $([ "$DRY_RUN" = "true" ] && echo --dry-run || echo --apply)
         env:
+          DRY_RUN: ${{ inputs.dry_run }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           # GH_BOT_TOKEN: GitHub forbids a GITHUB_-prefixed secret name, so the gbtilabs PAT is stored as
           # GH_BOT_TOKEN and injected into the GITHUB_BOT_TOKEN env var the script reads. The repo is a constant.

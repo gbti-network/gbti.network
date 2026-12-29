@@ -57,3 +57,10 @@ test('the workflow accepts the event this nudge sends', () => {
   assert.ok(types.split(',').map((t) => t.trim()).includes('regate'),
     'reconcile.yml must list regate under repository_dispatch types, or the nudge is accepted by GitHub and runs nothing');
 });
+
+test('sow-510: the daily job applies unless somebody asked for a report by hand', () => {
+  const wf = readFileSync(new URL('../.github/workflows/reconcile.yml', import.meta.url), 'utf8');
+  assert.match(wf, /dry_run:[\s\S]*?type: boolean\n\s+default: false/);
+  assert.match(wf, /DRY_RUN: \$\{\{ inputs\.dry_run \}\}/, 'read through the environment, never pasted into the shell');
+  assert.match(wf, /run: node scripts\/reconcile\.mjs \$\(\[ "\$DRY_RUN" = "true" \] && echo --dry-run \|\| echo --apply\)/);
+});
