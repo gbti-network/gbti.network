@@ -105,13 +105,15 @@ const fail = (error, message) => ({ ok: false, error, message });
  *                 login-derived picture address would show whoever holds that name on GitHub.
  * @param images   the listing's image bytes (Map, object, or `[{ name, dataBase64 }]`); every name the listing
  *                 records must be present
+ * @param credits  optional Map of image name to `{ credit?, source? }` (sow-517): carried on that image's file entry,
+ *                 so the commit writes them into its metadata beside the page address
  * @param now      the claim time, which becomes the project's publishedAt and the note's createdAt
  * @returns `{ ok: true, itemId, title, projectPath, notePath, profilePath, files }` where `files` is the
  *          `/membership/author`-shaped list (`{ path, content }` for text, `{ path, contentBase64 }` for images),
  *          or `{ ok: false, error, message }` with error one of 'bad_folder', 'note_required', 'invalid',
  *          'image_missing'.
  */
-export function buildClaimFiles({ listing, folder, note, profile = null, images = null, now = new Date() } = {}) {
+export function buildClaimFiles({ listing, folder, note, profile = null, images = null, credits = null, now = new Date() } = {}) {
   if (!FOLDER_RE.test(String(folder ?? ''))) return fail('bad_folder', 'No member folder is set up for this account yet.');
   const text = sanitizeClaimNote(note);
   if (!text) return fail('note_required', 'Write a short note about the project in your own words.');
@@ -188,7 +190,9 @@ export function buildClaimFiles({ listing, folder, note, profile = null, images 
     if (!isListingImageName(name)) return fail('invalid', 'An image name is not valid.');
     const b64 = bytes.get(name);
     if (typeof b64 !== 'string' || !b64) return fail('image_missing', `The image ${name} is missing. Upload it again.`);
-    files.push({ path: `${dir}/${name}`, contentBase64: b64 });
+    const cr = credits instanceof Map ? credits.get(name) : null;
+    const extra = { ...(cr?.credit ? { credit: cr.credit } : {}), ...(cr?.source ? { source: cr.source } : {}) };
+    files.push({ path: `${dir}/${name}`, contentBase64: b64, ...extra });
   }
 
   return {

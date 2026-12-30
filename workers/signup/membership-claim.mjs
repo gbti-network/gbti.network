@@ -339,7 +339,7 @@ export async function membershipClaimPost(request, env, deps = {}) {
 
   const imgs = await readListingImageMap(io.kv, listing.id, Array.isArray(listing.images) ? listing.images : []);
   if (!imgs.ok) return { ...bad(503, 'images_unavailable', 'The project images could not be read. Try again shortly.'), notify };
-  const built = buildClaimFiles({ listing, folder, note, profile, images: imgs.images, now: io.now });
+  const built = buildClaimFiles({ listing, folder, note, profile, images: imgs.images, credits: imgs.credits, now: io.now });
   if (!built.ok) {
     if (built.error === 'note_required') return { ...bad(400, 'note_required', built.message), notify };
     return { ...bad(409, 'listing_invalid', 'This listing needs a change before it can be published. Tell the person who sent it.'), notify };

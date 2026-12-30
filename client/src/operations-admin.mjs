@@ -13,6 +13,7 @@ import { getRosterStatuses as workerGetRosterStatuses, getOverridesMaps as worke
 import { OperationError, requireAdmin, requireIdentity, requireRepo } from './operations-core.mjs';
 import { SITE_BASE } from './account-ops.mjs';
 import { makerCheckText } from '../../membership/project-submission.mjs'; // sow-510
+import { imageCreditOf } from '../../membership/image-metadata.mjs'; // sow-517
 import { claimLink, isListingId, isListingImageName, validateSuggestedNote, PREPARABLE_TYPES, PREPARED_SLUG_MAX, PREPARED_MAX_IMAGES } from '../../membership/prepared-listings-shared.mjs';
 
 export async function getOverridesRoster(ctx) {
@@ -188,7 +189,7 @@ export async function prepareListingOp(ctx, args = {}) {
   const images = req.images.map((img) => (img.path === undefined ? img : localImage(ctx, img)));
   for (const img of images) {
     try {
-      await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item: req.stagedItem, name: img.name, dataBase64: img.dataBase64, fetch });
+      await stagePreparedImage({ token, signupBase: SIGNUP_BASE, item: req.stagedItem, name: img.name, dataBase64: img.dataBase64, credit: img.credit, source: img.source, fetch });
     } catch (err) {
       throw preparedOpError(err, `The image ${img.name} could not be staged`, { prefix: true });
     }
@@ -257,7 +258,7 @@ function localImage(ctx, img) {
     throw new OperationError('bad-request', `The image ${img.name} is named .${img.name.split('.').pop()} but the file is ${got.kind.toUpperCase()}. Rename it to match.`);
   }
   if (!got?.dataBase64) throw new OperationError('bad-request', `The image ${img.name} could not be read.`);
-  return { name: img.name, dataBase64: got.dataBase64 };
+  return { name: img.name, dataBase64: got.dataBase64, ...creditFieldsOf(img) };
 }
 
 /** Wait until every staged image reads back, so the save never races KV. Refuses, saving nothing, if one never does. */
@@ -287,19 +288,27 @@ async function requireSuperadminLocally(ctx, what) {
 const blankArg = (v) => v === undefined || v === null || (typeof v === 'string' && !v.trim());
 const PREPARED_SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 
+// sow-517: an image's optional credit and source, kept only when present.
+const creditFieldsOf = (img) => ({ ...(img?.credit ? { credit: img.credit } : {}), ...(img?.source ? { source: img.source } : {}) });
+
 /** One `{ name, dataBase64 }` or `{ name, path }` image, normalized: a `./images/` prefix and a data URL header are both
- *  accepted. A path is read later, through the host, by localImage. */
+ *  accepted, and its optional `credit` and `source` are checked. A path is read later, through the host, by localImage. */
+
 function preparedImageArg(img, i) {
   const name = String(img?.name ?? '').trim().replace(/^\.\/images\//, '');
   if (!isListingImageName(name)) {
     throw new OperationError('bad-request', `images[${i}].name must be a lowercase png, jpg, webp or gif file name, as referenced by ./images/<name>.`);
   }
+  // sow-517: the credit and source written into the image on publish, checked here with the rule the Worker uses.
+  const cr = imageCreditOf({ credit: img?.credit, source: img?.source });
+  if (!cr.ok) throw new OperationError('bad-request', `images[${i}] (${name}): ${cr.message}.`);
+  const credits = { ...(cr.credit ? { credit: cr.credit } : {}), ...(cr.source ? { source: cr.source } : {}) };
   const hasPath = typeof img?.path === 'string' && img.path.trim() !== '';
   if (hasPath && img?.dataBase64 !== undefined) throw new OperationError('bad-request', `images[${i}] (${name}) has both dataBase64 and path. Send one.`);
-  if (hasPath) return { name, path: img.path.trim() };
+  if (hasPath) return { name, path: img.path.trim(), ...credits };
   const dataBase64 = String(img?.dataBase64 ?? '').replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '');
   if (!dataBase64) throw new OperationError('bad-request', `images[${i}] (${name}) has no dataBase64 or path.`);
-  return { name, dataBase64 };
+  return { name, dataBase64, ...credits };
 }
 
 /**

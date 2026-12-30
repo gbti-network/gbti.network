@@ -464,8 +464,14 @@ export const TOOLS = [
         campaign: { type: 'string', description: 'The campaign CODE this person is recorded under: where they came from. It must be active. They are not shown it.' },
         images: {
           type: 'array',
-          description: 'The images the project references, each staged privately before the save. Give each as { name, path } with a file on this machine (local agent server only; PNG, JPEG, GIF or WebP, at most 1 MB), or as { name, dataBase64 }. The save waits until every staged image reads back.',
-          items: obj({ name: { type: 'string' }, path: { type: 'string', description: 'A file on this machine. Local agent server only.' }, dataBase64: { type: 'string' } }, ['name']),
+          description: 'The images the project references, each staged privately before the save. Give each as { name, path } with a file on this machine (local agent server only; PNG, JPEG, GIF or WebP, at most 1 MB), or as { name, dataBase64 }. For an image taken from somewhere else (a screenshot of the maker\'s site, a README picture, a stock photo), add credit and source: when the listing is claimed they are written into the image with the address of the project page, and the rest of the image\'s metadata is removed, apart from its colour profile and orientation. An image sent again without a credit keeps the one it had. The save waits until every staged image reads back.',
+          items: obj({
+            name: { type: 'string' },
+            path: { type: 'string', description: 'A file on this machine. Local agent server only.' },
+            dataBase64: { type: 'string' },
+            credit: { type: 'string', description: 'Optional credit line, at most 200 characters, for example "Screenshot of the Example project site".' },
+            source: { type: 'string', description: 'Optional https address of the page the image came from.' },
+          }, ['name']),
         },
         id: { type: 'string', description: 'Optional. The listing id an earlier call returned, to edit that listing.' },
         submissionId: { type: 'string', description: 'Optional. The id of the submission this page is written for, from list_submissions. Saving accepts that submission; the maker is told only when a superadmin sends the invitation.' },

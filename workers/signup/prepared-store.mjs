@@ -105,27 +105,38 @@ export async function listListings(kv) {
 
 // ---- listing images -------------------------------------------------------------------------------------------
 
-/** One stored listing image, `{ dataBase64, contentType, bytes }`, or null. */
+// sow-517: an image's credit and source, as `{ credit?, source? }` or null when it has neither. Stored beside the bytes
+// (the staged image's value and the listing image's value both name them `credit` and `source`) and written into the
+// image's metadata when the claim commits it. In memory they travel as `credits`, because the collected images below
+// already use a field called `source` for which store the bytes came from.
+const withCredits = (cr) => (cr ? { credits: cr } : {});
+function creditsOf(v) {
+  const c = isPlainObject(v) && typeof v.credit === 'string' && v.credit ? { credit: v.credit } : {};
+  const s = isPlainObject(v) && typeof v.source === 'string' && /^https:\/\//.test(v.source) ? { source: v.source } : {};
+  return c.credit || s.source ? { ...c, ...s } : null;
+}
+
+/** One stored listing image, `{ dataBase64, contentType, bytes }` plus `credits` when it has one, or null. */
 export async function readListingImage(kv, id, name) {
   if (!kv || !isListingId(id) || !isListingImageName(name)) return null;
   try {
     const v = await kv.get(listingImageKey(id, name), 'json');
     if (!isPlainObject(v) || typeof v.dataBase64 !== 'string' || !v.dataBase64) return null;
-    return { dataBase64: v.dataBase64, contentType: v.contentType || contentTypeFor(name), bytes: Number(v.bytes) || base64Bytes(v.dataBase64) };
+    return { dataBase64: v.dataBase64, contentType: v.contentType || contentTypeFor(name), bytes: Number(v.bytes) || base64Bytes(v.dataBase64), ...withCredits(creditsOf(v)) };
   } catch {
     return null;
   }
 }
 
-/** Store one listing image. True on success, false on a refused name, empty bytes or a failed write. */
-export async function putListingImage(kv, id, name, dataBase64, { now = Date.now() } = {}) {
+/** Store one listing image, with its `credits` when given. True on success, false on a refused name, empty bytes or a failed write. */
+export async function putListingImage(kv, id, name, dataBase64, { now = Date.now(), credits = null } = {}) {
   if (!kv || !isListingId(id) || !isListingImageName(name)) return false;
   const b64 = typeof dataBase64 === 'string' ? dataBase64 : '';
   if (!b64) return false;
   const bytes = base64Bytes(b64);
   const at = now instanceof Date ? now.getTime() : Number(now);
   try {
-    await kv.put(listingImageKey(id, name), JSON.stringify({ dataBase64: b64, contentType: contentTypeFor(name), bytes, at }), { metadata: { bytes } });
+    await kv.put(listingImageKey(id, name), JSON.stringify({ dataBase64: b64, contentType: contentTypeFor(name), bytes, at, ...(creditsOf(credits) || {}) }), { metadata: { bytes } });
     return true;
   } catch {
     return false;
@@ -187,13 +198,16 @@ export async function deleteListingImageNames(kv, id, names) {
  */
 export async function readListingImageMap(kv, id, names) {
   const images = new Map();
+  const credits = new Map(); // sow-517: name -> { credit?, source? }, only for the images that have one
   const missing = [];
   for (const name of Array.isArray(names) ? names : []) {
     const img = await readListingImage(kv, id, name);
-    if (img) images.set(name, img.dataBase64);
-    else missing.push(name);
+    if (img) {
+      images.set(name, img.dataBase64);
+      if (img.credits) credits.set(name, img.credits);
+    } else missing.push(name);
   }
-  return missing.length ? { ok: false, missing } : { ok: true, images };
+  return missing.length ? { ok: false, missing } : { ok: true, images, credits };
 }
 
 // ---- the superadmin's staged images ---------------------------------------------------------------------------
@@ -211,7 +225,7 @@ export async function readStagedImage(kv, callerId, item, name) {
     let v = null;
     try { v = await kv.get(key, 'json'); } catch { v = null; }
     if (isPlainObject(v) && typeof v.dataBase64 === 'string' && v.dataBase64) {
-      return { dataBase64: v.dataBase64, contentType: v.contentType || contentTypeFor(name), key };
+      return { dataBase64: v.dataBase64, contentType: v.contentType || contentTypeFor(name), key, ...withCredits(creditsOf(v)) };
     }
   }
   return null;
@@ -233,10 +247,13 @@ export async function collectListingImages(kv, { callerId = null, stagedItem = n
   for (const name of Array.isArray(names) ? names : []) {
     let got = null;
     const staged = callerId ? await readStagedImage(kv, callerId, stagedItem, name) : null;
-    if (staged) got = { dataBase64: staged.dataBase64, source: 'staged', key: staged.key };
-    else if (isListingId(id)) {
+    if (staged) {
+      // sow-517: a replacement sent without a credit keeps the credit the listing's copy had.
+      const kept = !staged.credits && isListingId(id) ? (await readListingImage(kv, id, name))?.credits ?? null : null;
+      got = { dataBase64: staged.dataBase64, source: 'staged', key: staged.key, ...withCredits(staged.credits || kept) };
+    } else if (isListingId(id)) {
       const stored = await readListingImage(kv, id, name);
-      if (stored) got = { dataBase64: stored.dataBase64, source: 'listing', key: listingImageKey(id, name) };
+      if (stored) got = { dataBase64: stored.dataBase64, source: 'listing', key: listingImageKey(id, name), ...withCredits(stored.credits) };
     }
     if (!got) { missing.push(name); continue; }
     if (base64Bytes(got.dataBase64) > DRAFT_IMAGE_MAX_BYTES) { tooLarge.push(name); continue; }
@@ -263,7 +280,7 @@ export async function writeCollectedImages(kv, id, images, { now = Date.now() } 
   const written = [];
   for (const [name, v] of images instanceof Map ? images : new Map()) {
     if (v.source !== 'staged') continue;
-    if (!(await putListingImage(kv, id, name, v.dataBase64, { now }))) return { ok: false, written };
+    if (!(await putListingImage(kv, id, name, v.dataBase64, { now, credits: v.credits }))) return { ok: false, written };
     written.push(name);
   }
   return { ok: true, written };

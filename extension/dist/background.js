@@ -19543,6 +19543,24 @@ var SUBMISSION_LIMITS = Object.freeze({
   note: 1e3
 });
 
+// membership/image-containers.mjs
+var enc = new TextEncoder();
+var CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+// membership/image-metadata.mjs
+var SEG = "[a-z0-9][a-z0-9-]*";
+var ITEM_IMAGE_RE = new RegExp(`^members/(${SEG})/(posts|projects|products|prompts)/(${SEG})/images/[^/]+$`);
+var SHARE_IMAGE_RE = new RegExp(`^members/(${SEG})/shares/images/(${SEG})-[0-9a-f]{8}\\.webp$`);
+var PROFILE_IMAGE_RE = new RegExp(`^members/(${SEG})/images/[^/]+$`);
+
 // membership/invites.mjs
 var INVITE_STATE = Object.freeze({
   issued: "issued",
@@ -19743,24 +19761,6 @@ var SUPERADMIN_HOUSE_DIRS = Object.freeze(["house/applets/", "house/images/ctas/
 // membership/classify-pr.mjs
 var ROLE_RANK2 = { [ROLE2.member]: 0, [ROLE2.moderator]: 1, [ROLE2.admin]: 2, [ROLE2.superadmin]: 3 };
 var OVERRIDES_GIT_FILES = Object.freeze(["house/bans.yml", "house/grandfathered.yml", "house/coupons.yml"]);
-
-// membership/image-containers.mjs
-var enc = new TextEncoder();
-var CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-
-// membership/image-metadata.mjs
-var SEG = "[a-z0-9][a-z0-9-]*";
-var ITEM_IMAGE_RE = new RegExp(`^members/(${SEG})/(posts|projects|products|prompts)/(${SEG})/images/[^/]+$`);
-var SHARE_IMAGE_RE = new RegExp(`^members/(${SEG})/shares/images/(${SEG})-[0-9a-f]{8}\\.webp$`);
-var PROFILE_IMAGE_RE = new RegExp(`^members/(${SEG})/images/[^/]+$`);
 
 // membership/hosted-author.mjs
 var HOSTED_MAX_FILES = 20;

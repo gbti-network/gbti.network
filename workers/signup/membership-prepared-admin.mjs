@@ -643,7 +643,7 @@ export async function membershipPreparedGet(request, env, { authorize = authoriz
     if (!isListingImageName(image)) return bad(400, 'bad_request', 'A valid image name is required.');
     const img = await readListingImage(kv, id, image);
     if (!img) return bad(404, 'not_found', 'That image is not stored for this listing.');
-    return { status: 200, body: { ok: true, name: image, dataBase64: img.dataBase64, contentType: img.contentType } };
+    return { status: 200, body: { ok: true, name: image, dataBase64: img.dataBase64, contentType: img.contentType, ...(img.credits || {}) } };
   }
   const rec = await readListing(kv, id);
   if (!rec) return bad(404, 'not_found', 'No prepared listing has that id.');
