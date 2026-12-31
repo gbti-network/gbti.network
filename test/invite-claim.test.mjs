@@ -118,7 +118,7 @@ test('the closed wording says what to do, and is the same on both kinds of page'
   for (const p of ['src/components/invite/InviteLander.astro', 'src/components/invite/InviteClaim.astro']) {
     const src = read(p);
     for (const k of ['heading', 'message', 'maker']) assert.ok(src.includes(`CLOSED_INVITE.${k}`), `${p} shows ${k}`);
-    assert.match(src, /href="\/submit-project\/"/, `${p} offers the form`);
+    assert.match(src, /href="\/submit\/"/, `${p} offers the form`);
   }
   // Nobody is offered the sign-in before the answer is in.
   assert.match(read('src/lib/invite-claim.ts'), /void inviteState\(\{ signupBase, code: coupon \}\)\.then\(\(state\) => \{[\s\S]*?openDialog\(\);\n  \}\);/);

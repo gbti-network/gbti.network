@@ -16,8 +16,8 @@ const PAIRS = [
   ['/hire/mcp-server-developers/', '/contact/'],
   ['/ai/15-nano-bana-prompts-for-generating-linkedin-headshots/', '/articles/15-nano-banana-prompts-for-generating-linkedin-headshots/'],
   ['/co-op/terms-of-operation/', '/'], // the revenue model page it pointed at was unpublished 2026-12-17
-  ['/co-op/guides/gbti-network-product-submission-process-guide/', '/submit-project/'],
-  ['/co-op/submit/', '/submit-project/'],
+  ['/co-op/guides/gbti-network-product-submission-process-guide/', '/submit/project/'],
+  ['/co-op/submit/', '/submit/'],
   ['/minecraft/how-to-edit-flan-text-messages-in-minecraft', '/articles/how-to-edit-flan-text-messages-in-minecraft/'],
   ['/frameworks/what-is-markdown/', '/articles/what-is-markdown/'],
   ['/sitemap_index.xml', '/sitemap-index.xml'],

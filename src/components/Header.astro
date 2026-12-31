@@ -60,9 +60,9 @@ const brandMark = artBoxedMark({
           member, signed in or not; a member publishes without asking, so CSS hides it for them (html.is-gbti-member-active,
           below). The mono label with a green dot is the owner's pick from ten versions on the design canvas (sow-394,
           2026-09-24, "7. Mono label"). Shown only from 940px up: the nav is centred with equal gaps and this button is
-          about 160px wide, so below that the gaps close. At 650px and under it is an item in the phone menu, and between
+          about 200px wide, so below that the gaps close. At 650px and under it is an item in the phone menu, and between
           the two the footer and the end of every article carry the link. */}
-      <a href="/submit-project/" class="head-submit" data-submit-cta><span class="head-submit-dot" aria-hidden="true"></span>Submit project</a>
+      <a href="/submit/" class="head-submit" data-submit-cta><span class="head-submit-dot" aria-hidden="true"></span>Submit your work</a>
       <a href="/login/" class="btn-gh" data-signin><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#ico-github" /></svg> Sign in</a>
       {/* SOW-186 C2: the site notification bell. Ships inert + hidden; upgrades (setClient + the element module)
           only for a signed-in WEBSITE member with a cookie session, then reveals itself. A visitor never sees it. */}
@@ -97,9 +97,9 @@ const brandMark = artBoxedMark({
               the left of this menu and its own panel already carries "See all notifications" and "Choose what
               arrives here", both landing on the same page.
               "Browse the co-op" went too; the Browse page itself was later removed (sow-502, 2026-11-29). */}
-          {/* sow-510: the account menu's copy of the Submit project button, for a signed-in account that is not a member. The
+          {/* sow-510: the account menu's copy of the Submit your work button, for a signed-in account that is not a member. The
               button itself shows for them only from 1000px up (see the styles). */}
-          <a class="hm-item hm-member hm-submit" role="menuitem" href="/submit-project/" hidden>Submit project</a>
+          <a class="hm-item hm-member hm-submit" role="menuitem" href="/submit/" hidden>Submit your work</a>
           <a class="hm-item hm-member" role="menuitem" href="/workbench/" hidden>Workbench</a>
           <a class="hm-item hm-member" role="menuitem" href="/workbench/#tab=saved" hidden>Saved</a>
           {/* The href stays /account/: the page did not move, only what this menu calls it. */}
@@ -124,14 +124,14 @@ const brandMark = artBoxedMark({
           any standalone pages + Sign in; signed-in = the flat member list. Swapped by identity (script below). */}
       <div data-mnav-set="out">
         {SIGNED_OUT_NAV.map((i) => <a href={i.href}>{i.label}</a>)}
-        {/* sow-510: the phone home of the header's Submit project button. In both sets, because a signed-in account that
+        {/* sow-510: the phone home of the header's Submit your work button. In both sets, because a signed-in account that
             is not a member may submit too; the same CSS rule hides it for a member. */}
-        <a href="/submit-project/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit project</a>
+        <a href="/submit/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit your work</a>
         <a href="/login/" class="m-join">Sign in / Join</a>
       </div>
       <div data-mnav-set="in" hidden>
         {SIGNED_IN_NAV.map((i) => <a href={i.href}>{i.label}</a>)}
-        <a href="/submit-project/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit project</a>
+        <a href="/submit/" class="m-submit"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#ico-pencil" /></svg> Submit your work</a>
       </div>
     </div>
   </nav>
@@ -150,7 +150,7 @@ const brandMark = artBoxedMark({
   .head-mobile .m-join { color: var(--green-700); font-weight: 600; }
   .head-mobile .m-submit { display: flex; align-items: center; gap: 9px; color: var(--fg); font-weight: 600; }
   .head-mobile .m-submit svg { flex: none; }
-  /* sow-394: the Submit project button, the owner's "mono label": square and outlined like Sign in, with the
+  /* sow-394: the Submit your work button, the owner's "mono label": square and outlined like Sign in, with the
      softer line colour, set in the mono uppercase the site uses for its section labels ("THE FEED") and led by
      the same green dot. The same height as Sign in at each size step. Transparent, so it takes the header's own
      background in either theme. Hidden by default and shown from 940px up (see the markup). */
@@ -169,6 +169,8 @@ const brandMark = artBoxedMark({
   :global(html.is-gbti-member) .head-submit { padding: 10.5px 13px; font-size: 12px; letter-spacing: .1em; }
   :global(html.is-gbti-member:not(.is-gbti-member-active)) .head-me-name { display: none; }
   @media (max-width: 999.98px) { :global(html.is-gbti-member) .head-submit { display: none; } }
+  /* The nav grows back to full size at 1081px, which left 12px beside it with the longer label. Tighter until there is room. */
+  @media (min-width: 1080.02px) and (max-width: 1160px) { :global(html.is-gbti-member) .head-submit { padding: 10.5px 10px; letter-spacing: .05em; } }
   /* A member has the WorkBench. Last, so it wins over the width rules above. */
   :global(html.is-gbti-member-active) .head-submit, :global(html.is-gbti-member-active) .head-mobile .m-submit, :global(html.is-gbti-member-active) .hm-submit { display: none; }
   .head-mobile .m-group { display: block; padding: 11px 0 4px; font-family: var(--f-mono); font-size: 11px;

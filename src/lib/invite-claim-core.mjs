@@ -107,7 +107,7 @@ export function inviteDestinationUrl({ siteBase = '', path = '', code = '', frag
 export const CLOSED_INVITE = Object.freeze({
   heading: 'This invitation is no longer active',
   message: 'It may have been used already, or it was a shared link, and those have closed. Reply to the person who sent it and ask for a new one.',
-  maker: 'If you made something developers can use, you can also submit it yourself.',
+  maker: 'If you made or wrote something developers can use, you can also submit it yourself.',
   dismiss: 'Read the article',
 });
 

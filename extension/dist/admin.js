@@ -15956,7 +15956,7 @@ ${listStyleProseCss(".doc-blocks")}
     if (membership === "expired" || membership === "cancelled") return "renew";
     return null;
   }
-  var SUBMIT_PROJECT_URL = "https://gbti.network/submit-project/";
+  var SUBMIT_URL = "https://gbti.network/submit/";
   function lockedAccountCopy(membership) {
     const kind2 = upgradePromptKind(membership);
     if (kind2 === "join") {
@@ -15964,8 +15964,8 @@ ${listStyleProseCss(".doc-blocks")}
         kind: kind2,
         heading: "Publishing is for members",
         body: "Your account keeps everything it has: the feed, the news, following and saving. Publishing your own work and the member-only stream are for members of the network.",
-        short: "Publishing is for members. If you made a project, you can submit it.",
-        cta: { label: "Submit your project", href: SUBMIT_PROJECT_URL }
+        short: "Publishing is for members. If you made or wrote something, you can submit it.",
+        cta: { label: "Submit your work", href: SUBMIT_URL }
       };
     }
     if (kind2 === "renew") {
@@ -19387,9 +19387,9 @@ ${listStyleProseCss(".doc-blocks")}
   // membership/digest-config.mjs
   var DEFAULT_CTA = Object.freeze({
     enabled: true,
-    body: "Made something other builders should see? The GBTI Network publishes projects under the name of the person who made them.",
-    linkLabel: "Submit your project",
-    linkUrl: "/submit-project/"
+    body: "Made or wrote something other builders should see? The GBTI Network publishes work under the name of the person who made it.",
+    linkLabel: "Submit your work",
+    linkUrl: "/submit/"
   });
   var DEFAULT_SPONSOR = Object.freeze({ enabled: false, html: "" });
   var DEFAULT_OPTIN = Object.freeze({ double: false });

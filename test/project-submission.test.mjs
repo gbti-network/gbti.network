@@ -116,10 +116,10 @@ test('the status view says accepted only once the invitation has gone, and never
 
 test('the received email repeats nothing the sender typed except the host name', () => {
   const rec = buildSubmission({ ...GOOD, id: ID, name: 'BUY PILLS', description: 'BUY PILLS', why: 'BUY PILLS', person: 'BUY PILLS' });
-  const m = receivedMail(rec, { statusUrl: 'https://gbti.network/submit-project/?id=1&t=2' });
+  const m = receivedMail(rec, { statusUrl: 'https://gbti.network/submit/?id=1&t=2' });
   assert.doesNotMatch(m.subject + m.text + m.html, /BUY PILLS/);
   assert.match(m.text, /example\.com/);
-  assert.match(m.text, /submit-project\/\?id=1&t=2/);
+  assert.match(m.text, /submit\/\?id=1&t=2/);
 });
 
 test('every email follows the writing rules, sells nothing and escapes what the maker typed', () => {
@@ -156,7 +156,7 @@ test('the prepared editor receives a draft it can read, with the maker quoted an
 test('a submission is stored encrypted, and both people are written to', async () => {
   const r = await received();
   assert.equal(r.res.status, 200);
-  assert.equal(r.body.status, `https://gbti.network/submit-project/#status=${ID}.${TOKEN}`);
+  assert.equal(r.body.status, `https://gbti.network/submit/#status=${ID}.${TOKEN}`);
   const raw = r.kv.m.get(submissionKey(ID));
   assert.doesNotMatch(raw, /ada@example\.com/);
   assert.ok(!raw.includes(TOKEN), 'only the hash of the status token is stored');

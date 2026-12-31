@@ -133,8 +133,8 @@ export function upgradePromptKind(membership) {
   return null;
 }
 
-/** Where somebody who is not a member sends us a project they made. Absolute, because the extension uses it too. */
-export const SUBMIT_PROJECT_URL = 'https://gbti.network/submit-project/';
+/** Where somebody who is not a member sends us their work. Absolute, because the extension uses it too. */
+export const SUBMIT_URL = 'https://gbti.network/submit/';
 
 /**
  * sow-360: what a LOCKED account is told on the splash that replaces a gated surface, and in the read-only
@@ -166,8 +166,8 @@ export function lockedAccountCopy(membership) {
       kind,
       heading: 'Publishing is for members',
       body: 'Your account keeps everything it has: the feed, the news, following and saving. Publishing your own work and the member-only stream are for members of the network.',
-      short: 'Publishing is for members. If you made a project, you can submit it.',
-      cta: { label: 'Submit your project', href: SUBMIT_PROJECT_URL },
+      short: 'Publishing is for members. If you made or wrote something, you can submit it.',
+      cta: { label: 'Submit your work', href: SUBMIT_URL },
     };
   }
   if (kind === 'renew') {

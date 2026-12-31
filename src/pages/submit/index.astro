@@ -1,0 +1,33 @@
+---
+// sow-510 phase 3b: /submit/, the first page. It asks one thing, and each answer has a page and an address of its own, so
+// any page of the site can link straight to the form its reader needs. The private status link in our emails opens here too.
+import Shell from '../../components/submit/SubmitShell.astro';
+import { LEADS, PICKS } from '../../lib/submit-core.mjs';
+
+// The canvas's own drawings, thinner than the sprite's because they are shown at twice the size.
+const DRAWN: Record<string, string> = {
+  project: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  prompt: '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/><path d="M8 9.2h8M8 12.8h5"/>',
+  skill: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15h4.5"/>',
+  article: '<path d="M4 20h4L19.2 8.8a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L4 16v4z"/><path d="M13.4 6.6l4 4"/>',
+};
+---
+<Shell
+  kind="pick"
+  title="Submit your work"
+  description="Send the GBTI Network a project, a prompt, a skill for an AI agent, or an article. If we accept it, we invite you to publish it under your own name."
+>
+  <h1 class="h1">What are you sending us?</h1>
+  <p class="lead">{LEADS.pick}</p>
+  <ul class="pj-picks">
+    {PICKS.map((p) => (
+      <li>
+        <a class="pj-pick" href={`/submit/${p.kind}/`}>
+          <svg class="pj-pi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={DRAWN[p.kind]} />
+          <span><span class="pj-pt">{p.title}</span><span class="pj-pw">{p.what}</span><span class="pj-pr">{p.ready}</span></span>
+          <svg class="pj-pa" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#ico-arrow" /></svg>
+        </a>
+      </li>
+    ))}
+  </ul>
+</Shell>

@@ -1,0 +1,133 @@
+---
+// One /submit/<kind>/ form. The fields differ by kind (membership/submission-kinds.mjs says which); everything about the
+// person who sends it is the same. What is wrong with a form is decided by that module, in the page and in the Worker.
+import Field from './SubmitField.astro';
+import { TURNSTILE_SITE_KEY, SIGNUP_BASE } from '../../lib/membership';
+import { KIND_TOOLS, KIND_WORDS, SUBMISSION_LIMITS as L } from '../../../membership/submission-kinds.mjs';
+
+interface Props { kind: 'project' | 'prompt' | 'skill' | 'article' }
+const { kind } = Astro.props;
+const words = KIND_WORDS[kind];
+const LINK = { inputmode: 'url', spellcheck: 'false', autocomplete: 'url' };
+const WHY = 'Why you made it, or something about how it works.';
+const tools = kind === 'prompt' || kind === 'skill' ? KIND_TOOLS[kind] : [];
+---
+<form class="pj-form" method="post" action={`${SIGNUP_BASE}/submission`} data-pj-form data-kind={kind} novalidate>
+  <input type="hidden" name="kind" value={kind} />
+
+  {kind === 'project' && (
+    <div>
+      <Field id="pj-url" name="url" label="Link to your project" type="url" required max={L.url} placeholder="https://" attrs={LINK} help="Its website or its repository. We fill in what we can from it." />
+      <div role="status" data-pj-note></div>
+    </div>
+  )}
+
+  {kind === 'prompt' && (
+    <Field id="pj-text" name="text" label="Your prompt" area={11} mono required attrs={{ spellcheck: 'false' }} help="The whole prompt, as you use it. Mark the parts people fill in with [brackets]." />
+  )}
+
+  {kind === 'skill' && (
+    <div>
+      <div class="pj-link" data-pj-link>
+        <Field id="pj-url" name="url" label="Link to your skill" type="url" max={L.url} placeholder="https://" attrs={LINK} help="The repository, or the folder in it, that holds the SKILL.md file." />
+        <fieldset class="pj-which" data-f="skillPath" data-pj-which hidden>
+          <legend class="pj-lab" data-pj-which-l></legend>
+          <div data-pj-which-in></div>
+          <span class="pj-err" data-e hidden></span>
+        </fieldset>
+        <div role="status" data-pj-note></div>
+        <button type="button" class="pj-swap" data-pj-paste>No link? Paste the SKILL.md file</button>
+      </div>
+      <div class="pj-file" data-pj-file hidden>
+        <Field id="pj-file" name="skillFile" label="Your SKILL.md file" area={9} mono attrs={{ spellcheck: 'false' }} help="Paste the whole file, from the first line." />
+        <button type="button" class="pj-swap" data-pj-give hidden>Give a link instead</button>
+      </div>
+    </div>
+  )}
+
+  {kind === 'article' && (
+    <fieldset data-f="published">
+      <legend class="pj-lab">Is it already published somewhere?</legend>
+      <div class="pj-ticks pj-yn">
+        <label class="pj-check"><input type="radio" name="published" value="yes" required /> <span>Yes</span></label>
+        <label class="pj-check"><input type="radio" name="published" value="no" required /> <span>Not yet</span></label>
+      </div>
+      <span class="pj-err" data-e hidden></span>
+    </fieldset>
+    <div data-pj-orig hidden>
+      <Field id="pj-url" name="url" label="Original address" type="url" max={L.url} placeholder="https://" attrs={LINK} help="Where it first appeared. Your page on our site tells search engines that this is the original." />
+      <div role="status" data-pj-note></div>
+    </div>
+  )}
+
+  {kind === 'article' ? (
+    <div>
+      <Field id="pj-name" name="name" label="Article title" required />
+      <p class="pj-help" data-pj-working hidden style="margin-top:6px">A working title is fine.</p>
+    </div>
+    <Field id="pj-summary" name="summary" label="Summary" area={5} required help="What it covers, and what a reader takes away. Up to 1,000 characters." />
+    <Field id="pj-intent" name="intent" label="What is it for?" area={4} required help="Who should read it, and why you are writing it. If it is about a product of yours, say so." />
+  ) : (
+    <Field id="pj-name" name="name" label={`${words.label} name`} required max={L.name} />
+    <Field id="pj-desc" name="description" label="What it does" area={2} required max={L.description} />
+  )}
+
+  {kind === 'project' && (
+    <div class="pj-img" data-pj-img hidden>
+      <img alt="The image your page declares for links" data-pj-img-el referrerpolicy="no-referrer" />
+      <button type="button" class="pj-img-x" data-pj-img-x>Remove image</button>
+      <input type="hidden" name="image" />
+    </div>
+  )}
+
+  {tools.length > 0 && (
+    <fieldset data-f="tools">
+      <legend class="pj-lab">{kind === 'skill' ? 'Made for' : 'Works with'}</legend>
+      <div class="pj-ticks">
+        {tools.map((t) => <label class="pj-check"><input type="checkbox" name="tools" value={t} /> <span>{t}</span></label>)}
+      </div>
+      <span class="pj-err" data-e hidden></span>
+    </fieldset>
+  )}
+
+  {kind === 'prompt' && (
+    <Field id="pj-url" name="url" label="Link to it online" type="url" optional max={L.url} placeholder="https://" attrs={LINK} help="A post, a gist, or a page where you shared it." />
+  )}
+
+  {kind !== 'article' && <Field id="pj-why" name="why" label="What makes it interesting?" area={3} optional max={L.why} help={WHY} />}
+
+  <div class="pj-f" data-f="maker">
+    <label class="pj-check"><input type="checkbox" name="maker" required aria-describedby="pj-maker-e" /> <span>{words.maker}</span></label>
+    <span class="pj-err" id="pj-maker-e" data-e hidden></span>
+  </div>
+  <div class="pj-two">
+    <Field id="pj-person" name="person" label="Your name" required max={L.person} attrs={{ autocomplete: 'name' }} />
+    <Field id="pj-email" name="email" label="Email address" type="email" required max={L.email} attrs={{ autocomplete: 'email', spellcheck: 'false' }} />
+  </div>
+  <Field id="pj-gh" name="github" label="GitHub username" optional max={80} attrs={{ autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' }} help={`If we accept your ${words.noun}, the invitation is reserved for this account.`} />
+
+  {/* The trap field: no person sees or reaches it, and anything in it marks the sender as a script. */}
+  <div class="pj-hp" aria-hidden="true"><label>Company <input type="text" name="company" tabindex="-1" autocomplete="off" /></label></div>
+
+  <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="auto" data-size="flexible"></div>
+
+  <div>
+    <button class="btn btn-primary" type="submit" data-pj-go>Submit your {words.sent}</button>
+    <p class="pj-msg" data-pj-msg role="status" aria-live="polite" hidden></p>
+  </div>
+  <p class="pj-fine">
+    We use what you send here to look at your {words.sent} and to answer you. Read the <a href="/privacy/">privacy policy</a>.
+  </p>
+</form>
+
+<script is:inline>
+  // Load Turnstile once. Same guard the digest and sponsorship forms use, so no two of them append api.js.
+  if (!window.__gbtiTurnstileLoading) {
+    window.__gbtiTurnstileLoading = true;
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async = true;
+    s.defer = true;
+    document.head.appendChild(s);
+  }
+</script>

@@ -1,0 +1,27 @@
+---
+// sow-510 phase 3b: /submit/project/, /submit/prompt/, /submit/skill/ and /submit/article/. One page for each kind, asking
+// only what that kind needs. /submit-project/, the only form until 2027, forwards to the first.
+import Shell from '../../components/submit/SubmitShell.astro';
+import SubmitForm from '../../components/submit/SubmitForm.astro';
+import { LEADS } from '../../lib/submit-core.mjs';
+import { KIND_WORDS, SUBMISSION_KINDS } from '../../../membership/submission-kinds.mjs';
+
+type Kind = 'project' | 'prompt' | 'skill' | 'article';
+export function getStaticPaths() {
+  return (SUBMISSION_KINDS as readonly string[]).map((kind) => ({ params: { kind } }));
+}
+const kind = Astro.params.kind as Kind;
+const { noun, sent } = KIND_WORDS[kind];
+const ABOUT: Record<Kind, string> = {
+  project: 'Send the GBTI Network a tool, plugin, app or library you made. If we accept it, we prepare its page and invite you to publish it under your name.',
+  prompt: 'Send the GBTI Network a prompt you use. If we accept it, we prepare its page and invite you to publish it under your name.',
+  skill: 'Send the GBTI Network a skill for an AI agent, as a GitHub link or a SKILL.md file. If we accept it, we prepare its page and invite you to publish it.',
+  article: 'Send the GBTI Network a summary of an article you wrote, or are writing. If we would like it, we invite you to publish the full text under your name.',
+};
+---
+<Shell kind={kind} title={`Submit your ${noun}`} description={ABOUT[kind]} sent={sent}>
+  <a class="pj-back" href="/submit/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#ico-arrow" /></svg>Something else</a>
+  <h1 class="h1">Submit your {noun}</h1>
+  <p class="lead">{LEADS[kind]}</p>
+  <SubmitForm kind={kind} />
+</Shell>

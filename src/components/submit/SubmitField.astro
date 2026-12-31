@@ -1,0 +1,17 @@
+---
+// One labelled field of a /submit/ form, with its help line and the place its error appears. `name` is the field the
+// Worker reads, and the error line is found by it (data-f), so the two cannot come apart.
+interface Props {
+  id: string; name: string; label: string; type?: string; area?: number; mono?: boolean; optional?: boolean; required?: boolean;
+  help?: string; max?: number; placeholder?: string; attrs?: Record<string, string>;
+}
+const { id, name, label, type = 'text', area = 0, mono = false, optional = false, required = false, help = '', max, placeholder, attrs = {} } = Astro.props;
+const described = [help && `${id}-h`, `${id}-e`].filter(Boolean).join(' ');
+const shared = { id, name, required, maxlength: max, placeholder, 'aria-describedby': described, class: `pj-in${mono ? ' pj-mono' : ''}`, ...attrs };
+---
+<div class="pj-f" data-f={name}>
+  <label class="pj-lab" for={id}>{label}{optional && <span class="pj-opt">{' optional'}</span>}</label>
+  {area ? <textarea rows={area} {...shared}></textarea> : <input type={type} {...shared} />}
+  {help && <span class="pj-help" id={`${id}-h`} data-h>{help}</span>}
+  <span class="pj-err" id={`${id}-e`} data-e hidden></span>
+</div>

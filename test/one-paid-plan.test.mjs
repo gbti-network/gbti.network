@@ -138,8 +138,8 @@ test('the audience control: every author chooses, a new item starts Public, and 
   assert.match(contentEditorSource(), /<div class="tt">Leave a public stub<\/div>/);
 });
 
-test('the Submit project page states no plan, price or earning', () => {
-  const page = read('src/pages/submit-project/index.astro');
+test('the pages for submitting work state no plan, price or earning', () => {
+  const page = ['src/pages/submit/index.astro', 'src/pages/submit/[kind].astro', 'src/components/submit/SubmitShell.astro', 'src/components/submit/SubmitForm.astro', 'src/lib/submit-core.mjs'].map(read).join('\n');
   // sow-510: its predecessor, /submit-content/, bound the plan name and the revenue splits. GBTI sells no memberships
   // and the revenue share is off, so the page is not about money any more.
   assert.doesNotMatch(page, /\/revenue-model\/|href="\/membership\/|tierDisplay|_PCT\b|HOLD_DAYS/);

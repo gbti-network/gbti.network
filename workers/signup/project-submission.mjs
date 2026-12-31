@@ -198,7 +198,7 @@ export async function handleSubmission(request, env, deps = {}) {
   } catch { return json({ ok: false, error: 'unavailable' }, 503); }
 
   const site = siteOf(env);
-  const status = `${site}/submit-project/#status=${record.id}.${token}`; // a fragment: it reaches no log and no Referer
+  const status = `${site}/submit/#status=${record.id}.${token}`; // a fragment: it reaches no log and no Referer
   const send = mailer(env, sendEmail);
   const owner = str(env?.ADMIN_ALERT_EMAIL || env?.COUPON_ALERT_EMAIL).trim();
   if (send) {

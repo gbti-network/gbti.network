@@ -49,7 +49,7 @@ export const CLOSE_NUDGE = Object.freeze({
   'rejected-not-a-member':
     'Thanks for your interest. Publishing on gbti.network is for members of the network, so this pull ' +
     'request cannot merge. Nothing is lost: closing a pull request does not delete your branch. ' +
-    'If you made a project, you can submit it at https://gbti.network/submit-project/ without an account.',
+    'If you made or wrote something, you can submit it at https://gbti.network/submit/ without an account.',
   'rejected-not-paid':
     'Thanks for your work. Publishing on gbti.network is for members of the network, and this account is not ' +
     'one at the moment, so this pull request cannot merge. Nothing is lost: closing a pull request does not ' +

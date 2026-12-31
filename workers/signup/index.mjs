@@ -261,7 +261,7 @@ export default {
         return await handleSponsorInquiry(request, env);
       }
 
-      // sow-510: a maker submits their own project (/submit-project/). Anonymous, like the form above.
+      // sow-510: a maker submits their own work (/submit/). Anonymous, like the form above.
       if (pathname === '/submission') return await handleSubmission(request, env);
       if (pathname === '/submission/preview') return await handleSubmissionPreview(request, env);
       if (pathname === '/submission/status') return await handleSubmissionStatus(request, env);

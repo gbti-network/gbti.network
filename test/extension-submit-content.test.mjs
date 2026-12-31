@@ -66,7 +66,7 @@ test('a free account: the approved wording, the project form as its one button, 
   assert.ok(html.includes(`<h2 id="sc-title">${escHtml(copy.heading)}</h2>`));
   assert.ok(html.includes(`<p class="sc-body">${escHtml(copy.body)}</p>`));
   assert.equal(count(html, /class="sc-cta"/g), 1);
-  assert.match(html, /<a class="sc-cta" href="https:\/\/gbti\.network\/submit-project\/" target="_blank" rel="noopener">Submit your project /);
+  assert.match(html, /<a class="sc-cta" href="https:\/\/gbti\.network\/submit\/" target="_blank" rel="noopener">Submit your work /);
   assert.ok(!html.includes(HOW_PUBLISHING_URL), 'how members publish is no use to an account that cannot');
   assert.equal(count(html, /class="sc-choice"/g), 0, 'no way to start publishing');
   assert.equal(submitDialogHtml('join', 'trialing'), html, 'the retired trial tier is told the same');

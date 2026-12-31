@@ -1,4 +1,4 @@
-// sow-510 right-to-erasure for the projects a member once submitted through /submit-project/ (`submission:<id>`).
+// sow-510 right-to-erasure for the work a member once submitted through /submit/ (`submission:<id>`).
 //
 // A submission is made without signing in, so no record carries a github_id. The person is found by any of these marks:
 //   - the ADDRESS: the record holds mailHash(address), the same keyed hash the digest's subscriber keys use, so the
