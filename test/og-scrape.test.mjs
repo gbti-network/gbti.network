@@ -65,3 +65,18 @@ test('scrapeOgPreview drops over-long tags and stops at the tag cap', () => {
   assert.equal(p.tags.length, 12); // MAX_TAGS
   assert.ok(!p.tags.some((t) => t.length > 48));
 });
+
+test('sow-510: a page built to be slow is read as fast as any other, because a visitor nobody knows can choose it', () => {
+  const big = (s) => s.repeat(Math.ceil(200000 / s.length));
+  const t0 = performance.now();
+  for (const s of ['<link ', '<meta ', '<title', '<title ', '<link rel=', '<meta content=', '<', "<meta a='"]) scrapeOgPreview(big(s), 'https://x.com');
+  scrapeOgPreview(`<meta property="og:site_name" content="${' '.repeat(190000)}x">`, 'https://x.com');
+  const ms = performance.now() - t0;
+  assert.ok(ms < 1500, `took ${Math.round(ms)} ms; one of these alone took longer before`);
+});
+
+test('sow-510: tags are read as before: over several lines, with a "<" inside a value, and the first closed title wins', () => {
+  const html = '<title>unclosed <b>x</b><title>\n Real </title><meta\n property="og:description"\n content="a < b"><link href="/i.png" rel="image_src">';
+  const r = scrapeOgPreview(html, 'https://x.com');
+  assert.deepEqual([r.title, r.description, r.image], ['Real', 'a < b', 'https://x.com/i.png']);
+});

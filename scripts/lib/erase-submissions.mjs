@@ -1,10 +1,11 @@
 // sow-510 right-to-erasure for the projects a member once submitted through /submit-project/ (`submission:<id>`).
 //
-// A submission is made without signing in, so no record carries a github_id. The person is found by any of three marks:
+// A submission is made without signing in, so no record carries a github_id. The person is found by any of these marks:
 //   - the ADDRESS: the record holds mailHash(address), the same keyed hash the digest's subscriber keys use, so the
 //     hashes of this member's own subscriber records match it, and so does the hash of their Stripe address;
 //   - the GITHUB NAME they gave, compared with the login their Stripe record or members folder carries;
 //   - the PREPARED LISTING it was accepted into, when that listing is tied to or claimed by them.
+// An article has no listing. It records who JOINED through its invitation, which is a fourth mark and an exact one.
 // The listing mark is read from invite-listing:*, which the `prepared-listings` step changes, so this runs BEFORE it.
 //
 // Fails like its neighbours: a record or a scan that could not be read is reported as INCOMPLETE, never as "none found".
@@ -50,7 +51,7 @@ export async function eraseSubmissions({ githubId, username = null, stripe = nul
   let matched = 0; // the audit summary reads `matched` as "deleted" or "skipped"
   for (const { key, value: r } of subs.entries ?? []) {
     if (!r) continue;
-    const hit = (r.emailHash && hashes.has(r.emailHash)) || (r.github && names.has(String(r.github).toLowerCase())) || (r.listingId && mine.has(String(r.listingId)));
+    const hit = (r.emailHash && hashes.has(r.emailHash)) || (r.github && names.has(String(r.github).toLowerCase())) || (r.listingId && mine.has(String(r.listingId))) || (r.joinedBy && String(r.joinedBy) === id);
     if (!hit) continue;
     await deleteKvKey({ key, env, fetchImpl });
     matched += 1;

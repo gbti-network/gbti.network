@@ -266,6 +266,11 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
   let draft = null;
   if (creating || body?.draft !== undefined) {
     const sent = isPlainObject(body?.draft) ? body.draft : {};
+    // A skill's page edited without saying what it is. Read as "no kind is a prompt", that would turn the skill into a prompt
+    // and drop its file while somebody may already hold the link, so the change has to be asked for by name.
+    if (current?.frontmatter?.kind === 'skill' && sent.type === current.type && blank(sent.frontmatter?.kind)) {
+      return bad(400, 'kind_missing', 'This page is a skill, and the edit does not say so. Send kind: "skill" in the fields to keep it one, or kind: "prompt" to turn it into a prompt.');
+    }
     const keepsFile = sent.skillFile === undefined && typeof current?.skillFile === 'string' && sent.frontmatter?.kind === 'skill';
     const v = validatePreparedDraft(keepsFile ? { ...sent, skillFile: current.skillFile } : sent);
     if (!v.ok) return bad(400, v.error, v.issues.join(' '), { issues: v.issues });

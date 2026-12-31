@@ -244,11 +244,12 @@ test('erasure finds a member by address, by GitHub name and by the page they wer
     sub('b', { github: 'Me-Dev' }),
     sub('c', { state: 'accepted', listingId: LISTING }),
     sub('d', { github: 'someone-else' }),
+    sub('e', { kind: 'article', state: 'accepted', inviteCode: 'X', joinedBy: '42' }),
     [`invite-listing:${LISTING}`, { id: LISTING, boundGithubId: '42' }],
   ]));
   const stripe = { findCustomerByGithubId: async () => ({ id: 'cus_1', email: 'me@example.com', metadata: { github_login: 'me-dev' } }) };
   const r = await eraseSubmissions({ githubId: '42', stripe, env: CF, fetchImpl: kv.fetchImpl });
-  assert.deepEqual(r, { matched: 3, scanned: 4 });
+  assert.deepEqual(r, { matched: 4, scanned: 5 });
   assert.deepEqual([...kv.store.keys()].filter((k) => k.startsWith('submission:')), [`submission:${'d'.repeat(24)}`]);
 });
 

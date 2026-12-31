@@ -39,8 +39,8 @@ import { readInvite } from './invites-store.mjs';
 import { couponRedemptionCheck, COUPON_REFUSAL } from './coupons.mjs';
 import { checkMaker, githubRepoCard } from './submission-maker.mjs';
 import { findSkill } from './submission-skill.mjs';
-import { inviteAuthor } from './submission-article.mjs';
-import { scrapeOgPreview } from '../lib/og-scrape.mjs';
+import { inviteAuthor, closeInvitation } from './submission-article.mjs';
+import { scrapeOgPreview, tagsOf } from '../lib/og-scrape.mjs';
 import { decodeHtmlEntities } from '../../membership/html-entities.mjs';
 import { createResendClient } from '../../clients/resend.mjs';
 import { mailHash } from '../../membership/mail-suppress.mjs';
@@ -49,7 +49,7 @@ import { claimLink, listingMarkSent, listingState, publicReadable, LISTING_STATE
 import {
   SUBMISSION_PREFIX, SUBMISSION_STATE, DECIDED_TTL_SECONDS, submissionProblems, buildSubmission, submissionKey,
   submissionState, isSubmissionId, cleanUrl, hostOf, REPO_HOSTS, oneLine, publicStatus, adminSubmission, submissionDraft,
-  acceptSubmission, inviteSubmission, declineSubmission, receivedMail, invitationMail, declinedMail, submissionNotice,
+  acceptSubmission, inviteSubmission, declineSubmission, keptUntilJoined, receivedMail, invitationMail, declinedMail, submissionNotice,
   SUBMISSION_LIMITS, SKILL_LINK_SAYS, kindOf, trim, skillFacts, skillTitle, skillPathOf, shortened,
 } from '../../membership/project-submission.mjs';
 
@@ -275,7 +275,7 @@ export function projectNameFrom(title, url) {
 
 /** An article's title from its page: without the site's own name, when the page puts one after it. */
 export function articleTitleFrom(title, siteName) {
-  const t = oneLine(title);
+  const t = oneLine(title).slice(0, SUBMISSION_LIMITS.title * 4); // bounded before the pattern below, which is not linear
   const site = oneLine(siteName).toLowerCase();
   const m = /^(.+)\s+[|\u2013\u2014\u00b7-]\s+([^|\u2013\u2014\u00b7]+)$/.exec(t);
   return (m && site && m[2].trim().toLowerCase() === site ? m[1].trim() : t).slice(0, SUBMISSION_LIMITS.title);
@@ -284,7 +284,7 @@ export function articleTitleFrom(title, siteName) {
 /** The address a page names as its original (rel="canonical"), or '' when it names none we could use. */
 export function canonicalFrom(html, pageUrl) {
   const head = str(html).slice(0, PREVIEW_MAX_BYTES);
-  const tag = (head.match(/<link\b[^>]*>/gi) || []).find((t) => /\srel\s*=\s*["']?canonical["'\s>/]/i.test(t));
+  const tag = tagsOf(head, 'link').map((t) => t.tag).find((t) => /\srel\s*=\s*["']?canonical["'\s>/]/i.test(t));
   const href = tag ? decodeHtmlEntities((/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag) || []).slice(1).find(Boolean) || '') : '';
   if (!href) return '';
   try { return cleanUrl(new URL(href, pageUrl).toString()); } catch { return ''; }
@@ -488,8 +488,9 @@ export async function membershipSubmissionsPost(request, env, { authorize = auth
   if (!submissionState(rec)) return bad(404, 'not_found', 'No submission has that id.');
 
   const refuse = (r) => bad(r.error === 'bad_request' || r.error === 'note_too_long' ? 400 : 409, r.error, r.message);
-  const write = async (next) => { // both ops are an answer, and an answer starts the clock
-    try { await kv.put(key, JSON.stringify(next), { expirationTtl: DECIDED_TTL_SECONDS }); return true; } catch { return false; }
+  const write = async (next) => { // an answer starts the clock, except where somebody still has an invitation to use
+    const end = keptUntilJoined(next) || submissionState(next) === SUBMISSION_STATE.received ? {} : { expirationTtl: DECIDED_TTL_SECONDS };
+    try { await kv.put(key, JSON.stringify(next), end); return true; } catch { return false; }
   };
   const done = async (next, extra = {}) => ({ status: 200, body: { ok: true, submission: { ...adminSubmission(next, await addressOf(env, next)), page: await pageOf(kv, next) }, ...extra } });
   const send = mailer(env, sendEmail);
@@ -501,9 +502,9 @@ export async function membershipSubmissionsPost(request, env, { authorize = auth
   };
 
   if (body.op === 'invite' && kindOf(rec.kind) === 'article') {
-    const r = await inviteAuthor({ env, kv, rec, body, auth, now, site: siteOf(env), to: await addressOf(env, rec), letterTo, lookupUser, recipientMember, randomBytes });
+    const r = await inviteAuthor({ env, kv, rec, body, auth, now, site: siteOf(env), to: await addressOf(env, rec), letterTo, save: write, lookupUser, recipientMember, randomBytes });
     if (!r.ok) return r.res;
-    if (!(await write(r.next))) return bad(503, 'unavailable', 'The invitation was sent, but that could not be recorded. Do not send it again.');
+    if (!(await write(r.next))) return bad(503, 'unavailable', 'The invitation was sent, but that could not be recorded. You can press it again: the same link goes out, never a second one.');
     return done(r.next);
   }
 
@@ -530,6 +531,8 @@ export async function membershipSubmissionsPost(request, env, { authorize = auth
   if (body.op === 'decline') {
     const r = declineSubmission(rec, { note: body.note, by: auth.githubId, now });
     if (!r.ok) return refuse(r);
+    // A link that went out, or may have, without being recorded: declining closes it first, and cannot when it was used.
+    if (rec.inviteCode && !(await closeInvitation(kv, rec.inviteCode, { by: auth.githubId, now }))) return bad(409, 'invited', 'The invitation for this article may have been used already. Reload, and look for it in Campaigns.');
     const failed = await letterTo(await addressOf(env, rec), declinedMail(r.next));
     if (failed) return failed;
     if (!(await write(r.next))) return bad(503, 'unavailable', 'The email was sent, but the answer could not be recorded. Do not send it again.');

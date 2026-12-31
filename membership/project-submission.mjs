@@ -5,7 +5,7 @@
 // THREE STATES. `received` waits for a superadmin. `accepted` names the prepared listing written for it (an article has
 // none: it names its invitation instead), and carries `invitedAt` once the maker has been told. `declined` may carry a
 // note to the maker. A decision starts the clock: the record is kept DECIDED_TTL_SECONDS after it, and an undecided one
-// is kept until somebody decides.
+// is kept until somebody decides. One exception: an invited article is kept until its author joins (keptUntilJoined).
 //
 // NO RAW ADDRESS EVER REACHES THE STORE, exactly as membership/sponsor-inquiry.mjs: the address is encrypted under
 // MAIL_EMAIL_KEY bound to its hash, and a record written while the keys are unset says so rather than holding it.
@@ -121,6 +121,12 @@ export function acceptArticle(rec, { code = null, member = false, by: who = null
   };
 }
 
+/**
+ * An accepted article whose author has not joined yet. It gets no end date: the draft we promised them is made from this
+ * record when they join, and an invitation is not timed (owner, 2026-12-31). Joining or revoking starts the clock.
+ */
+export const keptUntilJoined = (rec) => submissionState(rec) === SUBMISSION_STATE.accepted && kindOf(rec.kind) === 'article' && Boolean(rec.inviteCode) && !rec.joinedAt;
+
 /** Decline, with an optional note the maker reads. An invited maker cannot be declined: they hold a working link. */
 export function declineSubmission(rec, { note = '', by: who = null, now = new Date() } = {}) {
   const st = submissionState(rec);
@@ -156,7 +162,7 @@ export function publicStatus(rec) {
 
 /** What the admin tab reads: everything but the secrets (an invitation code is one). `email` is the decrypted address, or ''. */
 export function adminSubmission(rec, email = '') {
-  const { tokenHash, emailHash, emailEnvelope, inviteCode, ...rest } = rec;
+  const { tokenHash, emailHash, emailEnvelope, inviteCode, joinedBy, ...rest } = rec;
   return { ...rest, kind: kindOf(rec.kind), email: str(email), addressStored: !!emailEnvelope };
 }
 

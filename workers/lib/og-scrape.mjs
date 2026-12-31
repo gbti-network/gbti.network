@@ -14,6 +14,23 @@ export function attr(tag, name) {
   return m ? m[1].trim() : '';
 }
 
+/**
+ * Every `<name ...>` tag of a page, up to its `>`, with where each one ends. ONE PASS, whatever the page holds: the pattern
+ * this replaced (`<meta\b[^>]*>`) went back to the start of every unclosed tag, so 200 KB of "<meta " took over a second,
+ * and since /submission/preview a visitor nobody knows chooses the page.
+ */
+export function tagsOf(html, name) {
+  const re = new RegExp(`<${name}\\b`, 'gi');
+  const out = [];
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    const close = html.indexOf('>', re.lastIndex);
+    if (close < 0) break; // nothing after this can be closed either
+    out.push({ tag: html.slice(m.index, close + 1), end: close + 1 });
+    re.lastIndex = close + 1;
+  }
+  return out;
+}
+
 /** Resolve a candidate image URL to an absolute https URL against the page URL; '' when unusable (svg/data/relative
  *  with no base). */
 export function absolutize(u, baseUrl) {
@@ -47,10 +64,7 @@ function metaMap(html) {
   const out = {};
   for (const k of keys) out[k] = '';
   out._articleTags = []; // SOW-087: article:tag repeats once per tag; collect them all
-  const META_RE = /<meta\b[^>]*>/gi;
-  let m;
-  while ((m = META_RE.exec(head))) {
-    const tag = m[0];
+  for (const { tag } of tagsOf(head, 'meta')) {
     const key = (attr(tag, 'property') || attr(tag, 'name')).toLowerCase();
     if (key === 'article:tag') {
       const c = attr(tag, 'content');
@@ -62,13 +76,15 @@ function metaMap(html) {
       if (c) out[key] = c;
     }
   }
-  let linkImg = '';
-  const lm = head.match(/<link\b[^>]*\srel\s*=\s*["']image_src["'][^>]*>/i);
-  if (lm) linkImg = attr(lm[0], 'href');
-  out._linkImg = linkImg;
+  const lm = tagsOf(head, 'link').find(({ tag }) => /\srel\s*=\s*["']image_src["']/i.test(tag));
+  out._linkImg = lm ? attr(lm.tag, 'href') : '';
   // <title> fallback for the title.
-  const tm = head.match(/<title[^>]*>([^<]*)<\/title>/i);
-  out._docTitle = tm ? tm[1].trim() : '';
+  out._docTitle = '';
+  for (const { end } of tagsOf(head, 'title')) {
+    const stop = head.indexOf('<', end);
+    if (stop < 0) break;
+    if (/^<\/title>/i.test(head.slice(stop, stop + 8))) { out._docTitle = head.slice(end, stop).trim(); break; }
+  }
   return out;
 }
 
@@ -114,7 +130,7 @@ export function siteNameOf(html) {
 // Words a site uses for a SECTION of itself ("Docs" on docs.astro.build). Alone they name nobody, so the domain is better.
 const GENERIC_NAMES = new Set(['docs', 'documentation', 'blog', 'home', 'homepage', 'news', 'website', 'site', 'web']);
 function siteNameFromMeta(m) {
-  const raw = decodeEntities(m['og:site_name'] || m['application-name']).replace(/\s*\([^()]*\)$/, ''); // "X (formerly Twitter)"
+  const raw = decodeEntities(m['og:site_name'] || m['application-name']).slice(0, 300).replace(/\s*\([^()]*\)$/, ''); // "X (formerly Twitter)"
   const name = sourceDisplayName(raw) || '';
   if (GENERIC_NAMES.has(name.toLowerCase())) return '';
   // A site that states only its own domain in capitals ("TECHCOMMUNITY.MICROSOFT.COM") reads better as the domain.

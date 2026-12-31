@@ -102,6 +102,20 @@ test('(O2) an edit that leaves the page alone keeps its type, its kind, its tool
   assert.equal('skillFile' in stored(kv, made.id), false, 'a page that stops being a skill does not keep a file nothing would show');
 });
 
+test('(O2) an edit that forgets to say it is a skill is refused, and nothing is lost', async () => {
+  const kv = store();
+  const made = (await save(kv, { draft: SKILL() })).body.listing;
+  const before = kv.store.get(listingKey(made.id));
+  for (const kind of [undefined, '', null]) {
+    const r = await save(kv, { id: made.id, draft: SKILL({ skillFile: undefined }, { kind }) });
+    assert.deepEqual([r.status, r.body.error], [400, 'kind_missing'], String(kind));
+    assert.match(r.body.message, /kind: "skill"/);
+  }
+  assert.equal(kv.store.get(listingKey(made.id)), before);
+  const p = (await save(kv, { draft: SKILL({ slug: 'plain', skillFile: undefined }, { kind: undefined }) })).body.listing;
+  assert.equal((await save(kv, { id: p.id, draft: SKILL({ slug: 'plain', skillFile: undefined }, { kind: undefined, title: 'T' }) })).status, 200, 'a prompt never had to say so');
+});
+
 test('(O4) a page cannot change between a project and a prompt, in either direction', async () => {
   const kv = store();
   const made = (await save(kv, { draft: SKILL() })).body.listing;

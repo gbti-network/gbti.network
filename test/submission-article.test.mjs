@@ -8,7 +8,7 @@ import { handleSubmission, membershipSubmissionsPost } from '../workers/signup/p
 import { startArticleDraft, ARTICLE_CAMPAIGN } from '../workers/signup/submission-article.mjs';
 import { redeemCoupon } from '../workers/signup/coupons.mjs';
 import { handleDrafts } from '../workers/signup/membership-drafts.mjs';
-import { membershipInviteList } from '../workers/signup/membership-invites-admin.mjs';
+import { membershipInviteList, membershipInviteUpdate } from '../workers/signup/membership-invites-admin.mjs';
 import { inviteKey } from '../membership/invites.mjs';
 import { submissionKey, DECIDED_TTL_SECONDS } from '../membership/project-submission.mjs';
 import { submissionForPage } from '../workers/signup/project-submission.mjs';
@@ -21,12 +21,12 @@ const authorize = async () => ({ ok: true, githubId: ME, role: 'superadmin', mir
 const json = (path, body) => new Request(`https://x${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const FORM = { kind: 'article', published: 'yes', url: 'https://sam.example.com/changelogs', name: 'Changelogs people read', summary: 'How I got people to read them.', intent: 'For small tools.', maker: true, person: 'Sam Rivera', email: 'sam@example.com' };
 
-async function world({ github = 'sam-example', members = [], mailFails = false, lookup = null, form = {} } = {}) {
+async function world({ github = 'sam-example', members = [], mailFails = false, lookup = null, form = {}, refuseWrite = () => false } = {}) {
   const store = new Map([['coupons:config', JSON.stringify({ generatedAt: NOW.toISOString(), coupons: [{ code: 'CODEABLEYEAR', active: true, tier: 'member' }] })]]);
   const ttl = new Map();
   const kv = {
     get: async (k, t) => { const v = store.get(k); return v === undefined ? null : (t === 'json' || t?.type === 'json') ? JSON.parse(v) : v; },
-    put: async (k, v, o) => { store.set(k, v); ttl.set(k, o?.expirationTtl ?? null); }, delete: async (k) => { store.delete(k); },
+    put: async (k, v, o) => { if (refuseWrite(k, v)) throw new Error('down'); store.set(k, v); ttl.set(k, o?.expirationTtl ?? null); }, delete: async (k) => { store.delete(k); },
     list: async ({ prefix }) => ({ keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
   };
   const env = { ...ENV, SIGNUP_KV: kv };
@@ -74,7 +74,8 @@ test('accepting invites the author, and joining puts the started draft in their 
   assert.deepEqual([d.type, d.slug, d.frontmatter.title, d.frontmatter.canonicalUrl], ['post', 'changelogs-people-read', FORM.name, FORM.url]);
   assert.ok(d.body.includes(FORM.summary));
   assert.ok(w.rec().joinedAt);
-  assert.ok(w.ttl.get(submissionKey(w.id)) <= DECIDED_TTL_SECONDS, 'joining does not start the clock again or remove it');
+  assert.equal(w.ttl.get(submissionKey(w.id)), DECIDED_TTL_SECONDS, 'joining is what starts its clock');
+  assert.equal(w.rec().joinedBy, SAM);
 });
 
 test('signing in again never brings back a draft the author changed or threw away', async () => {
@@ -116,6 +117,71 @@ test('accepting twice, or after the invitation was used or revoked, makes no sec
   r.store.set(inviteKey(inv.code), JSON.stringify({ ...inv, revokedAt: NOW.toISOString() }));
   assert.equal((await r.press({ again: true })).error, 'invite_used');
   assert.deepEqual(await r.signIn(SAM, inv.code), { member: false, started: false }, 'and a revoked link starts nothing');
+});
+
+test('(O5) an answer that could not be recorded is pressed again with the SAME link, never a second one', async () => {
+  let down = true;
+  const w = await world({ refuseWrite: (k, v) => down && k.startsWith('submission:') && JSON.parse(v).state === 'accepted' });
+  const first = await w.press();
+  assert.deepEqual([first.status, w.invites().length, w.letter().length, w.rec().state], [503, 1, 1, 'received']);
+  assert.match(first.message, /the same link goes out/);
+  down = false;
+  assert.equal((await w.press()).status, 200);
+  assert.deepEqual([w.invites().length, codeIn(w.letter()[1])], [1, codeIn(w.letter()[0])]);
+  assert.equal(w.rec().state, 'accepted');
+});
+
+test('and when the author uses that link first, they still get their draft and nobody is invited twice', async () => {
+  let down = true;
+  const w = await world({ refuseWrite: (k, v) => down && k.startsWith('submission:') && JSON.parse(v).state === 'accepted' });
+  await w.press();
+  down = false;
+  assert.deepEqual(await w.signIn(SAM, codeIn(w.letter()[0])), { member: true, started: true });
+  assert.deepEqual([w.rec().state, Boolean(w.rec().joinedAt)], ['accepted', true]);
+  assert.deepEqual([(await w.press()).error, w.letter().length, w.invites().length], ['already_invited', 1, 1]);
+});
+
+test('a submission that cannot be written is not mailed, and its invitation is closed', async () => {
+  let down = false;
+  const w = await world({ refuseWrite: (k) => down && k.startsWith('submission:') });
+  down = true;
+  assert.deepEqual([(await w.press()).status, w.letter().length, Boolean(w.invites()[0].revokedAt)], [503, 0, true]);
+});
+
+test('choosing not to reserve it, after a press that was not recorded, closes the reserved link', async () => {
+  let down = true;
+  const w = await world({ refuseWrite: (k, v) => down && k.startsWith('submission:') && JSON.parse(v).state === 'accepted' });
+  await w.press();
+  down = false;
+  await w.press({ unreserved: true });
+  assert.deepEqual(w.invites().map((i) => [i.boundGithubId, Boolean(i.revokedAt)]).sort(), [[null, false], [SAM, true]].sort());
+});
+
+test('declining closes a link that went out unrecorded, and is refused once somebody has used it', async () => {
+  const start = async () => { let down = true; const w = await world({ refuseWrite: (k, v) => down && k.startsWith('submission:') && JSON.parse(v).state === 'accepted' }); await w.press(); down = false; return w; };
+  const w = await start();
+  assert.equal((await w.press({ op: 'decline' })).status, 200);
+  assert.ok(w.invites()[0].revokedAt);
+  assert.deepEqual(await w.signIn(SAM, w.invites()[0].code), { member: false, started: false });
+  const used = await start();
+  await redeemCoupon({ kv: used.kv, code: used.invites()[0].code, githubId: SAM, now: NOW });
+  assert.equal((await used.press({ op: 'decline' })).error, 'invited');
+});
+
+test('an invitation is not timed: the submission waits for its author, and revoking the link starts its clock', async () => {
+  const w = await world();
+  await w.press();
+  const key = submissionKey(w.id);
+  assert.equal(w.ttl.get(key), null, 'no end date while the link is open');
+  await w.press({ again: true });
+  assert.equal(w.ttl.get(key), null);
+  const later = new Date(NOW.getTime() + 400 * 86400e3);
+  assert.deepEqual(await w.signIn(SAM, w.invites()[0].code, later), { member: true, started: true }, 'more than a year later');
+  const r = await world();
+  await r.press();
+  const res = await membershipInviteUpdate(new Request('https://x/', { method: 'PATCH', body: JSON.stringify({ code: r.invites()[0].code, action: 'revoke' }) }), r.env, { authorize, now: NOW });
+  assert.equal(res.status, 200);
+  assert.equal(r.ttl.get(submissionKey(r.id)), DECIDED_TTL_SECONDS);
 });
 
 test('an account that is a member already needs no invitation: the draft is there at once and the letter says so', async () => {

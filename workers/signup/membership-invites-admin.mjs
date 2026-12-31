@@ -20,6 +20,7 @@ import { readInvite } from './invites-store.mjs'; // sow-231 Phase 2: shared wit
 import { readCouponsConfig } from './coupons.mjs';
 import { couponByCode, normalizeCouponCode } from '../../membership/coupons.mjs';
 import { roleLoginsFromParsed } from '../../membership/overrides-core.mjs';
+import { DECIDED_TTL_SECONDS, keptUntilJoined, submissionKey } from '../../membership/project-submission.mjs';
 import {
   inviteKey,
   INVITE_KEY_PREFIX,
@@ -162,6 +163,16 @@ export async function membershipInviteList(request, env, { authorize = authorize
   return { status: 200, body: { ok: true, invites } };
 }
 
+/** sow-510: an invited article is kept until its author joins. With its invitation revoked nobody will, so it gets the end
+ *  date every other answered submission has. Best effort: the revoke is what was asked for, and it has been done. */
+async function startSubmissionClock(kv, submissionId) {
+  try {
+    const key = submissionKey(submissionId);
+    const rec = key ? await kv.get(key, 'json') : null;
+    if (rec && keptUntilJoined(rec)) await kv.put(key, JSON.stringify(rec), { expirationTtl: DECIDED_TTL_SECONDS });
+  } catch { /* it stays until somebody removes it */ }
+}
+
 /**
  * PATCH /membership/admin/invites -> revoke an invite, or set its administration note.
  * Body: { code, action: 'revoke' | 'note', note? }
@@ -199,5 +210,6 @@ export async function membershipInviteUpdate(request, env, { authorize = authori
   }
 
   await kv.put(inviteKey(code), JSON.stringify(result.next));
+  if (action === 'revoke' && rec.submissionId) await startSubmissionClock(kv, rec.submissionId);
   return { status: 200, body: { ok: true, changed: true, invite: inviteSummary(result.next, now) } };
 }
