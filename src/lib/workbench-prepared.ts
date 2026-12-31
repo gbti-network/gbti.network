@@ -23,7 +23,7 @@ type WorkerGet = (path: string) => Promise<any>;
 type WorkerPost = (path: string, body: unknown) => Promise<any>;
 
 export const PREPARED_ROUTE = '/membership/admin/prepared';
-/** sow-510: the queue of submitted projects. Same gate, same split: the list is what the admin tab checks for. */
+/** sow-510: the queue of what makers sent. Same gate, same split: the list is what the admin tab checks for. */
 export const SUBMISSIONS_ROUTE = '/membership/admin/submissions';
 
 /** The fields a prepared save may carry, and nothing else. */
@@ -50,7 +50,8 @@ export function preparedMethods({ workerGet, workerPost, isSuperadmin = false }:
     // sow-510: one submission with the editor's starting point, and the answer to it ('invite' | 'decline'). Accepting is
     // the save above, with a submissionId.
     submissionGet(id: string) { return workerGet(`${SUBMISSIONS_ROUTE}?id=${q(id)}`); },
-    submissionDecide({ op, id, note }: any = {}) { return workerPost(SUBMISSIONS_ROUTE, { op, id, ...(note === undefined ? {} : { note }) }); },
+    // `unreserved` invites an article's author when GitHub has no account by the name they gave.
+    submissionDecide({ op, id, note, unreserved }: any = {}) { return workerPost(SUBMISSIONS_ROUTE, { op, id, ...(note === undefined ? {} : { note }), ...(unreserved === true ? { unreserved } : {}) }); },
   };
   if (!isSuperadmin) return always;
   return {

@@ -12,7 +12,7 @@ import {
   isListingImageName, listingImageRefs, validatePreparedDraft, claimProjectInput,
   LISTING_STATE, newListing, listingState, applyListingEdit, listingRevoke, listingResend,
   takeListingClaimLock, recordListingClaimPr, releaseListingClaimLock, markListingClaimed, minimizeClaimedListing,
-  claimLink, projectUrl, listingSummary, listingAdminView, publicListingView,
+  claimLink, listingPageUrl, listingSummary, listingAdminView, publicListingView,
 } from '../membership/prepared-listings.mjs';
 import { INVITE_ALPHABET, INVITE_KEY_PREFIX, newInvite } from '../membership/invites.mjs';
 
@@ -360,10 +360,12 @@ test('a claimed listing is minimized: the project copy, the images and the messa
 
 // ---- views -----------------------------------------------------------------------------------------------------
 
-test('claimLink and projectUrl', () => {
+test('claimLink and listingPageUrl', () => {
   assert.equal(claimLink('https://gbti.network/', 'cdeabeyear23456789ab'), 'https://gbti.network/claim/?code=CDEABEYEAR23456789AB');
-  assert.equal(projectUrl('https://gbti.network', 'surfacedby'), 'https://gbti.network/projects/surfacedby/');
-  assert.equal(projectUrl('https://gbti.network', null), null);
+  assert.equal(listingPageUrl('https://gbti.network', 'surfacedby'), 'https://gbti.network/projects/surfacedby/');
+  assert.equal(listingPageUrl('https://gbti.network', 'a-prompt', 'prompt'), 'https://gbti.network/prompts/a-prompt/', 'a prompt is not a project');
+  assert.equal(listingPageUrl('https://gbti.network', null), null);
+  assert.equal(listingPageUrl('https://gbti.network', 'x', 'constructor'), null, 'an unknown type has no address');
 });
 
 test('the manager row never carries the personal message or the body; the admin view does', () => {

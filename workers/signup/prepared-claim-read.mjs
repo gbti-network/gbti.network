@@ -28,7 +28,7 @@ import { readInvite } from './invites-store.mjs';
 import { resolveRedeemable } from './coupons.mjs';
 import { readListing, readListingImage } from './prepared-store.mjs';
 import { COUPON_CODE_RE, normalizeCouponCode } from '../../membership/coupons.mjs';
-import { isListingId, isListingImageName, publicReadable, publicListingView, invitationTitle } from '../../membership/prepared-listings.mjs';
+import { isListingId, isListingImageName, normalizeGithubLogin, publicReadable, publicListingView, invitationTitle } from '../../membership/prepared-listings.mjs';
 
 /** The per-IP limits on the two public reads. An image page load asks for several images, so its limit is wider. */
 export const LISTING_READ_LIMIT = Object.freeze({ limit: 30, windowSeconds: 600, prefix: 'rl:listing-read:' });
@@ -108,10 +108,13 @@ export async function inviteTitleRead(request, env, { kv = env?.SIGNUP_KV, now =
 export const INVITE_STATE_LIMIT = Object.freeze({ limit: 30, windowSeconds: 600, prefix: 'rl:invite-state:' });
 
 /**
- * GET /invite/state?code= (sow-510): can this link still make somebody a member? `{ ok: true, open }`, and nothing else.
+ * GET /invite/state?code= (sow-510): can this link still make somebody a member? `{ ok: true, open }`, plus
+ * `reservedFor`, the GitHub name an OPEN invitation is tied to, when it is. Signing in with another account would make a
+ * free account and leave the invitation unused, so the page says which one before the press. The prepared-page read
+ * already tells the same thing to whoever holds that link.
  *
  * Shared links closed on 2026-12-28, and people still hold them, so the invitation pages ask BEFORE offering a sign-in
- * that would only produce a free account. The answer is one bit: a shared code, a used, revoked or expired link and a
+ * that would only produce a free account. Beyond that the answer is one bit: a shared code, a used, revoked or expired link and a
  * code that never existed all read `open: false`, so it cannot be used to learn which codes were real. A page that gets
  * no answer (a limit, an outage) says nothing, and the sign-in decides, as it always did.
  */
@@ -123,7 +126,9 @@ export async function inviteStateRead(request, env, { kv = env?.SIGNUP_KV, now =
   try { rl = await limiter({ kv, ip: request.headers.get('CF-Connecting-IP') || '', ...INVITE_STATE_LIMIT, now: msOf(now) }); } catch { rl = null; }
   if (!rl?.allowed) return { status: 429, body: { ok: false, error: 'rate_limited' } };
   try {
-    return { status: 200, body: { ok: true, open: Boolean(await resolveRedeemable(kv, code, now instanceof Date ? now : new Date(now))) } };
+    const invite = await resolveRedeemable(kv, code, now instanceof Date ? now : new Date(now));
+    const reservedFor = invite?.boundGithubId ? normalizeGithubLogin(String(invite.boundLogin ?? '')) : '';
+    return { status: 200, body: { ok: true, open: Boolean(invite), ...(reservedFor ? { reservedFor } : {}) } };
   } catch {
     return { status: 503, body: { ok: false, error: 'unavailable' } };
   }

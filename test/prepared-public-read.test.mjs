@@ -210,11 +210,11 @@ test('the image read has its own, wider limit under its own prefix', async () =>
 const stateReq = (code, ip = freshIp()) => new Request(`https://x/invite/state?code=${encodeURIComponent(code)}`, { headers: ip ? { 'CF-Connecting-IP': ip } : {} });
 const ask = async (kv, code, ip) => inviteStateRead(stateReq(code, ip), {}, { kv, now: NOW });
 
-test('invite state: open for a personal invitation nobody has used, closed for everything else, and one bit either way', async () => {
+test('invite state: open for a personal invitation nobody has used, closed for everything else, and nothing about which closed ones were real', async () => {
   const at = NOW.toISOString();
-  const open = await ask(seeded(records({ listing: null, invite: { listingId: null } })), CODE.toLowerCase());
+  const open = await ask(seeded(records({ listing: null, invite: { listingId: null, boundGithubId: null, boundLogin: null } })), CODE.toLowerCase());
   assert.deepEqual([open.status, open.body], [200, { ok: true, open: true }], 'no campaign, no note, no name');
-  assert.equal((await ask(seeded(), CODE)).body.open, true, 'a prepared project\'s invitation too');
+  assert.deepEqual((await ask(seeded(), CODE)).body, { ok: true, open: true, reservedFor: 'sam-dev' }, 'a tied one names the account, as its page does: another would only get a free account');
   const closed = [
     ['a shared campaign code that is on', seeded({}, { 'coupons:config': JSON.stringify({ ...COUPONS, coupons: [{ code: 'CODEABLEYEAR', active: true, tier: 'member' }] }) }), 'CODEABLEYEAR'],
     ['unknown', seeded(), 'NOSUCHCODE99'], ['malformed', seeded(), 'x!'], ['empty', seeded(), ''],

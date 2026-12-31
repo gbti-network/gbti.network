@@ -22,11 +22,13 @@ import { INVITE_STATE, inviteState, bindingRefuses } from './invites.mjs';
 import { normalizeCouponCode, COUPON_CODE_RE } from './coupons.mjs';
 import { buildContentFile, ContentValidationError } from '../client/src/content-ops.mjs';
 import { schemaFor } from '../client/src/schemas.mjs';
+import { promptKindProblems } from './prompt-kind.mjs';
+import { skillNameFrom } from './skill-install.mjs';
 
 // The browser-safe half lives in its own module (see its header); everything there is re-exported from here, so
 // a server-side caller keeps one import path.
 export * from './prepared-listings-shared.mjs';
-import { GITHUB_ID_RE, LISTING_STATE, PLACEHOLDER_FOLDER, PREPARABLE_TYPES, PREPARED_MAX_IMAGES, PREPARED_SLUG_MAX, SLUG_RE, isListingId, listingImageRefs, normalizeGithubLogin, sanitizeMessage, sanitizeRecipientName, sanitizeSuggestedNote, validateSuggestedNote } from './prepared-listings-shared.mjs';
+import { GITHUB_ID_RE, LISTING_STATE, PLACEHOLDER_FOLDER, PREPARABLE_TYPES, PREPARED_MAX_IMAGES, PREPARED_SLUG_MAX, SLUG_RE, isListingId, listingImageRefs, listingNoun, normalizeGithubLogin, sanitizeMessage, sanitizeRecipientName, sanitizeSuggestedNote, validateSuggestedNote } from './prepared-listings-shared.mjs';
 
 // ---- validating a prepared project ----------------------------------------------------------------------------
 
@@ -72,23 +74,26 @@ export function claimProjectInput(frontmatter, { slug, publishedAt } = {}) {
 /**
  * Validate a project a superadmin prepared, before anything is stored.
  *
- * @param {{ type, slug, frontmatter, body }} draft
- * @returns `{ ok: true, draft: { type: 'project', slug, frontmatter, body, images } }`, with server fields stripped
+ * @param {{ type, slug, frontmatter, body, skillFile }} draft
+ * @returns `{ ok: true, draft: { type, slug, frontmatter, body, images, skillFile? } }`, with server fields stripped
  *          and `images` the referenced file names; or `{ ok: false, error, issues: [string] }`, where error is
  *          'unsupported_type', 'bad_slug' or 'invalid'.
  *
  * Checks, all of which also run again at the claim:
- *   - projects only (owner decision 9), and a slug of at most PREPARED_SLUG_MAX in the slug alphabet;
+ *   - a preparable type (a project, or a prompt item, which may be a skill), and a slug of at most PREPARED_SLUG_MAX in the slug alphabet;
  *   - no member-only gating of any kind (encryptedBody, publicStub, the members-only marker, an encrypted link),
  *     because the claim publishes public and a gated body would publish its plaintext;
  *   - every link field is http or https, and newsFeed is https (a `javascript:` link passes the schema's url()
  *     check, and this page is public);
  *   - every image reference is `./images/<lowercase name>`, at most PREPARED_MAX_IMAGES of them;
- *   - a non-blank title, and the project schema itself, by building the file for a placeholder folder.
+ *   - a skill carries its own file (`skillFile`, the whole SKILL.md) with a usable `name:` line, and names the tools it
+ *     is made for; nothing else carries one. The content check refuses a published skill without them, and it runs only
+ *     AFTER the claim, so a mistake here would publish somebody's page and take it down minutes later;
+ *   - a non-blank title, and the schema itself, by building the file for a placeholder folder.
  * Taxonomy and licence need the house lists, so they are checked by listingHouseProblems in
  * membership/prepared-claim-files.mjs, and the size limits by preparedSizeProblem beside it.
  */
-export function validatePreparedDraft({ type, slug, frontmatter, body = '' } = {}) {
+export function validatePreparedDraft({ type, slug, frontmatter, body = '', skillFile } = {}) {
   if (!PREPARABLE_TYPES.includes(type)) {
     return { ok: false, error: 'unsupported_type', issues: [`Only a ${PREPARABLE_TYPES.map((t) => TYPE_NOUN[t]).join(' or a ')} can be prepared for someone.`] };
   }
@@ -114,12 +119,6 @@ export function validatePreparedDraft({ type, slug, frontmatter, body = '' } = {
     if (k === 'publicStub') { if (v === true) issues.push(`A prepared ${noun} is published to everyone, so it cannot have a members-only stub.`); continue; }
     if (k === 'encryptedBody') { issues.push(`A prepared ${noun} cannot carry a members-only body.`); continue; }
     if (k === 'encryptedSkill') { issues.push(`A prepared ${noun} cannot carry a members-only skill file.`); continue; }
-    // A SKILL IS NOT PREPARABLE, because nothing here can carry its file. A skill's text lives in a SKILL.md
-    // beside index.md (skillFileOf, src/lib/skill-install.ts), and buildClaimFiles commits index.md, the intro
-    // comment, an optional profile and the images, and nothing else. Accepting kind: skill would publish a skill
-    // page with no file, no install box and a dead "Copy SKILL.md", and nothing upstream would report it. Refused
-    // here rather than at the claim, so a superadmin learns it while writing the invitation.
-    if (k === 'kind' && v === 'skill') { issues.push('A skill cannot be prepared for someone yet, because the invitation cannot carry its SKILL.md file. Prepare it as a prompt, or publish the skill yourself and invite them separately.'); continue; }
     if (!typeKeys.has(k)) { issues.push(`"${k}" is not a ${noun} field.`); continue; }
     fm[k] = v;
   }
@@ -149,6 +148,20 @@ export function validatePreparedDraft({ type, slug, frontmatter, body = '' } = {
 
   if (typeof fm.title !== 'string' || !fm.title.trim()) issues.push('The title must not be blank.');
 
+  // A skill's text lives in a SKILL.md beside index.md, and the claim commits it (buildClaimFiles). An absent kind is a
+  // prompt, as the schema reads it.
+  const isSkill = type === 'prompt' && fm.kind === 'skill';
+  const file = typeof skillFile === 'string' && skillFile.trim() ? skillFile : null;
+  if (skillFile !== undefined && skillFile !== null && typeof skillFile !== 'string') issues.push('The skill file must be text.');
+  if (isSkill) {
+    if (!file) issues.push('A skill needs its skill file. Send the whole SKILL.md as skillFile.');
+    else {
+      if (!skillNameFrom(file)) issues.push('The skill file needs a name: line in its frontmatter (lowercase letters, digits and dashes, for example name: farley). The install steps use it for the folder and the command.');
+      if (file.includes(MEMBERS_MARKER)) issues.push('The skill file has a members-only section, and a prepared skill is published to everyone.');
+    }
+    for (const p of promptKindProblems(fm)) issues.push(`${p[0].toUpperCase()}${p.slice(1)}`);
+  } else if (file) issues.push('Only a skill carries a skill file. Set kind to skill, or leave the file out.');
+
   const refs = listingImageRefs(fm, text, type); // sow-475: the image fields of THIS type, not the project's
   for (const b of refs.bad) issues.push(`The image ${JSON.stringify(b)} must be a lowercase png, jpg, webp or gif chosen in the editor (./images/<name>).`);
   if (refs.names.length > PREPARED_MAX_IMAGES) issues.push(`A prepared ${noun} may use at most ${PREPARED_MAX_IMAGES} images; this one uses ${refs.names.length}.`);
@@ -164,7 +177,7 @@ export function validatePreparedDraft({ type, slug, frontmatter, body = '' } = {
   }
 
   if (issues.length) return { ok: false, error: 'invalid', issues: [...new Set(issues)] };
-  return { ok: true, draft: { type, slug: s, frontmatter: fm, body: text, images: refs.names } };
+  return { ok: true, draft: { type, slug: s, frontmatter: fm, body: text, images: refs.names, ...(isSkill ? { skillFile: file } : {}) } };
 }
 
 // ---- the record -----------------------------------------------------------------------------------------------
@@ -207,6 +220,7 @@ export function newListing({
     frontmatter: draft.frontmatter,
     body: typeof draft.body === 'string' ? draft.body : '',
     images: Array.isArray(draft.images) ? [...draft.images] : [],
+    ...(typeof draft.skillFile === 'string' ? { skillFile: draft.skillFile } : {}), // a skill's whole SKILL.md (sow-510)
     recipientName: sanitizeRecipientName(recipientName),
     message: sanitizeMessage(message),
     suggestedNote: sanitizeSuggestedNote(suggestedNote),
@@ -285,6 +299,8 @@ export function applyListingEdit(rec, edit = {}, { now = new Date(), invite = nu
     const images = Array.isArray(d.images) ? [...d.images] : [];
     removedImages = (rec.images || []).filter((n) => !images.includes(n));
     Object.assign(next, { slug: d.slug, title: String(d.frontmatter.title ?? ''), frontmatter: d.frontmatter, body: typeof d.body === 'string' ? d.body : '', images });
+    if (typeof d.skillFile === 'string') next.skillFile = d.skillFile;
+    else delete next.skillFile; // it stopped being a skill: the validator allows no other way here
   }
   if (edit.recipientName !== undefined) {
     const name = sanitizeRecipientName(edit.recipientName);
@@ -480,7 +496,10 @@ export function markListingClaimed(rec, { githubId, login = null, folder, path, 
  */
 export function minimizeClaimedListing(rec) {
   if (!isPlainObject(rec)) return rec;
-  return { ...rec, frontmatter: null, body: null, message: null, suggestedNote: null, images: [], claimPendingAt: null, claimPendingBy: null };
+  const { skillFile, ...rest } = rec;
+  // The kind outlives the frontmatter it was in: it is what a claimed skill is called in the manager and the notice.
+  const kind = rec.kind ?? rec.frontmatter?.kind;
+  return { ...rest, ...(rec.type === 'prompt' && kind ? { kind } : {}), frontmatter: null, body: null, message: null, suggestedNote: null, images: [], claimPendingAt: null, claimPendingBy: null };
 }
 
 // ---- views ----------------------------------------------------------------------------------------------------
@@ -496,6 +515,7 @@ export function listingSummary(rec, invite = null, now = new Date()) {
   return {
     id: rec.id ?? null,
     type: rec.type ?? 'project',
+    kind: listingNoun(rec), // 'project', 'prompt' or 'skill'
     slug: rec.slug ?? null,
     title: rec.title ?? (rec.frontmatter?.title ?? null),
     recipientName: rec.recipientName ?? '',
@@ -539,6 +559,7 @@ export function listingAdminView(rec, invite = null, now = new Date()) {
     suggestedNote: typeof rec.suggestedNote === 'string' ? rec.suggestedNote : '',
     frontmatter: rec.frontmatter ?? null,
     body: rec.body ?? '',
+    ...(typeof rec.skillFile === 'string' ? { skillFile: rec.skillFile } : {}),
     images: Array.isArray(rec.images) ? [...rec.images] : [],
   };
 }
@@ -561,6 +582,7 @@ export function publicListingView(rec) {
     slug: rec?.slug ?? null,
     frontmatter: isPlainObject(rec?.frontmatter) ? rec.frontmatter : {},
     body: typeof rec?.body === 'string' ? rec.body : '',
+    ...(typeof rec?.skillFile === 'string' ? { skillFile: rec.skillFile } : {}), // published to everyone at the claim, like the body
     images: Array.isArray(rec?.images) ? [...rec.images] : [],
     recipientName: rec?.recipientName ?? '',
     message: rec?.message ?? '',

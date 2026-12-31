@@ -17,9 +17,11 @@
 import yaml from 'js-yaml';
 import { CONTENT_LINK_TYPES } from '../../src/lib/content-link-types.mjs';
 import { licenseEntries } from '../../membership/licenses.mjs';
+import { aiToolLabels } from '../../membership/ai-tools.mjs';
 
 const TAXONOMY_PATH = 'house/taxonomy.yml';
 const LICENSES_PATH = 'house/licenses.yml';
+const AI_TOOLS_PATH = 'house/ai-tools.yml';
 
 const readYaml = async (ctx, rel) => {
   try {
@@ -49,15 +51,17 @@ export function categoryPaths(tree, prefix = []) {
  * round trip per list is three chances to skip one.
  */
 export async function listVocabulary(ctx) {
-  const [taxDoc, licDoc] = await Promise.all([readYaml(ctx, TAXONOMY_PATH), readYaml(ctx, LICENSES_PATH)]);
+  const [taxDoc, licDoc, toolsDoc] = await Promise.all([readYaml(ctx, TAXONOMY_PATH), readYaml(ctx, LICENSES_PATH), readYaml(ctx, AI_TOOLS_PATH)]);
   const categories = categoryPaths(taxDoc?.tree || {});
   return {
     linkTypes: CONTENT_LINK_TYPES.map((t) => ({ type: t.key, label: t.label })),
+    aiTools: aiToolLabels(toolsDoc),
     licenses: licenseEntries(licDoc).map((l) => ({ id: l.id, url: l.url })),
     categories: categories.map((c) => ({ categories: c.path, label: c.label })),
     notes: [
       'A `categories` value is one ordered path from this list, as an array. Every node is a valid stopping point.',
       'A link `type` must be one of linkTypes exactly; nothing else validates.',
+      'The `targets` of a prompt or a skill are labels from aiTools exactly, for example Claude Code and not claude-code.',
       'A `license` must be an id from licenses exactly. Custom also requires licenseUrl.',
     ],
   };

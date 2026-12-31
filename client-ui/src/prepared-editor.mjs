@@ -1,4 +1,4 @@
-// sow-427: the WorkBench project editor's PREPARED MODE. A superadmin writes a project for someone who is not a member
+// sow-427: the WorkBench editor's PREPARED MODE. A superadmin writes a project, a prompt or a skill for someone who is not a member
 // yet; saving stores it privately in KV with a personal invitation (never the repository), and the person claims it
 // under their own name and become a member. <gbti-content-editor> was far over the 900-line cap when this was written, so it carries HOOK
 // LINES only (test/prepared-editor.test.mjs still holds it to that) and everything about prepared mode lives here: the rail card, the toggle, the save, the image reads,
@@ -19,7 +19,7 @@
 // THE SAVE PAYLOAD NEVER CARRIES `authorNote`, `authorTarget` OR `path` (test/prepared-editor.test.mjs). The Worker
 // builds the claim from the stored record alone, own folder only, and a prepared project has no path until then.
 //
-// IMAGES go through the existing staged draft image path: the editor stages them under `project:<slug>` in the
+// IMAGES go through the existing staged draft image path: the editor stages them under `<type>:<slug>` in the
 // superadmin's own `draftimg:` store exactly as for a draft, and the save names that item as `stagedItem`, so the
 // Worker copies the bytes into the listing's own store and then deletes the staged copies. Reading one back for an
 // open listing tries the staged copy first, then the listing store (preparedImageReader).
@@ -28,7 +28,7 @@
 // note and the project are about a person who has not agreed to anything yet.
 
 import { failHint } from './workspace-core.mjs';
-import { isListingId, validateInvitationText, validateSuggestedNote, normalizeGithubLogin, MAX_MESSAGE, MAX_RECIPIENT_NAME, MAX_SUGGESTED_NOTE } from '../../membership/prepared-listings-shared.mjs';
+import { isListingId, listingNoun, PREPARABLE_TYPES, validateInvitationText, validateSuggestedNote, normalizeGithubLogin, MAX_MESSAGE, MAX_RECIPIENT_NAME, MAX_SUGGESTED_NOTE } from '../../membership/prepared-listings-shared.mjs';
 
 // The same escape as base.mjs, kept here so this module stays DOM-free and node-testable without loading the element
 // base (and the avatar layer it pulls in). cta-manager-view.mjs does the same for the same reason.
@@ -53,18 +53,18 @@ export function preparedFromLoad(p) {
 }
 
 /**
- * Whether the editor offers the "Prepare for someone who is not a member yet" toggle: a superadmin, a NEW project
- * (no path yet, not already a saved listing), and a client that can save one. The Worker re-checks superadmin on the
+ * Whether the editor offers the "Prepare for someone who is not a member yet" toggle: a superadmin, a NEW project,
+ * prompt or skill (no path yet, not already a saved listing), and a client that can save one. The Worker re-checks superadmin on the
  * save regardless; this only keeps the toggle away from everyone who would be refused.
  */
 export function canOfferPrepare({ role, type, itemPath, prepared, client } = {}) {
-  return role === 'superadmin' && type === 'project' && !itemPath && !isListingId(prepared?.id) && typeof client?.preparedSave === 'function';
+  return role === 'superadmin' && PREPARABLE_TYPES.includes(type) && !itemPath && !isListingId(prepared?.id) && typeof client?.preparedSave === 'function';
 }
 
 /** Why a listing cannot be opened for editing, as a sentence, or null when it can. The Worker refuses the same. */
 export function preparedEditRefusal(listing) {
   const st = listing?.state;
-  if (st === 'claimed') return 'This listing was claimed, so its project now lives in the member folder and is edited there.';
+  if (st === 'claimed') return 'This listing was claimed, so its page now lives in the member folder and is edited there.';
   if (st === 'publishing') return 'A claim for this listing is being published, so it cannot be edited until that pull request merges or closes.';
   if (st !== 'prepared' && st !== 'revoked') return 'That prepared listing could not be read.';
   return null;
@@ -76,11 +76,12 @@ export function preparedEditingFrom(res) {
   if (!l || !isListingId(l.id)) throw new Error('That prepared listing could not be read.');
   const refusal = preparedEditRefusal(l);
   if (refusal) throw new Error(refusal);
-  if (!l.frontmatter || typeof l.frontmatter !== 'object') throw new Error('That prepared listing has no project to edit.');
+  if (!l.frontmatter || typeof l.frontmatter !== 'object') throw new Error('That prepared listing has no page to edit.');
   return {
-    type: 'project',
+    type: PREPARABLE_TYPES.includes(l.type) ? l.type : 'project',
     frontmatter: { ...l.frontmatter },
     body: typeof l.body === 'string' ? l.body : '',
+    ...(typeof l.skillFile === 'string' ? { skillFile: l.skillFile } : {}), // a skill's SKILL.md opens in its own field
     path: '',
     prepared: preparedFromLoad({
       id: l.id, recipientName: l.recipientName || '', message: l.message || '', suggestedNote: l.suggestedNote || '',
@@ -118,18 +119,21 @@ export async function openPreparedInto(ws, id) {
 }
 
 /**
- * sow-510: the workspace hook for `#new=project&prepare=1&submission=<id>`: a new prepared project filled in from what a
- * maker sent. The id rides in the prepared state, so it survives a repaint and goes out with the save, and the save is
+ * sow-510: the workspace hook for `#new=<type>&prepare=1&submission=<id>`: a new prepared page filled in from what a
+ * maker sent. What it is (a project, a prompt, a skill) comes from the submission, never from the link. The id rides in the prepared state, so it survives a repaint and goes out with the save, and the save is
  * what accepts the submission. Opening one accepts nothing.
  */
 export async function openSubmissionInto(ws, id) {
   try {
     if (typeof ws.client?.submissionGet !== 'function') throw new Error('Submissions open in the website WorkBench.');
     const res = await ws.client.submissionGet(id);
+    if (res?.submission?.kind === 'article') throw new Error('An article has no page to prepare. Accept it from Admin, Submissions.');
     if (!res?.draft?.frontmatter) throw new Error('That submission could not be read.');
     if (res.submission?.page && isListingId(res.submission.listingId)) return openPreparedInto(ws, res.submission.listingId); // it has a page already
     ws._editing = {
-      type: 'project', frontmatter: { ...res.draft.frontmatter }, body: String(res.draft.body || ''), path: '',
+      type: PREPARABLE_TYPES.includes(res.draft.type) ? res.draft.type : 'project',
+      frontmatter: { ...res.draft.frontmatter }, body: String(res.draft.body || ''), path: '',
+      ...(typeof res.draft.skillFile === 'string' ? { skillFile: res.draft.skillFile } : {}),
       prepared: { ...preparedFromLoad(res.draft.prepared || {}), submissionId: id },
     };
   } catch (err) {
@@ -154,6 +158,7 @@ export function preparedChanged(ws, detail = {}) {
   if (detail?.frontmatter && typeof detail.frontmatter === 'object') {
     e.frontmatter = { ...detail.frontmatter };
     e.body = typeof detail.body === 'string' ? detail.body : e.body;
+    if (typeof detail.skillFile === 'string') e.skillFile = detail.skillFile;
   }
   if (isListingId(detail?.prepared?.id)) ws._writeHash?.(`#prepare=${detail.prepared.id}`);
 }
@@ -256,7 +261,7 @@ export function preparedCardHtml(p, campaigns = []) {
       : `<select id="prep-camp" data-prep="campaign"><option value="">No active campaign</option></select>
          <p class="pnote warn">Activate a campaign in Admin, Campaigns first. An invitation is recorded under one.</p>`;
   const status = !saved
-    ? '<p class="pnote">Nothing is sent. Save listing stores this project privately and gives you an invitation link to send yourself.</p>'
+    ? '<p class="pnote">Nothing is sent. Save listing stores this page privately and gives you an invitation link to send yourself.</p>'
     : revoked
       ? '<p class="pnote warn">This invitation is revoked, so its link no longer works. Edits still save; Send again in the invite manager gives it a new link.</p>'
       : '';
@@ -327,6 +332,7 @@ export function buildPreparedPayload({ prepared, gathered } = {}) {
   const input = gathered?.input && typeof gathered.input === 'object' ? { ...gathered.input } : {};
   for (const k of NEVER_IN_PROJECT) delete input[k];
   const slug = String(input.slug ?? '').trim();
+  const type = PREPARABLE_TYPES.includes(gathered?.type) ? gathered.type : 'project';
   const creating = !isListingId(p.id);
   const login = String(p.githubLogin ?? '').trim();
   const note = String(p.suggestedNote ?? '');
@@ -337,8 +343,8 @@ export function buildPreparedPayload({ prepared, gathered } = {}) {
     message: String(p.message ?? ''),
     ...(creating ? (note.trim() ? { suggestedNote: note } : {}) : { suggestedNote: note }),
     ...(creating ? (login ? { githubLogin: login } : {}) : { githubLogin: login }),
-    draft: { type: 'project', slug, frontmatter: input, body: String(gathered?.body ?? '') },
-    stagedItem: `project:${slug}`,
+    draft: { type, slug, frontmatter: input, body: String(gathered?.body ?? ''), ...(type === 'prompt' && typeof gathered?.skillFile === 'string' ? { skillFile: gathered.skillFile } : {}) },
+    stagedItem: `${type}:${slug}`,
     ...(p.submissionId ? { submissionId: p.submissionId } : {}), // sow-510: the submission this page is for
   };
 }
@@ -382,7 +388,7 @@ export async function savePrepared(editor, client = editor?.client) {
   let gathered;
   try { gathered = editor.gather(); } catch (err) { editor.out(esc(failHint(err).text), 'danger'); return null; }
   const payload = buildPreparedPayload({ prepared: p, gathered });
-  if (!payload.draft.slug) { editor.out('Give the project a permalink before saving it.', 'danger'); return null; }
+  if (!payload.draft.slug) { editor.out(`Give the ${listingNoun(payload.draft)} a permalink before saving it.`, 'danger'); return null; }
   const restore = editor._btnBusy?.('#prepsave', 'Saving…') || (() => {});
   editor._setChip?.('Saving…', 'busy');
   try {
@@ -395,7 +401,7 @@ export async function savePrepared(editor, client = editor?.client) {
       ? 'Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself.'
       : 'Saved. The invitation link has not changed.')}`);
     refreshPreparedCard(editor);
-    editor.emit?.('gbti-prepared-change', { prepared: { ...p }, frontmatter: payload.draft.frontmatter, body: payload.draft.body });
+    editor.emit?.('gbti-prepared-change', { prepared: { ...p }, frontmatter: payload.draft.frontmatter, body: payload.draft.body, ...(payload.draft.skillFile === undefined ? {} : { skillFile: payload.draft.skillFile }) });
     return res;
   } catch (err) {
     editor._setChip?.('');
@@ -416,7 +422,7 @@ export function setPreparedMode(editor, on) {
     editor._prepared = editor._prepared || editor._prepStash || blankPrepared();
     editor._prepStash = null;
     readPreparedInputs(editor);
-    editor.out?.('Prepared mode: Save listing stores the project privately with an invitation. Publish and the author note are hidden, because the person you invite publishes their own note when they claim it, starting from your suggested note if you leave one.');
+    editor.out?.('Prepared mode: Save listing stores the page privately with an invitation. Publish and the author note are hidden, because the person you invite publishes their own note when they claim it, starting from your suggested note if you leave one.');
   } else {
     if (isListingId(editor._prepared?.id)) return;
     editor._prepStash = editor._prepared;

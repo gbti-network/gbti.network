@@ -526,5 +526,5 @@ test('an untied invitation, or a value that is not a login, keeps the plain word
 
 test('the page hands the view the account the listing is tied to', () => {
   const src = readFileSync(new URL('../src/lib/claim-page.ts', import.meta.url), 'utf8');
-  assert.match(src, /claimView\(next, \{[^}]*\breservedFor: listing\?\.githubLogin \}\)/);
+  assert.match(src, /claimView\(next, \{[^}]*\breservedFor: listing\?\.githubLogin, noun: listingNoun\(listing\) \}\)/);
 });

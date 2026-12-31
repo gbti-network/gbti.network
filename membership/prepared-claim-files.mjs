@@ -1,11 +1,13 @@
 // sow-427: the FILES a prepared-listing claim commits, built from the stored record and nothing else. Pure and
 // node-free, so the Worker's claim route, the save-time size check and the tests all build the same set.
 //
-// ONE PULL REQUEST, THREE KINDS OF FILE, and each one is load-bearing:
+// ONE PULL REQUEST, UP TO FOUR KINDS OF FILE, and each one is load-bearing:
 //   - the project, published and public under the claimant's folder, byte for byte what the superadmin prepared
 //     apart from what the claim itself decides (author, status, visibility, the claim date);
 //   - the claimant's own author note, in the SAME pull request, because the post-publish remediation job drafts a
 //     published project without its note within minutes (trap 3, measured on SurfacedBy, 2026-09-28);
+//   - a skill's own SKILL.md beside its index.md, exactly as stored: the content check drafts a published skill that has
+//     none, and its page would have no install box (sow-510);
 //   - a basic profile when the member has none (owner decision 7), so the byline links to a real page.
 // Plus the project's images, co-located at `projects/<slug>/images/<name>`, which is where the Astro build resolves
 // `./images/<name>` from the project's index.md.
@@ -16,10 +18,12 @@
 // No logging anywhere in this module: the note is someone's own words and the title is about them.
 
 import { buildContentFile, buildCommentFile, ContentValidationError } from '../client/src/content-ops.mjs';
+import { skillPathFor } from '../client/src/skill-file.mjs';
 import { validateHostedRequest } from './hosted-author.mjs';
 import { nodeAt } from './taxonomy-edits.mjs';
 import { licenseProblems, licenseEntries } from './licenses.mjs';
-import { claimProjectInput, isListingImageName, PLACEHOLDER_FOLDER, PREPARABLE_TYPES, validatePreparedDraft } from './prepared-listings.mjs';
+import { aiToolEntries, targetProblems } from './ai-tools.mjs';
+import { claimProjectInput, isListingImageName, listingNoun, PLACEHOLDER_FOLDER, PREPARABLE_TYPES, validatePreparedDraft } from './prepared-listings.mjs';
 import { insertContributor } from './contributor-credit.mjs';
 
 /** The longest author note the claim accepts. */
@@ -62,11 +66,15 @@ export function categoryPathProblem(categories, taxonomy) {
 
 /**
  * The checks that need the house lists, as sentences for the superadmin (or []). Run at preparation and again at
- * the claim, because either list can change in between. `taxonomy` and `licenses` are the PARSED house/taxonomy.yml
- * and house/licenses.yml (the Worker reads them with loadHouseYaml). A licence set on the project while the licence
- * list cannot be read is refused, never waved through.
+ * the claim, because any list can change in between. `taxonomy`, `licenses` and `aiTools` are the PARSED
+ * house/taxonomy.yml, house/licenses.yml and house/ai-tools.yml (the Worker reads them with loadHouseYaml). A value set
+ * on the item while its list cannot be read is refused, never waved through.
+ *
+ * A prompt's `targets` are written as the LABELS of house/ai-tools.yml ("Claude Code", not claude-code), and the refusal
+ * names the spelling that works. Without this check a wrong name saved here published at the claim and was taken down
+ * minutes later by the content check.
  */
-export function listingHouseProblems(frontmatter, { taxonomy = null, licenses = null } = {}) {
+export function listingHouseProblems(frontmatter, { taxonomy = null, licenses = null, aiTools = null } = {}) {
   const fm = isPlainObject(frontmatter) ? frontmatter : {};
   const out = [];
   const cat = categoryPathProblem(fm.categories, taxonomy);
@@ -77,7 +85,22 @@ export function listingHouseProblems(frontmatter, { taxonomy = null, licenses = 
     if (!licenseEntries(licenses).length) out.push('The licence list could not be read, so the licence cannot be checked. Try again shortly.');
     else out.push(...licenseProblems({ license: fm.license, licenseUrl: fm.licenseUrl }, licenses));
   }
+  if (Array.isArray(fm.targets) && fm.targets.length) {
+    if (!aiToolEntries(aiTools).length) out.push('The list of AI tools could not be read, so the tools cannot be checked. Try again shortly.');
+    else out.push(...targetProblems(fm.targets, aiTools).map((p) => `${p[0].toUpperCase()}${p.slice(1)}.`.replace(/\.\.$/, '.')));
+  }
   return out;
+}
+
+/** Which house lists an item's fields need. Both routes read only these. */
+export function houseListsFor(frontmatter) {
+  const fm = isPlainObject(frontmatter) ? frontmatter : {};
+  const blank = (v) => v === undefined || v === null || (typeof v === 'string' && !v.trim());
+  return {
+    taxonomy: Array.isArray(fm.categories) && fm.categories.length > 0,
+    licenses: !blank(fm.license) || !blank(fm.licenseUrl),
+    aiTools: Array.isArray(fm.targets) && fm.targets.length > 0,
+  };
 }
 
 /** `images` as a Map of name to base64, from a Map, a plain object, or an array of `{ name, dataBase64 }`. */
@@ -116,7 +139,7 @@ const fail = (error, message) => ({ ok: false, error, message });
 export function buildClaimFiles({ listing, folder, note, profile = null, images = null, credits = null, now = new Date() } = {}) {
   if (!FOLDER_RE.test(String(folder ?? ''))) return fail('bad_folder', 'No member folder is set up for this account yet.');
   const text = sanitizeClaimNote(note);
-  if (!text) return fail('note_required', 'Write a short note about the project in your own words.');
+  if (!text) return fail('note_required', `Write a short note about the ${listingNoun(listing)} in your own words.`);
   // sow-475: the type comes from the record and must be one this build understands. Fail closed on anything
   // else, so a record written by a future build cannot be published by this one.
   if (!isPlainObject(listing) || !PREPARABLE_TYPES.includes(listing.type) || !isPlainObject(listing.frontmatter)) {
@@ -125,7 +148,7 @@ export function buildClaimFiles({ listing, folder, note, profile = null, images 
   const type = listing.type;
   // The stored item is validated AGAIN, exactly as at preparation, so a record edited by hand in KV (or written
   // before a rule existed) cannot reach the repository by skipping the checks.
-  const check = validatePreparedDraft({ type, slug: listing.slug, frontmatter: listing.frontmatter, body: listing.body ?? '' });
+  const check = validatePreparedDraft({ type, slug: listing.slug, frontmatter: listing.frontmatter, body: listing.body ?? '', skillFile: listing.skillFile });
   if (!check.ok) return fail('invalid', check.issues.join(' '));
   const { slug, frontmatter, body } = check.draft;
   const at = (now instanceof Date ? now : new Date(now)).toISOString();
@@ -155,6 +178,7 @@ export function buildClaimFiles({ listing, folder, note, profile = null, images 
     if (markdown === project.markdown) return fail('invalid', 'The contributor credit could not be written into this item.');
   }
   files.push({ path: project.path, content: markdown });
+  if (typeof check.draft.skillFile === 'string') files.push({ path: skillPathFor(project.path), content: check.draft.skillFile });
 
   let intro;
   try {
@@ -214,7 +238,7 @@ export function buildClaimFiles({ listing, folder, note, profile = null, images 
  * would fit, else `{ status, error, message }`, so a listing that could never be claimed is refused when it is
  * saved rather than at every claim.
  *
- * @param listing a record-shaped object: `{ type: 'project', slug, frontmatter, body }`
+ * @param listing a record-shaped object: `{ type, slug, frontmatter, body, skillFile? }`
  * @param images  the image bytes, as buildClaimFiles takes them
  */
 export function preparedSizeProblem({ listing, images = null } = {}) {

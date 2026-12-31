@@ -17,6 +17,7 @@ import {
 } from './oauth.mjs';
 import { verifyTurnstileDetailed, rateLimit } from './abuse.mjs';
 import { wantsHtml, turnstileRejectedPage } from './turnstile-page.mjs'; // the page a browser gets for a spent token
+import { startArticleDraft } from './submission-article.mjs'; // sow-510: the draft that waits for an accepted author
 import { runSignup, discordJoinEligibility } from './signup.mjs'; // sow-356: the shared Discord join rule
 import { validateCouponParam } from './coupons.mjs'; // SOW-119
 import { unlinkDiscord } from './discord-unlink.mjs'; // sow-218: disconnect Discord (roles first, then the link)
@@ -182,6 +183,13 @@ async function handleGithubCallback(request, env, ctx) {
   // member from a returning one re-running signup, and `couponApplied` says whether the invite actually converted,
   // which until now could only be answered by reading KV after the fact and asking the member.
   funnel('complete', { githubId, created: signup.created, couponApplied: signup.couponApplied });
+
+  // sow-510: an accepted article's author has just joined (or was a member already): the draft with their title, summary
+  // and original address goes into their WorkBench. It answers false for every other invitation, and it never throws.
+  if (state.coupon) {
+    const started = startArticleDraft({ env, code: state.coupon, githubId, joined: signup.couponApplied === true });
+    if (ctx?.waitUntil) ctx.waitUntil(started); else await started;
+  }
 
   // sow-279: an accepted invitation is a new member for life, and this is how the owner hears about each one. Fire it fire-and-forget through waitUntil so the notice never delays the
   // member's redirect, and fail-soft (sendCouponRedemptionAlert never throws) so it can never break signup.

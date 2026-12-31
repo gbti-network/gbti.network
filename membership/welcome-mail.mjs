@@ -32,16 +32,15 @@
 import { escapeHtml, safeUrl, PALETTES } from './mail-render.mjs';
 import { onboardingStepsFor } from './onboarding.mjs';
 import { discordJoinAllowed, PUBLISHED_STATUSES } from './discord-roles.mjs';
-import { isListingImageName } from './prepared-listings-shared.mjs';
+import { isListingImageName, listingNoun } from './prepared-listings-shared.mjs';
 
 const str = (v) => (v === null || v === undefined ? '' : String(v));
 const trim = (v) => str(v).trim();
 
 /**
- * The public route for each type an invitation can carry. Its own map rather than prepared-listings' projectUrl,
- * which hardcodes `/projects/` and so addresses a claimed PROMPT as a project (an existing defect, in the same
- * family as the `Publish project:` commit title the owner deferred). A wrong link in a welcome email is the one
- * thing here that cannot be taken back, so this file resolves it from the type.
+ * The public route for each type an invitation can carry. Its own map, from before prepared-listings' own address
+ * (listingPageUrl) knew about types; a test holds the two to the same types. A wrong link in a welcome email is the one
+ * thing here that cannot be taken back, so an unknown type gets no link at all.
  *
  * test/welcome-mail.test.mjs reads PREPARABLE_TYPES and asserts every one of them has an entry, so a third
  * preparable type reds that test rather than quietly producing a dead link.
@@ -50,6 +49,8 @@ export const ITEM_ROUTES = Object.freeze({ project: 'projects', prompt: 'prompts
 
 /** The noun a member would use for each type, for the heading and the eyebrow. */
 const ITEM_NOUNS = Object.freeze({ project: 'project', prompt: 'prompt' });
+/** The same, for one item: a prompt item whose record says it is a skill is called a skill (sow-510). */
+const nounOf = (item) => (item?.type === 'prompt' && item?.noun === 'skill' ? 'skill' : ITEM_NOUNS[item?.type] ?? 'item');
 
 /**
  * Which frontmatter field holds the picture to put on the receipt, PER TYPE, in preference order.
@@ -171,6 +172,7 @@ export function welcomeRecordFromListing(listing, { githubId } = {}) {
     status: 'paid',
     item: {
       type,
+      ...(listingNoun(listing) === 'skill' ? { noun: 'skill' } : {}),
       title: trim(listing?.title) || trim(fm.title),
       slug: trim(listing?.slug),
       folder: trim(listing?.claimPendingFolder),
@@ -215,7 +217,7 @@ function headingHtml(t, base, theme, heading) {
 
 /** The receipt card: the published item, its cover when one resolves, and the link to it. */
 function receiptHtml(t, item) {
-  const noun = ITEM_NOUNS[item.type] ?? 'item';
+  const noun = nounOf(item);
   const credit = item.creditTo
     ? `Under your name, with ${item.creditTo} credited as a contributor.`
     : 'Published under your name.';
@@ -407,13 +409,14 @@ export function welcomeMail({
   const published = item && ITEM_NOUNS[trim(item.type)]
     ? {
       type: trim(item.type),
+      noun: trim(item.noun),
       title: trim(item.title),
       creditTo: trim(item.creditTo),
       url: safeUrl(itemUrl(item, base)),
       coverUrl: safeUrl(coverUrl({ ...item, upstream })),
     }
     : null;
-  const noun = published ? ITEM_NOUNS[published.type] : '';
+  const noun = published ? nounOf(published) : '';
 
   // The subject names the task as well as the news (owner, 2026-10-27).
   const subject = `${published ? `Your ${noun} is live on GBTI Network` : 'Welcome to GBTI Network'}${SUBJECT_TASK}`;

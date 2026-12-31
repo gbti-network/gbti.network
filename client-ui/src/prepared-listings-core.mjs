@@ -12,13 +12,15 @@
 // A row is the Worker's `listingSummary` (membership/prepared-listings.mjs): it never carries the personal message,
 // the project body or an account number, and neither does anything this module returns.
 
-import { claimLink, projectUrl, isListingId, LISTING_STATE } from '../../membership/prepared-listings-shared.mjs';
+import { claimLink, listingPageUrl, isListingId, LISTING_STATE } from '../../membership/prepared-listings-shared.mjs';
 
 /** The public site the claim page and the project pages live on, whichever host renders the manager. */
 export const PREPARED_SITE_BASE = 'https://gbti.network';
 
 /** The WorkBench deep link that opens a blank project already in prepared mode (see parseWorkspacePrepare). */
 export const PREPARE_NEW_HREF = '/workbench/#new=project&prepare=1';
+/** The same for a prompt or a skill: one editor, where the superadmin picks which. */
+export const PREPARE_PROMPT_HREF = '/workbench/#new=prompt&prepare=1';
 
 /** The WorkBench deep link that reopens one listing for editing. Null for anything that is not a listing id. */
 export function preparedEditHref(id) {
@@ -150,7 +152,7 @@ export function preparedWaited(row, now = new Date()) {
  * - revoked:    Edit, Send again, Delete. The old link is dead, so there is nothing to copy until it is sent again.
  * - publishing: Copy link only. The claimant's pull request is open; the Worker refuses edit, revoke and delete
  *               until it merges or closes, and the link still opens for the person reloading it.
- * - claimed:    View project, Delete. The project now lives in the member's folder; Delete clears the record.
+ * - claimed:    View page, Delete. The project now lives in the member's folder; Delete clears the record.
  * - unknown:    nothing. A record that could not be read is not acted on from here (fail closed).
  *
  * A row without a well-formed listing id offers nothing, because every action addresses the listing by its id.
@@ -175,7 +177,7 @@ export function preparedActions(row) {
     case LISTING_STATE.publishing:
       return hasCode ? [PREPARED_ACTION.copy] : [];
     case LISTING_STATE.claimed:
-      return [...(projectUrl(PREPARED_SITE_BASE, row.slug) ? [PREPARED_ACTION.view] : []), PREPARED_ACTION.remove];
+      return [...(listingPageUrl(PREPARED_SITE_BASE, row.slug, row.type) ? [PREPARED_ACTION.view] : []), PREPARED_ACTION.remove];
     default:
       return [];
   }
@@ -187,10 +189,10 @@ export function preparedLinkFor(row, siteBase = PREPARED_SITE_BASE) {
   return claimLink(siteBase, row.code);
 }
 
-/** The published project page for a claimed row, or null. */
+/** The published page for a claimed row, or null. */
 export function preparedProjectHref(row, siteBase = PREPARED_SITE_BASE) {
   if (preparedRowState(row) !== LISTING_STATE.claimed) return null;
-  return projectUrl(siteBase, row.slug);
+  return listingPageUrl(siteBase, row.slug, row.type);
 }
 
 const day = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : '');
@@ -204,6 +206,7 @@ export function preparedRowMeta(row) {
   // A record the Worker could not read cleanly states nothing: its fields are exactly what is in doubt (sow-481).
   if (!row || typeof row !== 'object' || preparedRowState(row) === LISTING_STATE.unknown) return [];
   const out = [];
+  if (row.kind === 'prompt' || row.kind === 'skill') out.push(row.kind === 'skill' ? 'Skill' : 'Prompt');
   if (row.recipientName) out.push(`For ${row.recipientName}`);
   out.push(row.bound ? (row.boundLogin ? `Tied to ${at(row.boundLogin)}` : 'Tied to one GitHub account') : 'Open to whoever claims it first');
   // sow-480: tied to an account that was already a member when saved, so the invitation makes nobody a member.
@@ -229,8 +232,8 @@ export function preparedDeleteConfirm(row) {
   const who = row?.recipientName ? ` for ${row.recipientName}` : '';
   const claimed = preparedRowState(row) === LISTING_STATE.claimed;
   return claimed
-    ? `Delete the record of this claimed listing${who}? The published project stays where it is.`
-    : `Delete this prepared listing${who}? The project and its images are removed and its invitation link stops working. This cannot be undone.`;
+    ? `Delete the record of this claimed listing${who}? The published page stays where it is.`
+    : `Delete this prepared listing${who}? The page and its images are removed and its invitation link stops working. This cannot be undone.`;
 }
 
 /**

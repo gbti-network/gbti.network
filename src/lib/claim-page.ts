@@ -30,6 +30,7 @@ import { hasWebSessionCookie, signOutWeb, readMemberSignal, currentIdentity, onM
 import { renderCrumbs, renderGallery, renderToc, fillByline, renderNoteCard } from './claim-render';
 import { applyPreviewShell, shellHasToc } from './preview-shells.mjs';
 import { wirePromptPage } from './prompt-page.mjs';
+import { listingNoun } from '../../membership/prepared-listings-shared.mjs';
 
 type View = ReturnType<typeof claimView>;
 type Action = View['actions'][number];
@@ -268,7 +269,7 @@ export function startClaimPage(doc: Document): void {
   function render(next: string): void {
     const changed = next !== state;
     state = next;
-    const v = claimView(next, { welcome, waitedMs: waitStart ? Date.now() - waitStart : 0, projectUrl, gaveUp, reservedFor: listing?.githubLogin });
+    const v = claimView(next, { welcome, waitedMs: waitStart ? Date.now() - waitStart : 0, projectUrl, gaveUp, reservedFor: listing?.githubLogin, noun: listingNoun(listing) });
     onPanel = v.surface === 'panel' || !listing;
     window.clearTimeout(redirectTimer);
 
@@ -656,12 +657,16 @@ export function startClaimPage(doc: Document): void {
       // Passing the raw markdown is what turns the block interactive; the draft preview passes nothing and is
       // unchanged. Only a prompt has a block to wire, so nothing else pays for this.
       promptRaw: type === 'prompt' ? m.body : null,
+      // A skill's own file: the install box and the file block are drawn from it, as on the published page. It is shown as
+      // text (buildSkillFileHtml escapes it), and the install steps use only the name it declares.
+      skillFile: typeof l?.skillFile === 'string' ? l.skillFile : null,
     });
     wirePromptPage(doc);
 
     // The suggested note starts the claim note (sow-434 decision 1), unless the browser restored something typed.
     const suggestion = typeof l.suggestedNote === 'string' ? l.suggestedNote : '';
     if (noteText && !noteText.value && suggestion) { noteText.value = suggestion; syncCount(); }
+    if (noteText) noteText.placeholder = `A few sentences in your own words about this ${listingNoun(l)}.`;
   }
 
   // ---- the byline and the author note: whose name and face, and the note as it stands -------------------------

@@ -285,6 +285,7 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
     // 'open', 'closed', or 'unknown' when there is no answer to trust (a limit, an outage, five seconds of silence). The same
     // question src/lib/invite-claim-core.mjs asks for the article dialog; this script is inline, so it asks for itself.
     var asked = {};
+    var reserved = {}; // sow-510: the GitHub name an open invitation is tied to, when it is
     function stateOf(code) {
       code = String(code || '').trim().toUpperCase();
       if (!/^[A-Z0-9]{3,32}$/.test(code)) return Promise.resolve('closed');
@@ -292,7 +293,10 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
         asked[code] = Promise.race([
           fetch(signupBase + '/invite/state?code=' + encodeURIComponent(code), { cache: 'no-store' })
             .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (b) { return b && b.ok === true && typeof b.open === 'boolean' ? (b.open ? 'open' : 'closed') : 'unknown'; })
+            .then(function (b) {
+              if (b && b.open === true && /^[a-z0-9-]{1,39}$/i.test(b.reservedFor || '')) reserved[code] = b.reservedFor;
+              return b && b.ok === true && typeof b.open === 'boolean' ? (b.open ? 'open' : 'closed') : 'unknown';
+            })
             .catch(function () { return 'unknown'; }),
           new Promise(function (done) { setTimeout(function () { done('unknown'); }, 5000); }),
         ]).then(function (s) { if (s === 'unknown') delete asked[code]; return s; });
@@ -332,7 +336,8 @@ const headMark = markSvg({ size: 128, treatment: 'rays', fill: 'var(--mark-cup)'
       if (entry) entry.hidden = true; // the link brought a code, so nobody has to type one while it is checked
       say('Checking your invitation.');
       stateOf(shared).then(function (s) {
-        say('');
+        // Another account would only get a free account out of the sign-in, so say which one before the press.
+        say(reserved[shared] ? 'This invitation is reserved for the GitHub account ' + reserved[shared] + ', so sign in with that one.' : '');
         if (s === 'closed') showClosed(); else applyShared();
       });
     }

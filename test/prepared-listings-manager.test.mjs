@@ -94,9 +94,9 @@ test('row facts: who it greets, the tie, the campaign, and what has happened, ne
   assert.deepEqual(preparedRowMeta(null), []);
 });
 
-test('the delete confirmation says what goes, and a claimed record says the project stays', () => {
+test('the delete confirmation says what goes, and a claimed record says the page stays', () => {
   assert.match(preparedDeleteConfirm(row()), /for Sam\?.*images are removed.*cannot be undone/);
-  assert.match(preparedDeleteConfirm(row({ state: 'claimed' })), /published project stays/);
+  assert.match(preparedDeleteConfirm(row({ state: 'claimed' })), /published page stays/);
 });
 
 test('Send again offers the active campaigns, the listing own one first', () => {

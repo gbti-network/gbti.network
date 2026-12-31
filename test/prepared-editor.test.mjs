@@ -58,8 +58,8 @@ test('parseWorkspacePrepare: a new prepared project, a listing to edit, and noth
   assert.deepEqual(parseWorkspacePrepare('#prepare=1&new=project'), { id: null }, 'order does not matter');
   assert.deepEqual(parseWorkspacePrepare(`#prepare=${ID}`), { id: ID });
   assert.deepEqual(parseWorkspacePrepare(`#tab=project&prepare=${ID}`), { id: ID });
-  assert.equal(parseWorkspacePrepare('#new=post&prepare=1'), null, 'only a project can be prepared (owner decision 9)');
-  assert.equal(parseWorkspacePrepare('#new=prompt&prepare=1'), null);
+  assert.equal(parseWorkspacePrepare('#new=post&prepare=1'), null, 'an article has no page for us to prepare');
+  assert.deepEqual(parseWorkspacePrepare('#new=prompt&prepare=1'), { id: null }, 'a prompt or a skill can be prepared (sow-510)');
   assert.equal(parseWorkspacePrepare('#prepare=1'), null, 'prepare=1 alone opens nothing');
   assert.equal(parseWorkspacePrepare(`#prepare=${ID.toLowerCase()}`), null, 'a listing id is upper case');
   assert.equal(parseWorkspacePrepare('#prepare=ABCDEFGHJKMNPQR'), null, '15 characters');
@@ -74,7 +74,8 @@ test('parseWorkspacePrepare: a new prepared project, a listing to edit, and noth
 test('editingFromHash: the blank editor a #new= link opens, in prepared mode for a project with prepare=1', () => {
   assert.deepEqual(editingFromHash('#new=project&prepare=1'), { type: 'project', frontmatter: {}, body: '', prepared: {} });
   assert.deepEqual(editingFromHash('#new=project'), { type: 'project', frontmatter: {}, body: '' }, 'unchanged for a plain new (SOW-064)');
-  assert.deepEqual(editingFromHash('#new=post&prepare=1'), { type: 'post', frontmatter: {}, body: '' }, 'only a project can be prepared');
+  assert.deepEqual(editingFromHash('#new=post&prepare=1'), { type: 'post', frontmatter: {}, body: '' }, 'an article cannot be prepared');
+  assert.deepEqual(editingFromHash('#new=prompt&prepare=1'), { type: 'prompt', frontmatter: {}, body: '', prepared: {} });
   assert.deepEqual(editingFromHash('#new=product'), { type: 'project', frontmatter: {}, body: '' }, 'the old product link still opens a project');
   assert.equal(editingFromHash(`#prepare=${ID}`), null, 'an edit link opens through the restore, once the client exists');
   assert.equal(editingFromHash('#tab=post'), null);

@@ -70,9 +70,9 @@ var require_common = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     }
     return target;
   }
-  function repeat(string4, count) {
+  function repeat(string4, count2) {
     let result = "";
-    for (let cycle = 0; cycle < count; cycle += 1) result += string4;
+    for (let cycle = 0; cycle < count2; cycle += 1) result += string4;
     return result;
   }
   function isNegativeZero(number4) {
@@ -1145,9 +1145,9 @@ var require_loader = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     }
     return false;
   }
-  function writeFoldedLines(state, count) {
-    if (count === 1) state.result += " ";
-    else if (count > 1) state.result += common.repeat("\n", count - 1);
+  function writeFoldedLines(state, count2) {
+    if (count2 === 1) state.result += " ";
+    else if (count2 > 1) state.result += common.repeat("\n", count2 - 1);
   }
   function readPlainScalar(state, nodeIndent, withinFlowCollection) {
     let captureStart;
@@ -7024,8 +7024,8 @@ function az_default() {
 }
 
 // node_modules/zod/v4/locales/be.js
-function getBelarusianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getBelarusianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -9103,8 +9103,8 @@ function hu_default() {
 }
 
 // node_modules/zod/v4/locales/hy.js
-function getArmenianPlural(count, one, many) {
-  return Math.abs(count) === 1 ? one : many;
+function getArmenianPlural(count2, one, many) {
+  return Math.abs(count2) === 1 ? one : many;
 }
 function withDefiniteArticle(word) {
   if (!word)
@@ -11232,8 +11232,8 @@ function ro_default() {
 }
 
 // node_modules/zod/v4/locales/ru.js
-function getRussianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getRussianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -19528,19 +19528,41 @@ var INQUIRY_LIMITS = Object.freeze({
   message: 2e3
 });
 
-// membership/project-submission.mjs
-var DECIDED_TTL_SECONDS = 180 * 24 * 60 * 60;
-var SUBMISSION_STATE = Object.freeze({ received: "received", accepted: "accepted", declined: "declined" });
+// membership/submission-kinds.mjs
+var SUBMISSION_KINDS = Object.freeze(["project", "prompt", "skill", "article"]);
+var KIND_WORDS = Object.freeze({
+  project: Object.freeze({ label: "Project", noun: "project", sent: "project", maker: "I made or maintain this project.", confirm: "Please confirm that you made or maintain this project." }),
+  prompt: Object.freeze({ label: "Prompt", noun: "prompt", sent: "prompt", maker: "I wrote this prompt.", confirm: "Please confirm that you wrote this prompt." }),
+  skill: Object.freeze({ label: "Skill", noun: "skill", sent: "skill", maker: "I made or maintain this skill.", confirm: "Please confirm that you made or maintain this skill." }),
+  article: Object.freeze({ label: "Article", noun: "article", sent: "summary", maker: "I wrote this article, or I am writing it.", confirm: "Please confirm that you wrote this article, or are writing it." })
+});
+var KIND_TOOLS = Object.freeze({
+  prompt: Object.freeze(["Claude", "ChatGPT", "Gemini", "Claude Code", "Codex", "Cursor", "GitHub Copilot", "Any LLM"]),
+  skill: Object.freeze(["Claude Code", "Codex", "Cursor", "Gemini", "GitHub Copilot", "OpenClaw"])
+});
 var SUBMISSION_LIMITS = Object.freeze({
   url: 300,
   name: 100,
+  title: 150,
   description: 300,
   image: 600,
   why: 1e3,
   person: 100,
   email: 254,
   github: 39,
-  note: 1e3
+  note: 1e3,
+  text: 2e4,
+  skillFile: 6e4,
+  skillPath: 300,
+  summary: 1e3,
+  intent: 1e3
+});
+var count = (n) => n.toLocaleString("en-US");
+var SKILL_LINK_SAYS = Object.freeze({
+  none: "We could not find a SKILL.md file there. Link to the folder that holds it, or paste the file below.",
+  failed: "We could not reach GitHub just now. Try again in a moment, or paste the file below.",
+  too_large: `The SKILL.md file there is longer than ${count(SUBMISSION_LIMITS.skillFile)} characters, which is more than a page here can hold.`,
+  choose: "There is more than one skill there. Please choose the one you are sending."
 });
 
 // membership/image-containers.mjs
@@ -19600,6 +19622,7 @@ var LISTING_STATE = Object.freeze({
   claimed: "claimed",
   unknown: "unknown"
 });
+var TYPE_FOLDERS = Object.freeze({ project: "projects", prompt: "prompts" });
 
 // client/src/operations-admin.mjs
 async function getOverridesRoster(ctx) {

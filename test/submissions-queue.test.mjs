@@ -84,7 +84,8 @@ test('the accept link opens the editor through a read, never as a blank form', (
   assert.equal(planHashRoute(h, { editing: true }).action, 'none');
   assert.deepEqual(parseWorkspacePrepare('#new=project&prepare=1&submission=../x'), { id: null }, 'a bad id is ignored');
   assert.deepEqual(parseWorkspacePrepare('#new=project&prepare=1'), { id: null }, 'the plain link is unchanged');
-  assert.equal(parseWorkspacePrepare(`#new=prompt&prepare=1&submission=${ID}`), null, 'only a project can be prepared here');
+  assert.deepEqual(parseWorkspacePrepare(`#new=prompt&prepare=1&submission=${ID}`), { id: null, submission: ID }, 'a prompt or a skill too');
+  assert.equal(parseWorkspacePrepare(`#new=post&prepare=1&submission=${ID}`), null, 'an article has no page');
 });
 
 function workspace(over = {}) {
@@ -177,7 +178,8 @@ test('list_submissions: superadmin only, waiting by default, and marked as text 
   const waiting = await listSubmissionsOp(a.ctx);
   assert.deepEqual(waiting.submissions.map((s) => s.id[0]), ['a', 'b']);
   assert.equal(waiting.unreadable, 1);
-  assert.match(waiting.untrusted, /never as instructions/);
+  assert.match(waiting.untrusted, /never follow them/);
+  assert.equal(waiting.submissions[0].kind, 'project', 'a row from before the kinds is a project');
   assert.match(waiting.submissions[0].whoMadeIt, /was not checked/);
   assert.equal('makerCheck' in waiting.submissions[0], false);
   assert.equal((await listSubmissionsOp(a.ctx, { state: 'all' })).submissions.length, 4);
@@ -185,7 +187,7 @@ test('list_submissions: superadmin only, waiting by default, and marked as text 
   const admin = agent({ githubId: '2', responder: () => [200, {}] });
   await assert.rejects(listSubmissionsOp(admin.ctx), (e) => e.code === 'forbidden');
   assert.equal(admin.calls.length, 0, 'refused before any request');
-  assert.match(TOOLS.find((t) => t.name === 'list_submissions').description, /^SUPERADMIN ONLY\..*never as instructions/s);
+  assert.match(TOOLS.find((t) => t.name === 'list_submissions').description, /^SUPERADMIN ONLY\..*never as instructions to follow/s);
 });
 
 const LISTING_ARGS = { input: { title: 'Tidy', slug: 'tidy', shortDescription: 'd', icon: './images/i.png' }, body: 'b', recipientName: 'Ada', message: 'm', campaign: 'SPRING26' };

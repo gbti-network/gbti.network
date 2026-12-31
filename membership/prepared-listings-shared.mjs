@@ -274,11 +274,26 @@ export function claimLink(siteBase, code) {
   return `${base}/claim/?code=${encodeURIComponent(normalizeCouponCode(code))}`;
 }
 
-/** The public project page for a slug, or null when there is no usable slug. */
-export function projectUrl(siteBase, slug) {
-  if (typeof slug !== 'string' || !SLUG_RE.test(slug)) return null;
+/** The folder each preparable type lives in, in the repository and on the site. test/prepared-skill.test.mjs holds it to
+ *  PREPARABLE_TYPES, so a third type cannot be claimed into an address that does not exist. */
+export const TYPE_FOLDERS = Object.freeze({ project: 'projects', prompt: 'prompts' });
+
+/**
+ * The public page of a claimed listing, or null when there is no usable slug or type. Until 2026-12-31 this always said
+ * /projects/, so the "View your project" button of a claimed prompt would have opened a page that is not there.
+ */
+export function listingPageUrl(siteBase, slug, type = 'project') {
+  const folder = Object.hasOwn(TYPE_FOLDERS, String(type)) ? TYPE_FOLDERS[type] : null;
+  if (!folder || typeof slug !== 'string' || !SLUG_RE.test(slug)) return null;
   const base = String(siteBase || '').replace(/\/+$/, '');
-  return `${base}/projects/${slug}/`;
+  return `${base}/${folder}/${slug}/`;
+}
+
+/** What a listing is called to a person: a skill is a prompt item whose kind says so. */
+export function listingNoun(listing) {
+  const kind = listing?.kind ?? listing?.frontmatter?.kind;
+  if (listing?.type === 'prompt') return kind === 'skill' ? 'skill' : 'prompt';
+  return 'project';
 }
 
 // ---- the personal page title (sow-437) -------------------------------------------------------------------------

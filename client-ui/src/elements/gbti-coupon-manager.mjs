@@ -152,7 +152,7 @@ class GbtiCouponManager extends GbtiElement {
         <div class="crow">
           <span class="code">${code}</span>
           <span class="st ${esc(state)}">${esc(state)}</span>
-          <span class="meta">${esc(String(v.campaign || ''))}${v.issuedAt ? ` · issued ${esc(String(v.issuedAt).slice(0, 10))}` : ''}${v.issuedByLogin ? ` by ${esc(v.issuedByLogin)}` : ''}${who ? ` · redeemed by ${esc(String(who))}` : ''}${v.expiresAt ? ` · expires ${esc(String(v.expiresAt).slice(0, 10))}` : ''}</span>
+          <span class="meta">${esc(String(v.campaign || ''))}${v.issuedAt ? ` · issued ${esc(String(v.issuedAt).slice(0, 10))}` : ''}${v.issuedByLogin ? ` by ${esc(v.issuedByLogin)}` : ''}${v.bound && !who ? ' · reserved for one GitHub account' : ''}${who ? ` · redeemed by ${esc(String(who))}` : ''}${v.expiresAt ? ` · expires ${esc(String(v.expiresAt).slice(0, 10))}` : ''}</span>
           <span class="sp"></span>
           ${state === 'issued' ? `<button class="lk" data-revoke="${code}">Revoke</button>` : ''}
         </div>
@@ -169,7 +169,7 @@ class GbtiCouponManager extends GbtiElement {
     return `
       <div class="inv-head">
         <h3>Personal invitations</h3>
-        <span class="hint">One link for one person. Whoever opens it first and signs in becomes a member, so send each link to one person only.</span>
+        <span class="hint">One link for one person. Whoever opens it first and signs in becomes a member, so send each link to one person only. Accepted articles make theirs on their own, under SUBMITTED.</span>
       </div>
       <div class="mint">
         <select data-f="campaign" aria-label="Campaign">${opts || '<option value="">No active campaign</option>'}</select>

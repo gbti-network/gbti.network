@@ -7266,6 +7266,167 @@ ${listStyleProseCss(".doc-blocks")}
     return Object.prototype.hasOwnProperty.call(LEGACY_TYPE_ALIASES, t) ? LEGACY_TYPE_ALIASES[t] : t;
   }
 
+  // membership/tiers.mjs
+  var TIER = Object.freeze({
+    none: "none",
+    // not paid, or paid for something we cannot identify (see tierForPrice)
+    member: "member",
+    // Network Member: $5 monthly / $50 annual
+    creator: "creator"
+    // Content Creator: $15 monthly / $150 annual
+  });
+  var TIER_LABEL = Object.freeze({
+    [TIER.none]: "",
+    // sow-323: renamed from "Network Member" on 2026-09-12, when the owner collapsed the two paid plans into one.
+    [TIER.member]: "Network Supporter",
+    // Kept, and still accurate: nothing sells or applies for this tier any more, but a superadmin grants it (it
+    // carries the Discord Creator badge; sow-458 retired the editorial review it used to waive), and staff resolve to it.
+    // It names an internal trust level now, not a plan, so it should not appear in copy a visitor reads.
+    [TIER.creator]: "Curator"
+  });
+  function tierLabel(tier) {
+    return TIER_LABEL[tier] ?? "";
+  }
+  var RANK = Object.freeze({ [TIER.none]: 0, [TIER.member]: 1, [TIER.creator]: 2 });
+
+  // membership/checkout-prices.mjs
+  var BILLING_PERIODS = Object.freeze(["monthly", "annual"]);
+  var PRICE_ENV = Object.freeze({
+    [TIER.member]: Object.freeze({ monthly: "STRIPE_PRICE_MEMBER_MONTHLY", annual: "STRIPE_PRICE_MEMBER_ANNUAL" }),
+    [TIER.creator]: Object.freeze({ monthly: "STRIPE_PRICE_CREATOR_MONTHLY", annual: "STRIPE_PRICE_CREATOR_ANNUAL" })
+  });
+
+  // membership/tier-gate.mjs
+  var PAID_GRANT_TIERS = Object.freeze([TIER.member, TIER.creator]);
+
+  // membership/coupons.mjs
+  function normalizeCouponCode(code) {
+    return String(code ?? "").trim().toUpperCase();
+  }
+
+  // membership/invites.mjs
+  var INVITE_STATE = Object.freeze({
+    issued: "issued",
+    redeemed: "redeemed",
+    revoked: "revoked",
+    expired: "expired",
+    claim_pending: "claim_pending",
+    // sow-427: a claim pull request is open for the prepared listing
+    claimed: "claimed",
+    // sow-427: the prepared listing was published under the claimant's name
+    unknown: "unknown"
+    // a malformed or missing record: never redeemable
+  });
+  var LANDER_BY_TIER = Object.freeze({
+    member: "/member-invite/",
+    creator: "/curator-invite/"
+  });
+  var LANDER_BY_CAMPAIGN = Object.freeze({
+    CODEABLEYEAR: "/codeable-invite/"
+  });
+  var DESTINATION_BY_CAMPAIGN = Object.freeze({
+    YOUTUBE2026: "/articles/100-wordpress-youtube-channels-to-subscribe-to-in-2026/"
+  });
+  function landerFor({ code, id, tier } = {}) {
+    const c = normalizeCouponCode(id || code);
+    return LANDER_BY_CAMPAIGN[c] || LANDER_BY_TIER[tier] || null;
+  }
+  function destinationFor({ code, id, tier } = {}) {
+    const c = normalizeCouponCode(id || code);
+    return DESTINATION_BY_CAMPAIGN[c] || landerFor({ code, id, tier });
+  }
+
+  // membership/item-id.mjs
+  var SLUG_MAX = 120;
+  var ITEM_ID_MAX = 128;
+  var SLUG_PATTERN = `[a-z0-9][a-z0-9-]{0,${SLUG_MAX - 1}}`;
+  var ITEM_ID_PATTERN = `[a-z0-9][a-z0-9-]{0,${ITEM_ID_MAX - 1}}`;
+  var TITLE_SLUG_MAX = 80;
+  function slugFromTitle(title, max = TITLE_SLUG_MAX) {
+    let s = String(title ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['`\u2018\u2019\u02bc]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (s.length > max) {
+      const head = s.slice(0, max + 1);
+      const at3 = head.lastIndexOf("-");
+      s = (at3 > 0 ? head.slice(0, at3) : s.slice(0, max)).replace(/-+$/, "");
+    }
+    return s;
+  }
+
+  // membership/prepared-listings-shared.mjs
+  var LISTING_ID_RE = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{16}$/;
+  function isListingId(id) {
+    return typeof id === "string" && LISTING_ID_RE.test(id);
+  }
+  var SLUG_RE = new RegExp(`^${SLUG_PATTERN}$`);
+  var PREPARABLE_TYPES = Object.freeze(["project", "prompt"]);
+  var MAX_MESSAGE = 1e3;
+  var MAX_RECIPIENT_NAME = 60;
+  var MAX_SUGGESTED_NOTE = 2e3;
+  var INVISIBLE_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
+  function sanitizeMessage(s) {
+    return plainText(s, MAX_MESSAGE);
+  }
+  function plainText(s, max) {
+    if (typeof s !== "string") return "";
+    return s.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "").replace(INVISIBLE_RE, "").replace(/[ ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max).trim();
+  }
+  function sanitizeSuggestedNote(s) {
+    return plainText(s, MAX_SUGGESTED_NOTE);
+  }
+  function validateSuggestedNote(raw) {
+    if (raw === void 0 || raw === null) return { ok: true, suggestedNote: "" };
+    if (typeof raw !== "string") return { ok: false, error: "invalid", message: "The suggested note must be plain text." };
+    if (plainText(raw, Infinity).length > MAX_SUGGESTED_NOTE) {
+      return { ok: false, error: "suggested_note_too_long", message: `The suggested note is longer than ${MAX_SUGGESTED_NOTE} characters. Shorten it and save again.` };
+    }
+    return { ok: true, suggestedNote: sanitizeSuggestedNote(raw) };
+  }
+  function sanitizeRecipientName(s) {
+    if (typeof s !== "string") return "";
+    return s.replace(/[\x00-\x1f\x7f]+/g, " ").replace(INVISIBLE_RE, "").replace(/\s+/g, " ").trim().slice(0, MAX_RECIPIENT_NAME).trim();
+  }
+  var LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+  function normalizeGithubLogin(s) {
+    if (typeof s !== "string") return null;
+    const v2 = s.trim().replace(/^@/, "");
+    return LOGIN_RE.test(v2) ? v2 : null;
+  }
+  function validateInvitationText({ recipientName, message } = {}) {
+    const name = sanitizeRecipientName(recipientName);
+    if (!name) return { ok: false, error: "recipient_required", message: "Enter the name the invitation should greet them by." };
+    const text2 = sanitizeMessage(message);
+    if (!text2) return { ok: false, error: "message_required", message: "Write the personal message the invitation shows them." };
+    return { ok: true, recipientName: name, message: text2 };
+  }
+  var PROJECT_IMAGE_FIELDS = Object.freeze(["icon", "iconLarge", "banner", "featuredImage"]);
+  var TYPE_IMAGE_FIELDS = Object.freeze({
+    project: PROJECT_IMAGE_FIELDS,
+    prompt: Object.freeze(["image"])
+  });
+  var LISTING_STATE = Object.freeze({
+    prepared: "prepared",
+    revoked: "revoked",
+    publishing: "publishing",
+    claimed: "claimed",
+    unknown: "unknown"
+  });
+  function claimLink(siteBase, code) {
+    const base = String(siteBase || "").replace(/\/+$/, "");
+    return `${base}/claim/?code=${encodeURIComponent(normalizeCouponCode(code))}`;
+  }
+  var TYPE_FOLDERS = Object.freeze({ project: "projects", prompt: "prompts" });
+  function listingPageUrl(siteBase, slug, type = "project") {
+    const folder2 = Object.hasOwn(TYPE_FOLDERS, String(type)) ? TYPE_FOLDERS[type] : null;
+    if (!folder2 || typeof slug !== "string" || !SLUG_RE.test(slug)) return null;
+    const base = String(siteBase || "").replace(/\/+$/, "");
+    return `${base}/${folder2}/${slug}/`;
+  }
+  function listingNoun(listing) {
+    const kind2 = listing?.kind ?? listing?.frontmatter?.kind;
+    if (listing?.type === "prompt") return kind2 === "skill" ? "skill" : "prompt";
+    return "project";
+  }
+
   // client-ui/src/workspace-core.mjs
   var WORKSPACE_TABS = /* @__PURE__ */ new Set(["overview", "post", "prompt", "project", "share", "profile", "prs", "saved", "subs", "earnings"]);
   function parseWorkspaceTab(hash) {
@@ -7306,7 +7467,7 @@ ${listStyleProseCss(".doc-blocks")}
     const m = /(?:^|&)prepare=([^&]*)(?:&|$)/.exec(h);
     if (!m) return null;
     if (m[1] === "1") {
-      if (parseWorkspaceNew(h) !== "project") return null;
+      if (!PREPARABLE_TYPES.includes(parseWorkspaceNew(h))) return null;
       const sub = SUBMISSION_ID_RE.exec(h);
       return sub ? { id: null, submission: sub[1] } : { id: null };
     }
@@ -8133,7 +8294,7 @@ ${listStyleProseCss(".doc-blocks")}
   define("gbti-comment-box", GbtiCommentBox);
 
   // client-ui/src/mod-actions-core.mjs
-  var RANK = { member: 0, moderator: 1, admin: 2, superadmin: 3 };
+  var RANK2 = { member: 0, moderator: 1, admin: 2, superadmin: 3 };
   var TYPE_DIR = { post: "posts", project: "projects", product: "projects", prompt: "prompts" };
   var SAFE = /^[A-Za-z0-9_-]+$/;
   function modPathFor({ type, author, slug, id } = {}) {
@@ -8365,8 +8526,8 @@ ${listStyleProseCss(".doc-blocks")}
       const EYE2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
       const TRASH2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
       const CHEV3 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-      const canMod = (RANK[this._role] ?? 0) >= RANK.moderator;
-      const canRemove = (RANK[this._role] ?? 0) >= RANK.admin;
+      const canMod = (RANK2[this._role] ?? 0) >= RANK2.moderator;
+      const canRemove = (RANK2[this._role] ?? 0) >= RANK2.admin;
       const hideNotes = this.hasAttribute("data-gbti-hide-author-notes");
       const visible = hideNotes ? rows.filter(({ c }) => !c.authorNote) : rows;
       const ordered = [...visible.filter(({ c }) => c.authorNote), ...visible.filter(({ c }) => !c.authorNote)];
@@ -8964,14 +9125,14 @@ ${listStyleProseCss(".doc-blocks")}
       else if (d.state === "unknown") face = `${WARN}<span class="tv mono">${esc2(d.leaf)}</span>`;
       else face = `<span class="tv">${d.crumbs.length ? `<span class="crumb">${esc2(d.crumbs.join(PATH_SEP) + PATH_SEP)}</span>` : ""}<span class="leaf">${esc2(d.leaf)}</span></span>`;
       const said = d.state === "known" ? `: ${[...d.crumbs, d.leaf].join(", ")}` : "";
-      const count2 = this._vocab?.topics?.length;
+      const count3 = this._vocab?.topics?.length;
       this.set(this.css(CSS6) + `
       <button class="trig${bad ? " bad" : ""}" type="button" aria-haspopup="listbox" aria-expanded="${this._open}"
         aria-label="${esc2((this.getAttribute("aria-label") || "Category") + said)}"${this.hasAttribute("required") ? ' aria-required="true"' : ""}>${face}${CARET}</button>
       ${d.state === "unknown" && !this._open ? '<p class="note">Not in the category list, so publishing would stop here. Choose a category to replace it.</p>' : ""}
       ${this._open ? `<div class="pop">
         <div class="sw">${SEARCH}<input class="srch" type="search" role="combobox" aria-expanded="true" aria-controls="cp-list" aria-autocomplete="list"
-          aria-label="Search categories" placeholder="${this.kind === "tree" ? "Search categories" : `Search ${count2 ? `${count2} ` : ""}topics`}" autocomplete="off" spellcheck="false"></div>
+          aria-label="Search categories" placeholder="${this.kind === "tree" ? "Search categories" : `Search ${count3 ? `${count3} ` : ""}topics`}" autocomplete="off" spellcheck="false"></div>
         <div class="list" id="cp-list" role="listbox" aria-label="Categories"></div>
         <div class="keys" aria-hidden="true"><span>↑ ↓ move</span><span>Enter choose</span><span>Esc close</span></div>
       </div>` : ""}`);
@@ -9420,160 +9581,6 @@ ${listStyleProseCss(".doc-blocks")}
   // client-ui/src/elements/gbti-content-editor.mjs
   init_member_avatars();
 
-  // membership/tiers.mjs
-  var TIER = Object.freeze({
-    none: "none",
-    // not paid, or paid for something we cannot identify (see tierForPrice)
-    member: "member",
-    // Network Member: $5 monthly / $50 annual
-    creator: "creator"
-    // Content Creator: $15 monthly / $150 annual
-  });
-  var TIER_LABEL = Object.freeze({
-    [TIER.none]: "",
-    // sow-323: renamed from "Network Member" on 2026-09-12, when the owner collapsed the two paid plans into one.
-    [TIER.member]: "Network Supporter",
-    // Kept, and still accurate: nothing sells or applies for this tier any more, but a superadmin grants it (it
-    // carries the Discord Creator badge; sow-458 retired the editorial review it used to waive), and staff resolve to it.
-    // It names an internal trust level now, not a plan, so it should not appear in copy a visitor reads.
-    [TIER.creator]: "Curator"
-  });
-  function tierLabel(tier) {
-    return TIER_LABEL[tier] ?? "";
-  }
-  var RANK2 = Object.freeze({ [TIER.none]: 0, [TIER.member]: 1, [TIER.creator]: 2 });
-
-  // membership/checkout-prices.mjs
-  var BILLING_PERIODS = Object.freeze(["monthly", "annual"]);
-  var PRICE_ENV = Object.freeze({
-    [TIER.member]: Object.freeze({ monthly: "STRIPE_PRICE_MEMBER_MONTHLY", annual: "STRIPE_PRICE_MEMBER_ANNUAL" }),
-    [TIER.creator]: Object.freeze({ monthly: "STRIPE_PRICE_CREATOR_MONTHLY", annual: "STRIPE_PRICE_CREATOR_ANNUAL" })
-  });
-
-  // membership/tier-gate.mjs
-  var PAID_GRANT_TIERS = Object.freeze([TIER.member, TIER.creator]);
-
-  // membership/coupons.mjs
-  function normalizeCouponCode(code) {
-    return String(code ?? "").trim().toUpperCase();
-  }
-
-  // membership/invites.mjs
-  var INVITE_STATE = Object.freeze({
-    issued: "issued",
-    redeemed: "redeemed",
-    revoked: "revoked",
-    expired: "expired",
-    claim_pending: "claim_pending",
-    // sow-427: a claim pull request is open for the prepared listing
-    claimed: "claimed",
-    // sow-427: the prepared listing was published under the claimant's name
-    unknown: "unknown"
-    // a malformed or missing record: never redeemable
-  });
-  var LANDER_BY_TIER = Object.freeze({
-    member: "/member-invite/",
-    creator: "/curator-invite/"
-  });
-  var LANDER_BY_CAMPAIGN = Object.freeze({
-    CODEABLEYEAR: "/codeable-invite/"
-  });
-  var DESTINATION_BY_CAMPAIGN = Object.freeze({
-    YOUTUBE2026: "/articles/100-wordpress-youtube-channels-to-subscribe-to-in-2026/"
-  });
-  function landerFor({ code, id, tier } = {}) {
-    const c = normalizeCouponCode(id || code);
-    return LANDER_BY_CAMPAIGN[c] || LANDER_BY_TIER[tier] || null;
-  }
-  function destinationFor({ code, id, tier } = {}) {
-    const c = normalizeCouponCode(id || code);
-    return DESTINATION_BY_CAMPAIGN[c] || landerFor({ code, id, tier });
-  }
-
-  // membership/item-id.mjs
-  var SLUG_MAX = 120;
-  var ITEM_ID_MAX = 128;
-  var SLUG_PATTERN = `[a-z0-9][a-z0-9-]{0,${SLUG_MAX - 1}}`;
-  var ITEM_ID_PATTERN = `[a-z0-9][a-z0-9-]{0,${ITEM_ID_MAX - 1}}`;
-  var TITLE_SLUG_MAX = 80;
-  function slugFromTitle(title, max = TITLE_SLUG_MAX) {
-    let s = String(title ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['`\u2018\u2019\u02bc]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    if (s.length > max) {
-      const head = s.slice(0, max + 1);
-      const at3 = head.lastIndexOf("-");
-      s = (at3 > 0 ? head.slice(0, at3) : s.slice(0, max)).replace(/-+$/, "");
-    }
-    return s;
-  }
-
-  // membership/prepared-listings-shared.mjs
-  var LISTING_ID_RE = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{16}$/;
-  function isListingId(id) {
-    return typeof id === "string" && LISTING_ID_RE.test(id);
-  }
-  var SLUG_RE = new RegExp(`^${SLUG_PATTERN}$`);
-  var PREPARABLE_TYPES = Object.freeze(["project", "prompt"]);
-  var MAX_MESSAGE = 1e3;
-  var MAX_RECIPIENT_NAME = 60;
-  var MAX_SUGGESTED_NOTE = 2e3;
-  var INVISIBLE_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
-  function sanitizeMessage(s) {
-    return plainText(s, MAX_MESSAGE);
-  }
-  function plainText(s, max) {
-    if (typeof s !== "string") return "";
-    return s.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "").replace(INVISIBLE_RE, "").replace(/[ ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max).trim();
-  }
-  function sanitizeSuggestedNote(s) {
-    return plainText(s, MAX_SUGGESTED_NOTE);
-  }
-  function validateSuggestedNote(raw) {
-    if (raw === void 0 || raw === null) return { ok: true, suggestedNote: "" };
-    if (typeof raw !== "string") return { ok: false, error: "invalid", message: "The suggested note must be plain text." };
-    if (plainText(raw, Infinity).length > MAX_SUGGESTED_NOTE) {
-      return { ok: false, error: "suggested_note_too_long", message: `The suggested note is longer than ${MAX_SUGGESTED_NOTE} characters. Shorten it and save again.` };
-    }
-    return { ok: true, suggestedNote: sanitizeSuggestedNote(raw) };
-  }
-  function sanitizeRecipientName(s) {
-    if (typeof s !== "string") return "";
-    return s.replace(/[\x00-\x1f\x7f]+/g, " ").replace(INVISIBLE_RE, "").replace(/\s+/g, " ").trim().slice(0, MAX_RECIPIENT_NAME).trim();
-  }
-  var LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
-  function normalizeGithubLogin(s) {
-    if (typeof s !== "string") return null;
-    const v2 = s.trim().replace(/^@/, "");
-    return LOGIN_RE.test(v2) ? v2 : null;
-  }
-  function validateInvitationText({ recipientName, message } = {}) {
-    const name = sanitizeRecipientName(recipientName);
-    if (!name) return { ok: false, error: "recipient_required", message: "Enter the name the invitation should greet them by." };
-    const text2 = sanitizeMessage(message);
-    if (!text2) return { ok: false, error: "message_required", message: "Write the personal message the invitation shows them." };
-    return { ok: true, recipientName: name, message: text2 };
-  }
-  var PROJECT_IMAGE_FIELDS = Object.freeze(["icon", "iconLarge", "banner", "featuredImage"]);
-  var TYPE_IMAGE_FIELDS = Object.freeze({
-    project: PROJECT_IMAGE_FIELDS,
-    prompt: Object.freeze(["image"])
-  });
-  var LISTING_STATE = Object.freeze({
-    prepared: "prepared",
-    revoked: "revoked",
-    publishing: "publishing",
-    claimed: "claimed",
-    unknown: "unknown"
-  });
-  function claimLink(siteBase, code) {
-    const base = String(siteBase || "").replace(/\/+$/, "");
-    return `${base}/claim/?code=${encodeURIComponent(normalizeCouponCode(code))}`;
-  }
-  function projectUrl(siteBase, slug) {
-    if (typeof slug !== "string" || !SLUG_RE.test(slug)) return null;
-    const base = String(siteBase || "").replace(/\/+$/, "");
-    return `${base}/projects/${slug}/`;
-  }
-
   // client-ui/src/prepared-editor.mjs
   var esc10 = (v2) => String(v2 ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   var PREP_KEYS = ["id", "recipientName", "message", "suggestedNote", "githubLogin", "campaign", "code", "link", "state", "inviteState", "submissionId"];
@@ -9588,11 +9595,11 @@ ${listStyleProseCss(".doc-blocks")}
     return out;
   }
   function canOfferPrepare({ role, type, itemPath, prepared, client } = {}) {
-    return role === "superadmin" && type === "project" && !itemPath && !isListingId(prepared?.id) && typeof client?.preparedSave === "function";
+    return role === "superadmin" && PREPARABLE_TYPES.includes(type) && !itemPath && !isListingId(prepared?.id) && typeof client?.preparedSave === "function";
   }
   function preparedEditRefusal(listing) {
     const st2 = listing?.state;
-    if (st2 === "claimed") return "This listing was claimed, so its project now lives in the member folder and is edited there.";
+    if (st2 === "claimed") return "This listing was claimed, so its page now lives in the member folder and is edited there.";
     if (st2 === "publishing") return "A claim for this listing is being published, so it cannot be edited until that pull request merges or closes.";
     if (st2 !== "prepared" && st2 !== "revoked") return "That prepared listing could not be read.";
     return null;
@@ -9602,11 +9609,13 @@ ${listStyleProseCss(".doc-blocks")}
     if (!l || !isListingId(l.id)) throw new Error("That prepared listing could not be read.");
     const refusal = preparedEditRefusal(l);
     if (refusal) throw new Error(refusal);
-    if (!l.frontmatter || typeof l.frontmatter !== "object") throw new Error("That prepared listing has no project to edit.");
+    if (!l.frontmatter || typeof l.frontmatter !== "object") throw new Error("That prepared listing has no page to edit.");
     return {
-      type: "project",
+      type: PREPARABLE_TYPES.includes(l.type) ? l.type : "project",
       frontmatter: { ...l.frontmatter },
       body: typeof l.body === "string" ? l.body : "",
+      ...typeof l.skillFile === "string" ? { skillFile: l.skillFile } : {},
+      // a skill's SKILL.md opens in its own field
       path: "",
       prepared: preparedFromLoad({
         id: l.id,
@@ -9647,13 +9656,15 @@ ${listStyleProseCss(".doc-blocks")}
     try {
       if (typeof ws.client?.submissionGet !== "function") throw new Error("Submissions open in the website WorkBench.");
       const res = await ws.client.submissionGet(id);
+      if (res?.submission?.kind === "article") throw new Error("An article has no page to prepare. Accept it from Admin, Submissions.");
       if (!res?.draft?.frontmatter) throw new Error("That submission could not be read.");
       if (res.submission?.page && isListingId(res.submission.listingId)) return openPreparedInto(ws, res.submission.listingId);
       ws._editing = {
-        type: "project",
+        type: PREPARABLE_TYPES.includes(res.draft.type) ? res.draft.type : "project",
         frontmatter: { ...res.draft.frontmatter },
         body: String(res.draft.body || ""),
         path: "",
+        ...typeof res.draft.skillFile === "string" ? { skillFile: res.draft.skillFile } : {},
         prepared: { ...preparedFromLoad(res.draft.prepared || {}), submissionId: id }
       };
     } catch (err) {
@@ -9672,6 +9683,7 @@ ${listStyleProseCss(".doc-blocks")}
     if (detail?.frontmatter && typeof detail.frontmatter === "object") {
       e.frontmatter = { ...detail.frontmatter };
       e.body = typeof detail.body === "string" ? detail.body : e.body;
+      if (typeof detail.skillFile === "string") e.skillFile = detail.skillFile;
     }
     if (isListingId(detail?.prepared?.id)) ws._writeHash?.(`#prepare=${detail.prepared.id}`);
   }
@@ -9741,7 +9753,7 @@ ${listStyleProseCss(".doc-blocks")}
        <p class="pnote">The campaign is fixed while this invitation is out. To change it, revoke the invitation and send it again with another campaign.</p>` : camps.length ? `<select id="prep-camp" data-prep="campaign">${camps.map((c) => opt(c, c.code === chosen)).join("")}</select>
          <p class="pnote">Where this person came from, for your own records. They are not shown it.</p>` : `<select id="prep-camp" data-prep="campaign"><option value="">No active campaign</option></select>
          <p class="pnote warn">Activate a campaign in Admin, Campaigns first. An invitation is recorded under one.</p>`;
-    const status = !saved ? '<p class="pnote">Nothing is sent. Save listing stores this project privately and gives you an invitation link to send yourself.</p>' : revoked ? '<p class="pnote warn">This invitation is revoked, so its link no longer works. Edits still save; Send again in the invite manager gives it a new link.</p>' : "";
+    const status = !saved ? '<p class="pnote">Nothing is sent. Save listing stores this page privately and gives you an invitation link to send yourself.</p>' : revoked ? '<p class="pnote warn">This invitation is revoked, so its link no longer works. Edits still save; Send again in the invite manager gives it a new link.</p>' : "";
     const link = saved && !revoked && s.link ? `<div class="plink"><label for="prep-link">Invitation link</label><input id="prep-link" class="plinkval" readonly value="${esc10(s.link)}" />
         <div class="pbtns"><button type="button" class="prepbtn" data-prep-copy>Copy link</button><button type="button" class="prepbtn" data-prep-open>Open</button></div>
         <p class="pnote">Send it yourself; nothing is emailed. Opening it while signed in as you shows the page without a Publish button.</p></div>` : "";
@@ -9787,6 +9799,7 @@ ${listStyleProseCss(".doc-blocks")}
     const input = gathered?.input && typeof gathered.input === "object" ? { ...gathered.input } : {};
     for (const k of NEVER_IN_PROJECT) delete input[k];
     const slug = String(input.slug ?? "").trim();
+    const type = PREPARABLE_TYPES.includes(gathered?.type) ? gathered.type : "project";
     const creating = !isListingId(p.id);
     const login = String(p.githubLogin ?? "").trim();
     const note = String(p.suggestedNote ?? "");
@@ -9797,8 +9810,8 @@ ${listStyleProseCss(".doc-blocks")}
       message: String(p.message ?? ""),
       ...creating ? note.trim() ? { suggestedNote: note } : {} : { suggestedNote: note },
       ...creating ? login ? { githubLogin: login } : {} : { githubLogin: login },
-      draft: { type: "project", slug, frontmatter: input, body: String(gathered?.body ?? "") },
-      stagedItem: `project:${slug}`,
+      draft: { type, slug, frontmatter: input, body: String(gathered?.body ?? ""), ...type === "prompt" && typeof gathered?.skillFile === "string" ? { skillFile: gathered.skillFile } : {} },
+      stagedItem: `${type}:${slug}`,
       ...p.submissionId ? { submissionId: p.submissionId } : {}
       // sow-510: the submission this page is for
     };
@@ -9846,7 +9859,7 @@ ${listStyleProseCss(".doc-blocks")}
     }
     const payload = buildPreparedPayload({ prepared: p, gathered });
     if (!payload.draft.slug) {
-      editor.out("Give the project a permalink before saving it.", "danger");
+      editor.out(`Give the ${listingNoun(payload.draft)} a permalink before saving it.`, "danger");
       return null;
     }
     const restore = editor._btnBusy?.("#prepsave", "Saving…") || (() => {
@@ -9860,7 +9873,7 @@ ${listStyleProseCss(".doc-blocks")}
       else if (res?.submission) editor.out('<span class="tag ok">saved</span> The page is saved and the submission is accepted. Send the invitation from <a href="/admin/#tab=submissions">Admin, Submissions</a>.');
       else editor.out(`<span class="tag ok">saved</span> ${esc10(res?.created ? "Saved privately with its invitation. Copy the link from the Prepared for card and send it yourself." : "Saved. The invitation link has not changed.")}`);
       refreshPreparedCard(editor);
-      editor.emit?.("gbti-prepared-change", { prepared: { ...p }, frontmatter: payload.draft.frontmatter, body: payload.draft.body });
+      editor.emit?.("gbti-prepared-change", { prepared: { ...p }, frontmatter: payload.draft.frontmatter, body: payload.draft.body, ...payload.draft.skillFile === void 0 ? {} : { skillFile: payload.draft.skillFile } });
       return res;
     } catch (err) {
       editor._setChip?.("");
@@ -9877,7 +9890,7 @@ ${listStyleProseCss(".doc-blocks")}
       editor._prepared = editor._prepared || editor._prepStash || blankPrepared();
       editor._prepStash = null;
       readPreparedInputs(editor);
-      editor.out?.("Prepared mode: Save listing stores the project privately with an invitation. Publish and the author note are hidden, because the person you invite publishes their own note when they claim it, starting from your suggested note if you leave one.");
+      editor.out?.("Prepared mode: Save listing stores the page privately with an invitation. Publish and the author note are hidden, because the person you invite publishes their own note when they claim it, starting from your suggested note if you leave one.");
     } else {
       if (isListingId(editor._prepared?.id)) return;
       editor._prepStash = editor._prepared;
@@ -13607,9 +13620,9 @@ ${listStyleProseCss(".doc-blocks")}
       }
       return target;
     }
-    function repeat(string, count2) {
+    function repeat(string, count3) {
       let result = "";
-      for (let cycle = 0; cycle < count2; cycle += 1) result += string;
+      for (let cycle = 0; cycle < count3; cycle += 1) result += string;
       return result;
     }
     function isNegativeZero(number) {
@@ -14682,9 +14695,9 @@ ${listStyleProseCss(".doc-blocks")}
       }
       return false;
     }
-    function writeFoldedLines(state, count2) {
-      if (count2 === 1) state.result += " ";
-      else if (count2 > 1) state.result += common.repeat("\n", count2 - 1);
+    function writeFoldedLines(state, count3) {
+      if (count3 === 1) state.result += " ";
+      else if (count3 > 1) state.result += common.repeat("\n", count3 - 1);
     }
     function readPlainScalar(state, nodeIndent, withinFlowCollection) {
       let captureStart;
@@ -18415,7 +18428,7 @@ ${listStyleProseCss(".doc-blocks")}
         <div class="crow">
           <span class="code">${code}</span>
           <span class="st ${esc2(state)}">${esc2(state)}</span>
-          <span class="meta">${esc2(String(v2.campaign || ""))}${v2.issuedAt ? ` · issued ${esc2(String(v2.issuedAt).slice(0, 10))}` : ""}${v2.issuedByLogin ? ` by ${esc2(v2.issuedByLogin)}` : ""}${who ? ` · redeemed by ${esc2(String(who))}` : ""}${v2.expiresAt ? ` · expires ${esc2(String(v2.expiresAt).slice(0, 10))}` : ""}</span>
+          <span class="meta">${esc2(String(v2.campaign || ""))}${v2.issuedAt ? ` · issued ${esc2(String(v2.issuedAt).slice(0, 10))}` : ""}${v2.issuedByLogin ? ` by ${esc2(v2.issuedByLogin)}` : ""}${v2.bound && !who ? " · reserved for one GitHub account" : ""}${who ? ` · redeemed by ${esc2(String(who))}` : ""}${v2.expiresAt ? ` · expires ${esc2(String(v2.expiresAt).slice(0, 10))}` : ""}</span>
           <span class="sp"></span>
           ${state === "issued" ? `<button class="lk" data-revoke="${code}">Revoke</button>` : ""}
         </div>
@@ -18429,7 +18442,7 @@ ${listStyleProseCss(".doc-blocks")}
       return `
       <div class="inv-head">
         <h3>Personal invitations</h3>
-        <span class="hint">One link for one person. Whoever opens it first and signs in becomes a member, so send each link to one person only.</span>
+        <span class="hint">One link for one person. Whoever opens it first and signs in becomes a member, so send each link to one person only. Accepted articles make theirs on their own, under SUBMITTED.</span>
       </div>
       <div class="mint">
         <select data-f="campaign" aria-label="Campaign">${opts || '<option value="">No active campaign</option>'}</select>
@@ -18497,24 +18510,52 @@ ${listStyleProseCss(".doc-blocks")}
     message: 2e3
   });
 
-  // membership/project-submission.mjs
-  var DECIDED_TTL_SECONDS = 180 * 24 * 60 * 60;
-  var SUBMISSION_STATE = Object.freeze({ received: "received", accepted: "accepted", declined: "declined" });
+  // membership/submission-kinds.mjs
+  var SUBMISSION_KINDS = Object.freeze(["project", "prompt", "skill", "article"]);
+  function kindOf(v2) {
+    if (v2 === void 0 || v2 === null || v2 === "") return "project";
+    return SUBMISSION_KINDS.includes(v2) ? v2 : "";
+  }
+  var KIND_WORDS = Object.freeze({
+    project: Object.freeze({ label: "Project", noun: "project", sent: "project", maker: "I made or maintain this project.", confirm: "Please confirm that you made or maintain this project." }),
+    prompt: Object.freeze({ label: "Prompt", noun: "prompt", sent: "prompt", maker: "I wrote this prompt.", confirm: "Please confirm that you wrote this prompt." }),
+    skill: Object.freeze({ label: "Skill", noun: "skill", sent: "skill", maker: "I made or maintain this skill.", confirm: "Please confirm that you made or maintain this skill." }),
+    article: Object.freeze({ label: "Article", noun: "article", sent: "summary", maker: "I wrote this article, or I am writing it.", confirm: "Please confirm that you wrote this article, or are writing it." })
+  });
+  var KIND_TOOLS = Object.freeze({
+    prompt: Object.freeze(["Claude", "ChatGPT", "Gemini", "Claude Code", "Codex", "Cursor", "GitHub Copilot", "Any LLM"]),
+    skill: Object.freeze(["Claude Code", "Codex", "Cursor", "Gemini", "GitHub Copilot", "OpenClaw"])
+  });
   var SUBMISSION_LIMITS = Object.freeze({
     url: 300,
     name: 100,
+    title: 150,
     description: 300,
     image: 600,
     why: 1e3,
     person: 100,
     email: 254,
     github: 39,
-    note: 1e3
+    note: 1e3,
+    text: 2e4,
+    skillFile: 6e4,
+    skillPath: 300,
+    summary: 1e3,
+    intent: 1e3
+  });
+  var count = (n) => n.toLocaleString("en-US");
+  var SKILL_LINK_SAYS = Object.freeze({
+    none: "We could not find a SKILL.md file there. Link to the folder that holds it, or paste the file below.",
+    failed: "We could not reach GitHub just now. Try again in a moment, or paste the file below.",
+    too_large: `The SKILL.md file there is longer than ${count(SUBMISSION_LIMITS.skillFile)} characters, which is more than a page here can hold.`,
+    choose: "There is more than one skill there. Please choose the one you are sending."
   });
   var MAKER_STATUS = /* @__PURE__ */ new Set(["owner", "fork", "contributor", "none", "unchecked"]);
   var normalizeMakerCheck = (v2) => MAKER_STATUS.has(v2?.status) ? { status: v2.status, ...v2.why ? { why: String(v2.why) } : {} } : { status: "unchecked", why: "failed" };
   function makerCheckText(rec) {
     const who = rec?.github || "The account";
+    const kind2 = kindOf(rec?.kind);
+    const did = kind2 === "prompt" || kind2 === "article" ? "wrote" : "made";
     const c = normalizeMakerCheck(rec?.makerCheck);
     switch (c.status) {
       case "owner":
@@ -18524,22 +18565,79 @@ ${listStyleProseCss(".doc-blocks")}
       case "fork":
         return { warn: true, text: `${who} owns the linked repository, but it is a fork of another one. Check who made the original.` };
       case "none":
-        return { warn: true, text: `${who} does not own the linked repository and has no commits in it. Check who made it before accepting.` };
+        return { warn: true, text: `${who} does not own the linked repository and has no commits in it. Check who ${did} it before accepting.` };
       default:
-        return {
-          warn: false,
-          text: `Who made it was not checked: ${{
-            not_a_repository: "the link is not a GitHub repository.",
-            no_account: "no GitHub account was given.",
-            no_repository: "GitHub has no public repository at the link."
-          }[c.why] || "GitHub did not answer."}`
-        };
     }
+    const start = `Who ${did} it was not checked`;
+    if (c.why === "not_a_repository") {
+      if (kind2 === "prompt") return { warn: false, text: `${start}: a prompt has no repository to look at.` };
+      if (kind2 === "article") return { warn: false, text: rec?.url ? `${start}. Open the original and look at its byline.` : `${start}: it is not published anywhere yet.` };
+      if (!rec?.url) return { warn: false, text: `${start}: no link was given.` };
+    }
+    return {
+      warn: false,
+      text: `${start}: ${{
+        not_a_repository: "the link is not a GitHub repository.",
+        no_account: "no GitHub account was given.",
+        no_repository: "GitHub has no public repository at the link."
+      }[c.why] || "GitHub did not answer."}`
+    };
+  }
+
+  // membership/skill-install.mjs
+  var str = (v2) => typeof v2 === "string" ? v2.trim() : "";
+  var SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+  var isProjectFolder = (v2) => /^[^~/\s][^\s]*$/.test(str(v2)) && str(v2).includes("{name}");
+  function skillNameFrom(skillMd) {
+    const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(skillMd ?? ""));
+    if (!m) return "";
+    const line = m[1].split(/\r?\n/).find((l) => /^name:\s*/.test(l));
+    const name = line ? line.replace(/^name:\s*/, "").replace(/^['"]|['"]$/g, "").trim() : "";
+    return SKILL_NAME_RE.test(name) ? name : "";
+  }
+  var fillName = (text2, name) => String(text2 ?? "").split("{name}").join(name);
+  function codeRuns(text2) {
+    const out = [];
+    const parts = String(text2 ?? "").split("`");
+    parts.forEach((p, i) => {
+      if (p) out.push({ code: i % 2 === 1, text: p });
+    });
+    return out;
+  }
+  function installTabsFromTools({ tools, targets, name }) {
+    const byLabel = new Map((Array.isArray(tools) ? tools : []).filter((t) => t && str(t.key) && str(t.label) && str(t.folder) && str(t.run)).map((t) => [str(t.label), t]));
+    const tabs = [];
+    const without = [];
+    const okName = SKILL_NAME_RE.test(String(name ?? "")) ? name : "";
+    for (const label of Array.isArray(targets) ? targets : []) {
+      const e = byLabel.get(label);
+      if (!e || !okName) {
+        without.push(label);
+        continue;
+      }
+      const folder2 = fillName(str(e.folder), okName);
+      tabs.push({
+        key: str(e.key),
+        label,
+        folder: folder2,
+        mkdir: `mkdir -p ${folder2}`,
+        run: codeRuns(fillName(str(e.run), okName)),
+        // sow-449: the This project folder, when the tool has one on file
+        ...isProjectFolder(e.local) ? { localFolder: fillName(str(e.local), okName), localMkdir: `mkdir -p ${fillName(str(e.local), okName)}` } : {}
+      });
+    }
+    return { tabs, without };
   }
 
   // client-ui/src/submissions-core.mjs
   var isId = (id) => /^[0-9a-f]{24}$/.test(String(id || ""));
-  var acceptHref = (row) => isId(row?.id) ? `/workbench/#new=project&prepare=1&submission=${row.id}` : null;
+  var rowKind = (row) => kindOf(row?.kind);
+  var kindLabel = (row) => KIND_WORDS[rowKind(row)]?.label || "Unknown";
+  function acceptHref(row) {
+    const kind2 = rowKind(row);
+    if (!isId(row?.id) || !kind2 || kind2 === "article") return null;
+    return `/workbench/#new=${kind2 === "project" ? "project" : "prompt"}&prepare=1&submission=${row.id}`;
+  }
   var pageHref = (row) => isListingId(row?.listingId) ? `/workbench/#prepare=${row.listingId}` : null;
   function submissionsLoadPlan({ status = null, loadedFor = null, client = null } = {}) {
     const available = typeof client?.submissionList === "function";
@@ -18548,6 +18646,10 @@ ${listStyleProseCss(".doc-blocks")}
     return { available, reset, load: (reset ? "idle" : status || "idle") === "idle" };
   }
   function reservedText(row) {
+    if (rowKind(row) === "article") {
+      if (row?.invitedAt) return null;
+      return { warn: false, text: row?.github ? `The invitation will be reserved for ${row.github}.` : "They gave no GitHub account, so the invitation opens for whoever uses it first." };
+    }
     if (!row?.page) return null;
     const tied = row.page.boundLogin || "";
     const typed = row.github || "";
@@ -18572,6 +18674,27 @@ ${listStyleProseCss(".doc-blocks")}
     if (older) parts.push("only the newest are shown");
     return parts.join(" · ");
   }
+  function toolsText(row) {
+    const tools = Array.isArray(row?.tools) ? row.tools.filter((t) => typeof t === "string" && t) : [];
+    return tools.length ? `${rowKind(row) === "skill" ? "Made for" : "Works with"} ${tools.join(", ")}` : "";
+  }
+  function skillNotes(row) {
+    if (rowKind(row) !== "skill") return [];
+    const out = [];
+    if (!skillNameFrom(row.skillFile)) out.push({ warn: true, text: "Its SKILL.md has no usable name: line, so you will need to add one in the editor." });
+    const n = Number(row.skillExtras) || 0;
+    if (n > 0) out.push({ warn: false, text: `Its folder has ${n} other ${n === 1 ? "file" : "files"}, which a page here does not hold. The page links to the repository for them.` });
+    return out;
+  }
+  var firstName = (row) => String(row?.person || "").trim().split(/\s+/)[0] || "The author";
+  function articleProgress(row, day4 = (v2) => String(v2 || "").slice(0, 10)) {
+    if (rowKind(row) !== "article" || !row?.invitedAt) return null;
+    const lead = `Invited ${day4(row.invitedAt)}.`;
+    const who = firstName(row);
+    if (row.memberAlready) return { lead, rest: `${who} is a member already. The draft we started is in their WorkBench.` };
+    if (row.joinedAt) return { lead, rest: `${who} joined on ${day4(row.joinedAt)}. The draft we started is in their WorkBench.` };
+    return { lead, rest: `${who} has the invitation and publishes the article from their own AI tools.` };
+  }
   function safeHref2(url) {
     try {
       const u = new URL(String(url || ""));
@@ -18590,12 +18713,25 @@ ${listStyleProseCss(".doc-blocks")}
   .sb-msg.warn { color:var(--danger); }
   .sb-lane { margin:0 0 24px; }
   .sb-lane-h { margin:0 0 10px; font-family:var(--font-body); font-size:12.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
-  .sb-list { display:flex; flex-direction:column; gap:10px; }
-  .sb-card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; min-width:0; }
+  .sb-list { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap:16px; align-items:start; }
+  .sb-card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; min-width:0; }
   .sb-card.busy { opacity:.55; pointer-events:none; }
-  .sb-title { font-weight:600; font-size:15px; color:var(--fg); overflow-wrap:anywhere; }
+  .sb-top { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 8px; }
+  .sb-kind { font-family:var(--font-mono, ui-monospace, monospace); font-size:11.5px; font-weight:700; line-height:1; letter-spacing:.06em; text-transform:uppercase; color:#fff; background:#45424d; border-radius:4px; padding:6px 8px; }
+  .sb-kind.prompt { background:#0f6f40; }
+  .sb-kind.skill { background:#6b4fb0; }
+  .sb-kind.article { background:#8a4b12; }
+  .sb-title { font-weight:600; font-size:17px; line-height:1.35; color:var(--fg); overflow-wrap:anywhere; min-width:0; }
   .sb-url { font-size:13px; color:var(--accent); overflow-wrap:anywhere; }
   .sb-p { margin:6px 0 0; font-size:14px; line-height:1.5; color:var(--fg); overflow-wrap:anywhere; white-space:pre-line; }
+  .sb-part { margin:12px 0 0; }
+  .sb-part-h { margin:0; font-family:var(--font-body); font-size:13px; font-weight:600; line-height:1.5; color:var(--muted); letter-spacing:normal; text-transform:none; }
+  .sb-part .sb-p { margin:2px 0 0; }
+  .sb-src { margin:12px 0 0; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .sb-src-h { margin:0; padding:9px 14px; font-size:13px; font-weight:600; color:var(--muted); background:var(--hover); border-bottom:1px solid var(--line); }
+  .sb-src pre { margin:0; padding:14px; max-height:460px; overflow:auto; font-family:var(--font-mono, ui-monospace, monospace); font-size:12.5px; line-height:1.6; color:var(--fg); background:var(--panel); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .sb-src pre:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .sb-done { margin:14px 0 0; padding:12px 14px; border-radius:6px; background:var(--accent-tint, var(--hover)); color:var(--fg); font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
   .sb-meta { margin:8px 0 0; font-size:12.5px; color:var(--fg-mute); overflow-wrap:anywhere; }
   .sb-meta.warn { color:var(--danger); font-weight:600; }
   .sb-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
@@ -18641,6 +18777,7 @@ ${listStyleProseCss(".doc-blocks")}
         this._status = "idle";
         this._rows = null;
         this._declineId = null;
+        this._openId = null;
       }
       if (plan.load) this.load();
       const msg = this._msg ? `<p class="sb-msg${this._msgWarn ? " warn" : ""}" role="status">${esc2(this._msg)}</p>` : "";
@@ -18660,27 +18797,52 @@ ${listStyleProseCss(".doc-blocks")}
       this.set(this.css(CSS17) + `<p class="sb-sum">${esc2(submissionSummary(lanes, this._unreadable, this._older))}</p>${msg}` + lane("waiting", "Waiting for an answer", "New submissions land here.") + lane("ready", "Page prepared, not invited yet", "") + lane("answered", "Answered", ""));
       this._wire();
     }
+    /** What they sent, which is a different set of things for each kind. Every value is escaped here. */
+    _sent(r, kind2) {
+      const link = safeHref2(r.url);
+      const anchor = link ? `<a class="sb-url" href="${esc2(link)}" target="_blank" rel="noopener nofollow noreferrer">${esc2(link)}</a>` : "";
+      const part = (title, html) => `<div class="sb-part"><h4 class="sb-part-h">${esc2(title)}</h4>${html}</div>`;
+      if (kind2 === "article") {
+        return part("Original address", anchor || `<p class="sb-p">${esc2(r.url || "Not published yet")}</p>`) + part("Summary", `<p class="sb-p">${esc2(r.summary)}</p>`) + part("What it is for", `<p class="sb-p">${esc2(r.intent)}</p>`);
+      }
+      const file = (title, text2) => `<div class="sb-src"><p class="sb-src-h">${esc2(title)}</p><pre tabindex="0" aria-label="${esc2(title)}">${esc2(text2)}</pre></div>`;
+      return (anchor || (r.url ? `<span class="sb-meta">${esc2(r.url)}</span>` : "")) + `<p class="sb-p">${esc2(r.description)}</p>${r.why ? `<p class="sb-p">${esc2(r.why)}</p>` : ""}` + (kind2 === "prompt" ? file("The prompt they sent", r.text) : "") + (kind2 === "skill" ? file("SKILL.md, as it was when they sent it", r.skillFile) : "");
+    }
+    _acts(r, kind2, where) {
+      const decline = `<button type="button" class="sb-btn" data-decline="${esc2(r.id)}">Decline</button>`;
+      if (where === "ready") return `<button type="button" class="sb-btn sb-go" data-invite="${esc2(r.id)}">Send invitation</button><a class="sb-btn" href="${esc2(pageHref(r) || "#")}">Edit the page</a>${decline}`;
+      if (where !== "waiting") return "";
+      if (kind2 === "article") {
+        const open = this._openId === r.id ? `<button type="button" class="sb-btn" data-invite="${esc2(r.id)}" data-open>Invite without reserving it</button>` : "";
+        return `<button type="button" class="sb-btn sb-go" data-invite="${esc2(r.id)}">Accept and invite</button>${open}${decline}`;
+      }
+      const href = acceptHref(r);
+      return `${href ? `<a class="sb-btn sb-go" href="${esc2(href)}">Accept and prepare the page</a>` : ""}${decline}`;
+    }
     _card(r) {
       const where = submissionLane(r);
-      const link = safeHref2(r.url);
+      const kind2 = rowKind(r);
       const busy = this._busyId === r.id;
-      const from = [r.person, r.email || (r.addressStored ? "address could not be read" : "no address stored"), r.github ? `GitHub: ${r.github}` : "no GitHub name given", day(r.at) ? `sent ${day(r.at)}` : ""].filter(Boolean).join(" · ");
-      const acts = where === "waiting" ? `<a class="sb-btn sb-go" href="${esc2(acceptHref(r) || "#")}">Accept and prepare the page</a><button type="button" class="sb-btn" data-decline="${esc2(r.id)}">Decline</button>` : where === "ready" ? `<button type="button" class="sb-btn sb-go" data-invite="${esc2(r.id)}">Send invitation</button><a class="sb-btn" href="${esc2(pageHref(r) || "#")}">Edit the page</a><button type="button" class="sb-btn" data-decline="${esc2(r.id)}">Decline</button>` : "";
-      const answered = where !== "answered" ? "" : `<p class="sb-meta">${esc2(r.invitedAt ? `Invited ${day(r.invitedAt)}` : `Declined ${day(r.decidedAt)}${r.note ? `: ${r.note}` : ""}`)}</p>`;
+      const from = [r.person, r.email || (r.addressStored ? "address could not be read" : "no address stored"), r.github ? `GitHub: ${r.github}` : "no GitHub name given", day(r.at) ? `sent ${day(r.at)}` : ""].filter(Boolean).join(", ");
+      const tools = toolsText(r);
+      const meta = tools ? tools + ". " + from : from;
+      const acts = this._acts(r, kind2, where);
+      const progress = articleProgress(r, day);
+      const answered = where !== "answered" ? "" : progress ? `<p class="sb-done"><b>${esc2(progress.lead)}</b> ${esc2(progress.rest)}</p>` : `<p class="sb-meta">${esc2(r.invitedAt ? `Invited ${day(r.invitedAt)}` : `Declined ${day(r.decidedAt)}${r.note ? `: ${r.note}` : ""}`)}</p>`;
       const decline = this._declineId !== r.id ? "" : `<div class="sb-note"><label for="sb-n">A note to ${esc2(r.person)} (optional)</label>
       <textarea id="sb-n" maxlength="1000" placeholder="It goes in the email, as you write it.">${esc2(this._note || "")}</textarea>
       <div class="sb-acts"><button type="button" class="sb-btn sb-go" data-decline-send="${esc2(r.id)}">Send the answer</button><button type="button" class="sb-btn" data-decline-cancel>Cancel</button></div></div>`;
+      const facts = where === "answered" ? [] : [...skillNotes(r), makerCheckText(r), reservedText(r)].filter(Boolean);
       return `<article class="sb-card${busy ? " busy" : ""}" data-id="${esc2(r.id)}">
-      <div class="sb-title">${esc2(r.name)}</div>
-      ${link ? `<a class="sb-url" href="${esc2(link)}" target="_blank" rel="noopener nofollow noreferrer">${esc2(link)}</a>` : `<span class="sb-meta">${esc2(r.url)}</span>`}
-      <p class="sb-p">${esc2(r.description)}</p>${r.why ? `<p class="sb-p">${esc2(r.why)}</p>` : ""}
-      <p class="sb-meta">${esc2(from)}</p>${where === "answered" ? "" : [makerCheckText(r), reservedText(r)].filter(Boolean).map((t) => `<p class="sb-meta${t.warn ? " warn" : ""}">${esc2(t.text)}</p>`).join("")}${r.image && safeHref2(r.image) && where !== "answered" ? `<p class="sb-meta"><a href="${esc2(safeHref2(r.image))}" target="_blank" rel="noopener nofollow noreferrer">The image their page declares</a></p>` : ""}${answered}
+      <div class="sb-top"><span class="sb-kind ${esc2(kind2)}">${esc2(kindLabel(r))}</span><div class="sb-title">${esc2(r.name)}</div></div>
+      ${this._sent(r, kind2)}
+      <p class="sb-meta">${esc2(meta)}</p>${facts.map((t) => `<p class="sb-meta${t.warn ? " warn" : ""}">${esc2(t.text)}</p>`).join("")}${r.image && safeHref2(r.image) && where !== "answered" ? `<p class="sb-meta"><a href="${esc2(safeHref2(r.image))}" target="_blank" rel="noopener nofollow noreferrer">The image their page declares</a></p>` : ""}${answered}
       ${acts && !decline ? `<div class="sb-acts">${acts}</div>` : ""}${decline}
     </article>`;
     }
     _wire() {
       const each = (sel, fn) => this.root?.querySelectorAll?.(sel)?.forEach((el2) => el2.addEventListener("click", () => fn(el2)));
-      each("[data-invite]", (el2) => this._decide({ op: "invite", id: el2.dataset.invite }, "The invitation was sent."));
+      each("[data-invite]", (el2) => this._decide({ op: "invite", id: el2.dataset.invite, ...el2.dataset.open !== void 0 ? { unreserved: true } : {} }, "The invitation was sent."));
       each("[data-decline]", (el2) => {
         this._declineId = el2.dataset.decline;
         this._note = "";
@@ -18707,11 +18869,13 @@ ${listStyleProseCss(".doc-blocks")}
         const r = await this.client.submissionDecide(body);
         if (r?.submission?.id) this._rows = this._rows.map((x) => x.id === r.submission.id ? r.submission : x);
         this._declineId = null;
+        this._openId = null;
         this._msg = body.op === "decline" && had ? `${said} The page prepared for it is still in Invitations; delete it there if you do not need it.` : said;
         this._msgWarn = false;
       } catch (err) {
         this._msg = err?.message || "That did not go through. Nothing was changed.";
         this._msgWarn = true;
+        this._openId = err?.code === "unknown_github_login" ? body.id : null;
       }
       this._busyId = null;
       this.render();
@@ -18725,6 +18889,7 @@ ${listStyleProseCss(".doc-blocks")}
   // client-ui/src/prepared-listings-core.mjs
   var PREPARED_SITE_BASE = "https://gbti.network";
   var PREPARE_NEW_HREF = "/workbench/#new=project&prepare=1";
+  var PREPARE_PROMPT_HREF = "/workbench/#new=prompt&prepare=1";
   function preparedEditHref(id) {
     return isListingId(id) ? `/workbench/#prepare=${id}` : null;
   }
@@ -18828,7 +18993,7 @@ ${listStyleProseCss(".doc-blocks")}
       case LISTING_STATE.publishing:
         return hasCode ? [PREPARED_ACTION.copy] : [];
       case LISTING_STATE.claimed:
-        return [...projectUrl(PREPARED_SITE_BASE, row.slug) ? [PREPARED_ACTION.view] : [], PREPARED_ACTION.remove];
+        return [...listingPageUrl(PREPARED_SITE_BASE, row.slug, row.type) ? [PREPARED_ACTION.view] : [], PREPARED_ACTION.remove];
       default:
         return [];
     }
@@ -18839,13 +19004,14 @@ ${listStyleProseCss(".doc-blocks")}
   }
   function preparedProjectHref(row, siteBase = PREPARED_SITE_BASE) {
     if (preparedRowState(row) !== LISTING_STATE.claimed) return null;
-    return projectUrl(siteBase, row.slug);
+    return listingPageUrl(siteBase, row.slug, row.type);
   }
   var day2 = (v2) => typeof v2 === "string" && v2.length >= 10 ? v2.slice(0, 10) : "";
   var at2 = (login) => login ? `@${String(login).replace(/^@/, "")}` : "";
   function preparedRowMeta(row) {
     if (!row || typeof row !== "object" || preparedRowState(row) === LISTING_STATE.unknown) return [];
     const out = [];
+    if (row.kind === "prompt" || row.kind === "skill") out.push(row.kind === "skill" ? "Skill" : "Prompt");
     if (row.recipientName) out.push(`For ${row.recipientName}`);
     out.push(row.bound ? row.boundLogin ? `Tied to ${at2(row.boundLogin)}` : "Tied to one GitHub account" : "Open to whoever claims it first");
     const live = preparedRowState(row) === LISTING_STATE.prepared || preparedRowState(row) === LISTING_STATE.revoked;
@@ -18866,7 +19032,7 @@ ${listStyleProseCss(".doc-blocks")}
   function preparedDeleteConfirm(row) {
     const who = row?.recipientName ? ` for ${row.recipientName}` : "";
     const claimed = preparedRowState(row) === LISTING_STATE.claimed;
-    return claimed ? `Delete the record of this claimed listing${who}? The published project stays where it is.` : `Delete this prepared listing${who}? The project and its images are removed and its invitation link stops working. This cannot be undone.`;
+    return claimed ? `Delete the record of this claimed listing${who}? The published page stays where it is.` : `Delete this prepared listing${who}? The page and its images are removed and its invitation link stops working. This cannot be undone.`;
   }
   function preparedResendCampaigns(coupons, row) {
     const active = (Array.isArray(coupons) ? coupons : []).filter((c) => c && c.active !== false && c.code).map((c) => String(c.code).toUpperCase());
@@ -18929,6 +19095,7 @@ ${listStyleProseCss(".doc-blocks")}
   .pl-more > summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .pl-more[open] > summary { background:var(--hover); }
   .pl-menu { display:flex; gap:7px; flex-wrap:wrap; margin-top:8px; }
+  .pl-news { display:inline-flex; flex-wrap:wrap; gap:8px; }
   .pl-new { display:inline-flex; align-items:center; border:1px solid var(--line-2); background:var(--panel); color:var(--fg); border-radius:8px; font-weight:600; font-size:13px; padding:6px 12px; text-decoration:none; }
   .pl-new:hover { background:var(--hover); border-color:var(--line-2); color:var(--fg); }
   .pl-new:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -18974,7 +19141,7 @@ ${listStyleProseCss(".doc-blocks")}
         this._linkId = null;
       }
       if (plan.load) this.load();
-      const newLinkHtml = `<a class="pl-new" href="${esc2(PREPARE_NEW_HREF)}">Prepare a new one</a>`;
+      const newLinkHtml = `<span class="pl-news"><a class="pl-new" href="${esc2(PREPARE_NEW_HREF)}">Prepare a project</a><a class="pl-new" href="${esc2(PREPARE_PROMPT_HREF)}">Prepare a prompt or a skill</a></span>`;
       const msg = this._msg ? `<p class="pl-msg${this._msgWarn ? " warn" : ""}" role="status">${esc2(this._msg)}</p>` : "";
       if (this._status !== "ready") {
         const failed = this._status === "failed";
@@ -18990,7 +19157,7 @@ ${listStyleProseCss(".doc-blocks")}
       const lanes = preparedLanes(this._rows);
       const head = `<div class="pl-head"><span class="pl-sum">${esc2(preparedLaneSummary(lanes))}</span>${newLinkHtml}</div>`;
       if (!(this._rows || []).length) {
-        this.set(this.css(CSS18) + head + msg + `<div class="pl-empty">No invitations yet. <a href="${esc2(PREPARE_NEW_HREF)}">Prepare one</a> and it waits here until you send it.</div>`);
+        this.set(this.css(CSS18) + head + msg + `<div class="pl-empty">No invitations yet. <a href="${esc2(PREPARE_NEW_HREF)}">Prepare a project</a> or <a href="${esc2(PREPARE_PROMPT_HREF)}">a prompt or a skill</a>, and it waits here until you send it.</div>`);
         return;
       }
       const laneHtml = (key, title, countClass, rows, empty) => `<section class="pl-lane" aria-label="${esc2(title)}">
@@ -19018,7 +19185,7 @@ ${listStyleProseCss(".doc-blocks")}
       const st2 = preparedRowState(row);
       const acts = preparedActions(row);
       const has = (a) => acts.includes(a);
-      const title = row?.title || row?.slug || (id ? "Listing " + id : "Untitled project");
+      const title = row?.title || row?.slug || (id ? "Listing " + id : "Untitled");
       const pillClass = lane === "ready" && st2 === "prepared" ? "ready" : lane === "sent" ? "sent" : st2;
       const pill = lane === "sent" ? "Sent" : lane === "ready" && st2 === "prepared" ? "Ready" : preparedStateLabel(row);
       const waited = preparedWaited(row);
@@ -19028,7 +19195,7 @@ ${listStyleProseCss(".doc-blocks")}
       const more = [];
       if (has(PREPARED_ACTION.copy)) shown.push(btn("copy", "Copy link"));
       if (has(PREPARED_ACTION.markSent)) shown.push(btn("mark-sent", "Mark sent", " pl-go"));
-      if (has(PREPARED_ACTION.view)) shown.push(`<a class="pl-btn" href="${esc2(preparedProjectHref(row))}" target="_blank" rel="noopener">View project</a>`);
+      if (has(PREPARED_ACTION.view)) shown.push(`<a class="pl-btn" href="${esc2(preparedProjectHref(row))}" target="_blank" rel="noopener">View page</a>`);
       if (has(PREPARED_ACTION.resend)) {
         const camps = preparedResendCampaigns(this._couponList, row);
         const optsHtml = camps.map((c) => `<option value="${esc2(c)}">${esc2(c)}</option>`).join("");
@@ -19231,15 +19398,15 @@ ${listStyleProseCss(".doc-blocks")}
     maxLinks: 1,
     forbiddenClaims: Object.freeze(["collections", "favorites", "favourites"])
   });
-  var str = (v2) => typeof v2 === "string" ? v2 : "";
+  var str2 = (v2) => typeof v2 === "string" ? v2 : "";
   function ctaVisibleLength(body, planLabel = "Network Supporter") {
-    return str(body).replace(/\{plan\}/g, planLabel).trim().length;
+    return str2(body).replace(/\{plan\}/g, planLabel).trim().length;
   }
   function ctaWarnings(cta = {}, { planLabel = "Network Supporter" } = {}) {
     const out = [];
-    const body = str(cta.body);
-    const label = str(cta.linkLabel);
-    const url = str(cta.linkUrl);
+    const body = str2(cta.body);
+    const label = str2(cta.linkLabel);
+    const url = str2(cta.linkUrl);
     if (!body.trim()) out.push("The pitch has no text, so nothing will render.");
     const visible = ctaVisibleLength(body, planLabel) + label.trim().length;
     if (visible > CTA_RULES.maxVisibleChars) {
@@ -19813,51 +19980,6 @@ ${listStyleProseCss(".doc-blocks")}
 
   // client-ui/src/elements/gbti-skill-install-manager.mjs
   init_base();
-
-  // membership/skill-install.mjs
-  var str2 = (v2) => typeof v2 === "string" ? v2.trim() : "";
-  var SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-  var isProjectFolder = (v2) => /^[^~/\s][^\s]*$/.test(str2(v2)) && str2(v2).includes("{name}");
-  function skillNameFrom(skillMd) {
-    const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(skillMd ?? ""));
-    if (!m) return "";
-    const line = m[1].split(/\r?\n/).find((l) => /^name:\s*/.test(l));
-    const name = line ? line.replace(/^name:\s*/, "").replace(/^['"]|['"]$/g, "").trim() : "";
-    return SKILL_NAME_RE.test(name) ? name : "";
-  }
-  var fillName = (text2, name) => String(text2 ?? "").split("{name}").join(name);
-  function codeRuns(text2) {
-    const out = [];
-    const parts = String(text2 ?? "").split("`");
-    parts.forEach((p, i) => {
-      if (p) out.push({ code: i % 2 === 1, text: p });
-    });
-    return out;
-  }
-  function installTabsFromTools({ tools, targets, name }) {
-    const byLabel = new Map((Array.isArray(tools) ? tools : []).filter((t) => t && str2(t.key) && str2(t.label) && str2(t.folder) && str2(t.run)).map((t) => [str2(t.label), t]));
-    const tabs = [];
-    const without = [];
-    const okName = SKILL_NAME_RE.test(String(name ?? "")) ? name : "";
-    for (const label of Array.isArray(targets) ? targets : []) {
-      const e = byLabel.get(label);
-      if (!e || !okName) {
-        without.push(label);
-        continue;
-      }
-      const folder2 = fillName(str2(e.folder), okName);
-      tabs.push({
-        key: str2(e.key),
-        label,
-        folder: folder2,
-        mkdir: `mkdir -p ${folder2}`,
-        run: codeRuns(fillName(str2(e.run), okName)),
-        // sow-449: the This project folder, when the tool has one on file
-        ...isProjectFolder(e.local) ? { localFolder: fillName(str2(e.local), okName), localMkdir: `mkdir -p ${fillName(str2(e.local), okName)}` } : {}
-      });
-    }
-    return { tabs, without };
-  }
 
   // client/src/image-models.mjs
   var IMAGE_GEN_MODELS = Object.freeze([
@@ -21347,10 +21469,10 @@ ${SKILL_BOX_CSS}`;
     if (ic3.status === "failed") return `<p class="ip-count">Could not load the icon library (${esc13(ic3.problem)}).</p><button class="lk" type="button" data-act="icons-retry">Try again</button>`;
     if (ic3.status !== "ready") return '<p class="ip-count">Loading icons…</p>';
     const q2 = st2.iconQuery.trim();
-    const count2 = !q2 ? `${ic3.total.toLocaleString("en-US")} icons` : ic3.total === 0 ? "No icons match." : ic3.total === 1 ? "1 icon matches" : `${ic3.total.toLocaleString("en-US")} icons match`;
+    const count3 = !q2 ? `${ic3.total.toLocaleString("en-US")} icons` : ic3.total === 0 ? "No icons match." : ic3.total === 1 ? "1 icon matches" : `${ic3.total.toLocaleString("en-US")} icons match`;
     const sel = st2.d.icon;
     const cells = ic3.results.map((i, n) => `<button class="${sel && sel.name === i.name && sel.set === i.set ? "ic-cell on" : "ic-cell"}" type="button" data-act="icon" data-i="${n}" title="${esc13(`${i.name}, ${i.set}`)}">${iconSvg(i)}<span>${esc13(i.name)}</span></button>`).join("");
-    return `<p class="ip-count">${count2}</p><div class="ip-grid">${cells}</div>`;
+    return `<p class="ip-count">${count3}</p><div class="ip-grid">${cells}</div>`;
   }
   function iconSection(st2) {
     const sel = st2.d.icon;
@@ -27726,12 +27848,12 @@ ${link}` : ""}`;
     if (!links || typeof links !== "object" || Array.isArray(links)) return false;
     return Object.entries(links).some(([k, v2]) => (!allowed || allowed.includes(k)) && typeof v2 === "string" && v2.trim() !== "");
   }
-  var count = (v2) => Number.isFinite(v2) ? v2 : Array.isArray(v2) ? v2.length : null;
+  var count2 = (v2) => Number.isFinite(v2) ? v2 : Array.isArray(v2) ? v2.length : null;
   var emptyRecord = () => ({ skipped: [], networkFollows: [], socials: {}, socialsSaved: false });
   function onboardingProgress({ discordLinked = null, follows = null, topics = null, profileSocials = null, record, discordAvailable = true, canPublish: canPublish2 = true } = {}) {
     const rec = record === void 0 ? void 0 : normalizeOnboarding(record) ?? emptyRecord();
-    const nFollows = count(follows);
-    const nTopics = count(topics);
+    const nFollows = count2(follows);
+    const nTopics = count2(topics);
     const offered = onboardingStepsFor({ discordAvailable, canPublish: canPublish2 });
     const offers = (k) => offered.some((s) => s.key === k);
     const known = (!offers("discord") || typeof discordLinked === "boolean") && nFollows !== null && nTopics !== null && (!offers("socials") || typeof profileSocials === "boolean") && rec !== void 0;
@@ -30965,10 +31087,10 @@ ${BLOCKED_PILL_CSS}
         const on = followed.has(lc5(s.id));
         const name = s.name || s.id;
         const domain = domainOf(s.url) || s.description || "";
-        const count2 = s.count != null ? `${s.count} items` : "";
-        const inline4 = [domain, count2].filter(Boolean).join(" · ");
+        const count3 = s.count != null ? `${s.count} items` : "";
+        const inline4 = [domain, count3].filter(Boolean).join(" · ");
         const showDesc = s.description && lc5(s.description) !== lc5(domain);
-        const card = `<div class="hovercard" role="tooltip"><b class="hc-name">${esc2(name)}</b>` + (domain ? `<span class="hc-dom">${esc2(domain)}</span>` : "") + (showDesc ? `<p class="hc-desc">${esc2(s.description)}</p>` : "") + (count2 ? `<span class="hc-n">${esc2(count2)}</span>` : "") + `</div>`;
+        const card = `<div class="hovercard" role="tooltip"><b class="hc-name">${esc2(name)}</b>` + (domain ? `<span class="hc-dom">${esc2(domain)}</span>` : "") + (showDesc ? `<p class="hc-desc">${esc2(s.description)}</p>` : "") + (count3 ? `<span class="hc-n">${esc2(count3)}</span>` : "") + `</div>`;
         return `<li class="chan"><div class="ci" tabindex="0"><b>${esc2(name)}</b>${inline4 ? `<span class="d">${esc2(inline4)}</span>` : ""}${card}</div><button class="fbtn ${on ? "on" : ""}" data-follow="${esc2(s.id)}" type="button">${on ? "Following" : "Follow"}</button></li>`;
       }).join("");
       host.innerHTML = `<p class="muted" style="margin:0 0 10px">Follow channels to drill into them from your <b>Following</b> feed.</p><ul class="chans">${rows}</ul>`;
@@ -35003,7 +35125,7 @@ ${BLOCKED_PILL_CSS}
       }
       const clusterGap = px(getComputedStyle(controls).columnGap);
       let width = 0;
-      let count2 = 0;
+      let count3 = 0;
       let quickLaunch = 0;
       for (const el2 of controls.children) {
         if (getComputedStyle(el2).display === "none") continue;
@@ -35015,10 +35137,10 @@ ${BLOCKED_PILL_CSS}
           continue;
         }
         width += w2;
-        count2 += 1;
+        count3 += 1;
       }
-      const controlsWidth = width + Math.max(0, count2 - 1) * clusterGap;
-      return { row, rowGap, brandFull, brandMark, controls: controlsWidth, quickLaunch, clusterGap: count2 > 0 ? clusterGap : 0 };
+      const controlsWidth = width + Math.max(0, count3 - 1) * clusterGap;
+      return { row, rowGap, brandFull, brandMark, controls: controlsWidth, quickLaunch, clusterGap: count3 > 0 ? clusterGap : 0 };
     };
     const apply2 = () => {
       const fit2 = decideTopbarFit(measure());

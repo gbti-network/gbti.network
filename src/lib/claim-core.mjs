@@ -641,10 +641,11 @@ const HOME = { kind: 'link', label: 'Visit GBTI Network', href: '/', primary: fa
  */
 /**
  * @param {string} state
- * @param {{ welcome?: boolean, waitedMs?: number, projectUrl?: string|null, gaveUp?: boolean, reservedFor?: string|null }} [opts]
+ * @param {{ welcome?: boolean, waitedMs?: number, projectUrl?: string|null, gaveUp?: boolean, reservedFor?: string|null, noun?: string }} [opts]
+ *   `noun` is what this listing is (listingNoun): a project, a prompt or a skill.
  * @returns {ClaimView}
  */
-export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = null, gaveUp = false, reservedFor = null } = {}) {
+export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = null, gaveUp = false, reservedFor = null, noun = 'project' } = {}) {
   const owner = isGithubLogin(reservedFor) ? `@${reservedFor}` : '';
   const s = SERVER_STATES.includes(state) || PAGE_STATES.includes(state) ? state : 'error';
   const patient = Number.isFinite(waitedMs) && waitedMs >= SETUP_PATIENCE_MS;
@@ -679,7 +680,7 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
     case 'ready':
       Object.assign(v, {
         title: 'Add your note and publish',
-        text: 'Every project on the network carries a short note from its author. Write it in your own words: what the project is for, or what you would like readers to know. It goes live with the listing, under your name.',
+        text: `Every ${noun} on the network carries a short note from its author. Write it in your own words: what the ${noun} is for, or what you would like readers to know. It goes live with the listing, under your name.`,
         note: true,
       });
       break;
@@ -717,7 +718,7 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
       });
       {
         const url = safeHref(projectUrl);
-        if (url) v.actions.push({ kind: 'link', label: 'View your project', href: url, primary: !welcome });
+        if (url) v.actions.push({ kind: 'link', label: `View your ${noun}`, href: url, primary: !welcome });
         v.actions.push({ kind: 'link', label: 'Open your WorkBench', href: '/workbench/', primary: false });
       }
       break;

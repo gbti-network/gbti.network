@@ -24,7 +24,7 @@ export function githubRepoOf(url) {
 }
 
 /** A GET against the GitHub API with our App's token when there is one. A public repository reads without. */
-async function githubGet(env, { fetchImpl, getToken, kv, signal }) {
+export async function githubGet(env, { fetchImpl, getToken, kv, signal }) {
   let token = null;
   try { token = await getToken(env, { fetchImpl, kv }); } catch { token = null; }
   return (path) => fetchImpl(API + path, {

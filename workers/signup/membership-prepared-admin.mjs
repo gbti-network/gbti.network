@@ -46,12 +46,13 @@ import {
   validateSuggestedNote, newListing, listingState, LISTING_STATE, applyListingEdit, listingRevoke, listingResend, listingMarkSent, listingUnmarkSent, carrySent,
   memberAnswer, listingSummary, listingAdminView, claimLink, PREPARABLE_TYPES,
 } from '../../membership/prepared-listings.mjs';
-import { listingHouseProblems, preparedSizeProblem } from '../../membership/prepared-claim-files.mjs';
+import { houseListsFor, listingHouseProblems, preparedSizeProblem } from '../../membership/prepared-claim-files.mjs';
 import { recipientIsMember } from './prepared-recipient.mjs'; // sow-480
 import { submissionForPage, tiePage } from './project-submission.mjs'; // sow-510
 
 export const TAXONOMY_PATH = 'house/taxonomy.yml';
 export const LICENSES_PATH = 'house/licenses.yml';
+export const AI_TOOLS_PATH = 'house/ai-tools.yml';
 /** At most this many "publishing" rows are finalized per manager load, when a finalize hook is supplied. */
 export const FINALIZE_PER_LIST = 5;
 const LISTING_ID_BYTES = 32;
@@ -130,16 +131,15 @@ async function slugProblem(env, io, kv, slug, selfId, type = 'project') {
 }
 
 /**
- * The category and licence checks against house/taxonomy.yml and house/licenses.yml, read from main with
- * loadHouseYaml (amendment 11). The lists are read only when the project names a category or a licence. A list that
+ * The category, licence and AI tool checks against house/taxonomy.yml, house/licenses.yml and house/ai-tools.yml, read
+ * from main with loadHouseYaml (amendment 11). A list is read only when the item names something from it. A list that
  * cannot be read is passed on as null, and listingHouseProblems refuses rather than waving the value through; that
  * refusal is a 503, because it clears on a retry, while a genuinely wrong value is a 400.
  */
 async function houseProblem(env, io, kv, frontmatter) {
   const fm = isPlainObject(frontmatter) ? frontmatter : {};
-  const needsTaxonomy = Array.isArray(fm.categories) && fm.categories.length > 0;
-  const needsLicenses = !blank(fm.license) || !blank(fm.licenseUrl);
-  if (!needsTaxonomy && !needsLicenses) return null;
+  const needs = houseListsFor(fm);
+  if (!needs.taxonomy && !needs.licenses && !needs.aiTools) return null;
   let token = null;
   try { token = await io.getToken(env, { fetchImpl: io.fetchImpl, kv }); } catch { token = null; }
   const load = async (path) => {
@@ -147,10 +147,10 @@ async function houseProblem(env, io, kv, frontmatter) {
     try { const r = await io.loadHouse(io.fetchImpl, token, io.upstream, path); return r?.ok ? r.parsed : null; }
     catch { return null; }
   };
-  const [taxonomy, licenses] = await Promise.all([needsTaxonomy ? load(TAXONOMY_PATH) : null, needsLicenses ? load(LICENSES_PATH) : null]);
-  const issues = listingHouseProblems(fm, { taxonomy, licenses });
+  const [taxonomy, licenses, aiTools] = await Promise.all([needs.taxonomy ? load(TAXONOMY_PATH) : null, needs.licenses ? load(LICENSES_PATH) : null, needs.aiTools ? load(AI_TOOLS_PATH) : null]);
+  const issues = listingHouseProblems(fm, { taxonomy, licenses, aiTools });
   if (!issues.length) return null;
-  const unread = (needsTaxonomy && !taxonomy) || (needsLicenses && !licenses);
+  const unread = (needs.taxonomy && !taxonomy) || (needs.licenses && !licenses) || (needs.aiTools && !aiTools);
   return unread
     ? bad(503, 'house_unavailable', issues.join(' '), { issues })
     : bad(400, 'invalid', issues.join(' '), { issues });
@@ -202,7 +202,8 @@ async function restoreInviteBinding(kv, code, listing, now) {
 
 /**
  * `{ op: 'save', id?, campaign, recipientName, message, suggestedNote?, githubLogin?, draft: { type, slug,
- *    frontmatter, body }, stagedItem?, submissionId? }`. sow-510: `submissionId` says which submitted project this page
+ *    frontmatter, body, skillFile? }, stagedItem?, submissionId? }`. `skillFile` is a skill's whole SKILL.md; on an edit of
+ *    a skill, leaving it out keeps the one stored. sow-510: `submissionId` says which submitted project this page
  * is for. It is checked before anything is written, stored on the listing, and accepted in this same request, from the
  * record in hand; the answer then carries `submission: 'accepted'`, or 'not-tied' when only that last write failed.
  * Without `id` it creates a listing and its invitation; with `id` it edits one
@@ -264,7 +265,9 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
   // The item itself. Its type is validated by validatePreparedDraft against PREPARABLE_TYPES (sow-475).
   let draft = null;
   if (creating || body?.draft !== undefined) {
-    const v = validatePreparedDraft(isPlainObject(body?.draft) ? body.draft : {});
+    const sent = isPlainObject(body?.draft) ? body.draft : {};
+    const keepsFile = sent.skillFile === undefined && typeof current?.skillFile === 'string' && sent.frontmatter?.kind === 'skill';
+    const v = validatePreparedDraft(keepsFile ? { ...sent, skillFile: current.skillFile } : sent);
     if (!v.ok) return bad(400, v.error, v.issues.join(' '), { issues: v.issues });
     draft = v.draft;
   }
@@ -294,7 +297,7 @@ async function saveListing(body, { env, kv, auth, now, rand, io }) {
   let collected = { ok: true, images: new Map() };
   if (draft) {
     collected = await collectListingImages(kv, {
-      callerId: auth.githubId, stagedItem: stagedItem || `project:${draft.slug}`, id: creating ? null : id, names: draft.images,
+      callerId: auth.githubId, stagedItem: stagedItem || `${draft.type}:${draft.slug}`, id: creating ? null : id, names: draft.images,
     });
   }
   if (!collected.ok) {

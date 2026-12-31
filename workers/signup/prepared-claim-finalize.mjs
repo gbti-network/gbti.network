@@ -33,7 +33,7 @@ import { hostedBranchFor } from '../../membership/hosted-author.mjs';
 import { markInviteClaimed, markInviteClaimPending, clearInviteClaimPending, inviteState, INVITE_STATE } from '../../membership/invites.mjs';
 import {
   isListingId, listingState, LISTING_STATE, takeListingClaimLock, recordListingClaimPr, releaseListingClaimLock,
-  markListingClaimed, minimizeClaimedListing, projectUrl, CLAIM_STATE,
+  markListingClaimed, minimizeClaimedListing, listingPageUrl, TYPE_FOLDERS, CLAIM_STATE,
 } from '../../membership/prepared-listings.mjs';
 import { listingClaimedRecord } from '../../membership/prepared-notify.mjs';
 import { welcomeRecordFromListing } from '../../membership/welcome-mail.mjs'; // sow-478: the claimant's welcome email
@@ -71,9 +71,13 @@ export function stripClaimDetails(rec) {
   return next;
 }
 
-/** The branch a claim of this listing by its lock holder commits to (`hosted/<id>/project-<slug>`), or null. */
+/**
+ * The branch a claim of this listing by its lock holder commits to (`hosted/<id>/<type>-<slug>`, buildClaimFiles' itemId),
+ * or null. It said `project-` for every type until 2026-12-31, so the merged pull request of a claimed prompt was never
+ * recognised: the page went live while the claim stayed "publishing".
+ */
 export function claimBranchFor(listing) {
-  return hostedBranchFor(String(listing?.claimPendingBy ?? ''), `project-${String(listing?.slug ?? '')}`);
+  return hostedBranchFor(String(listing?.claimPendingBy ?? ''), `${String(listing?.type ?? 'project')}-${String(listing?.slug ?? '')}`);
 }
 
 /**
@@ -211,9 +215,9 @@ export async function finalizeIfMerged(env, { listing, invite = null } = {}, dep
   if (listing.claimedAt) {
     if (inv && !inv.claimedAt && listing.claimedBy) {
       const m = markInviteClaimed(inv, { githubId: listing.claimedBy, pr: listing.prNumber, now });
-      if (m.changed && (await writeInvite(kv, m.next))) return out(FINALIZE_STATE.claimed, listing, m.next, { projectUrl: projectUrl(io.siteBase, listing.slug) });
+      if (m.changed && (await writeInvite(kv, m.next))) return out(FINALIZE_STATE.claimed, listing, m.next, { projectUrl: listingPageUrl(io.siteBase, listing.slug, listing.type) });
     }
-    return out(FINALIZE_STATE.claimed, listing, invite, { projectUrl: projectUrl(io.siteBase, listing.slug) });
+    return out(FINALIZE_STATE.claimed, listing, invite, { projectUrl: listingPageUrl(io.siteBase, listing.slug, listing.type) });
   }
 
   if (listingState(listing) !== LISTING_STATE.publishing) {
@@ -275,7 +279,7 @@ export async function finalizeIfMerged(env, { listing, invite = null } = {}, dep
   if (!images.ok) return out(FINALIZE_STATE.publishing, listing, invNext);
   const mc = markListingClaimed(listing, {
     githubId: claimant, login, folder, prNumber: pr.number, now,
-    path: folder ? `members/${folder}/projects/${listing.slug}/index.md` : null,
+    path: folder ? `members/${folder}/${TYPE_FOLDERS[listing.type] ?? 'projects'}/${listing.slug}/index.md` : null,
   });
   if (!mc.changed) return out(FINALIZE_STATE.publishing, listing, invNext); // never minimize a record it did not claim
   const next = stripClaimDetails(minimizeClaimedListing(mc.next));
@@ -290,7 +294,7 @@ export async function finalizeIfMerged(env, { listing, invite = null } = {}, dep
     // this is the last moment the item's cover is known. Sending it is the caller's job, fail-soft through
     // waitUntil, exactly as `notify` is, and it goes out only to a member who is actually owed one.
     welcome: welcomeRecordFromListing(listing, { githubId: claimant }),
-    projectUrl: projectUrl(io.siteBase, next.slug),
+    projectUrl: listingPageUrl(io.siteBase, next.slug, next.type),
     prNumber: pr.number,
   };
 }

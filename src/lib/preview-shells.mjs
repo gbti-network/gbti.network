@@ -200,19 +200,19 @@ export function applyPreviewShell(document, { type, fm, slug, cats, labels, catP
     // switch and Copy act on a published prompt, so the preview asks for the bar without them.
     const povw = document.getElementById('pd-overview');
     if (isSkill && povw?.parentElement) {
-      // The body is the author's page text, wrapped as the page wraps it; the box goes above it and the file below.
+      // The body is the author's page text, wrapped as the page wraps it; then the file, then how to install it, in the
+      // order the page has had since sow-448 (the install box moved below the file, and this preview had kept it on top).
       const notes = document.createElement('div');
       notes.className = SKILL_SHELL.notes;
       povw.parentElement.insertBefore(notes, povw);
       notes.appendChild(povw);
-      notes.insertAdjacentHTML('beforebegin', '<div data-pv-skill-box></div>');
-      notes.insertAdjacentHTML('afterend', '<div data-pv-skill-file></div>');
+      notes.insertAdjacentHTML('afterend', '<div data-pv-skill-file></div><div data-pv-skill-box></div>');
       const framing = promptImageFraming(fm);
       const fig = buildPromptResultHtml({
         imgHtml: hero.image ? `<img src="${esc(asset(hero.image, itemPath))}" alt="${esc(framing.alt)}" />` : '',
         caption: framing.caption,
       });
-      if (fig) document.querySelector('[data-pv-skill-box]')?.insertAdjacentHTML('beforebegin', fig);
+      if (fig) notes.insertAdjacentHTML('beforebegin', fig);
       // A committed draft carries no file of its own; a PUBLIC skill's file sits beside it. A members-only skill's is
       // encrypted, and the preview does not decrypt it: that preview shows the author's text only.
       const skillPath = /\/index\.md$/.test(String(itemPath || '')) && !fm.encryptedSkill ? String(itemPath).replace(/index\.md$/, 'SKILL.md') : null;

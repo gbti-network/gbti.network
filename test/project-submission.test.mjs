@@ -108,7 +108,7 @@ test('the status view says accepted only once the invitation has gone, and never
   assert.equal(publicStatus(a).decidedAt, null);
   assert.equal(publicStatus(inviteSubmission(a, { now: NOW }).next).state, 'accepted');
   const d = publicStatus(declineSubmission(rec, { note: 'Not yet.', by: 99, now: NOW }).next);
-  assert.deepEqual(Object.keys(d).sort(), ['decidedAt', 'name', 'note', 'receivedAt', 'state']);
+  assert.deepEqual(Object.keys(d).sort(), ['decidedAt', 'kind', 'name', 'note', 'receivedAt', 'state']);
   assert.equal(d.note, 'Not yet.');
   const admin = adminSubmission(rec, 'ada@example.com');
   for (const secret of ['tokenHash', 'emailHash', 'emailEnvelope']) assert.equal(secret in admin, false, secret);

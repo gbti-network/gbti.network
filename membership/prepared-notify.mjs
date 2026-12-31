@@ -12,6 +12,7 @@
 // place to keep one. The personal message is left out too; the owner wrote it and it has been deleted.
 
 import { opsEmail } from './mail-ops.mjs';
+import { listingNoun, listingPageUrl } from './prepared-listings-shared.mjs';
 
 const str = (v) => (v === null || v === undefined ? '' : String(v));
 
@@ -34,7 +35,8 @@ export function listingClaimedRecord(listing, { siteBase = 'https://gbti.network
     claimedFolder: str(listing?.claimedFolder),
     claimedAt: str(listing?.claimedAt),
     bound: Boolean(listing?.boundGithubId),
-    projectUrl: slug ? `${base}/projects/${slug}/` : '',
+    noun: listingNoun(listing), // 'project', 'prompt' or 'skill'
+    projectUrl: listingPageUrl(base, slug, listing?.type) || '',
     prNumber: pr,
     prUrl: pr && /^[\w.-]+\/[\w.-]+$/.test(str(upstream)) ? `https://github.com/${upstream}/pull/${pr}` : '',
   };
@@ -45,7 +47,9 @@ export function listingClaimedRecord(listing, { siteBase = 'https://gbti.network
  * @returns `{ subject, text, html }`. The text body is the fallback and carries the same facts in the same order.
  */
 export function listingClaimedNotice(record) {
-  const title = record?.title ? str(record.title) : '(untitled project)';
+  const noun = ['prompt', 'skill'].includes(record?.noun) ? record.noun : 'project';
+  const Noun = noun[0].toUpperCase() + noun.slice(1);
+  const title = record?.title ? str(record.title) : `(untitled ${noun})`;
   const recipient = record?.recipientName ? str(record.recipientName) : '(no greeting name)';
   const preparedBy = record?.preparedByLogin ? str(record.preparedByLogin) : '(unknown superadmin)';
   const claimant = record?.claimedLogin ? str(record.claimedLogin) : '(unknown github login)';
@@ -58,20 +62,20 @@ export function listingClaimedNotice(record) {
 
   const subject = `Prepared listing claimed: ${title} by ${claimant}`;
   const rows = [
-    ['Project', title],
+    [Noun, title],
     ['Prepared for', recipient],
     ['Prepared by', preparedBy],
     ['Claimed by', claimant],
     folder ? ['Member folder', folder] : null,
     ['Tied to an account', tied],
-    projectUrl ? ['Project page', projectUrl] : null,
+    projectUrl ? [`${Noun} page`, projectUrl] : null,
     prNumber ? ['Pull request', prUrl ? `${prNumber} ${prUrl}` : prNumber] : null,
     claimedAt ? ['Claimed', claimedAt] : null,
   ].filter((row) => row !== null);
 
-  const lead = 'A prepared listing was claimed. Its pull request merged, so the project is public under the member\'s name, with their own author note.';
+  const lead = `A prepared listing was claimed. Its pull request merged, so the ${noun} is public under the member's name, with their own author note.`;
   const guidance = 'The invitation link no longer works, and the prepared copy, its images and the personal message were deleted. '
-    + 'The project page can take a few minutes to appear while the site deploys.';
+    + 'The page can take a few minutes to appear while the site deploys.';
   const text = [
     lead,
     '',

@@ -152,7 +152,7 @@ function isoOrNull(v) {
  */
 export function newInvite({
   campaign, code, issuedBy = null, issuedByLogin = null, note = '', expiresAt = null, now = new Date(),
-  listingId = null, boundGithubId = null, boundLogin = null,
+  listingId = null, boundGithubId = null, boundLogin = null, submissionId = null,
 } = {}) {
   const c = normalizeCouponCode(code);
   const camp = normalizeCouponCode(campaign);
@@ -185,6 +185,8 @@ export function newInvite({
     claimPr: null,
     claimedAt: null,
     claimedBy: null,
+    // sow-510: the accepted article this invitation is for, so its draft can be started when the author joins.
+    ...(submissionId ? { submissionId: String(submissionId) } : {}),
   };
 }
 

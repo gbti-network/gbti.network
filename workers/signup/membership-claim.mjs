@@ -40,7 +40,7 @@ import { kickDispatch } from './checkout.mjs';
 import { getInstallationToken } from './github-app.mjs';
 import { readContentTree } from './membership-network.mjs';
 import { loadHouseYaml } from './membership-admin-author.mjs';
-import { TAXONOMY_PATH, LICENSES_PATH } from './membership-prepared-admin.mjs';
+import { TAXONOMY_PATH, LICENSES_PATH, AI_TOOLS_PATH } from './membership-prepared-admin.mjs';
 import { couponRedemptionCheck } from './coupons.mjs';
 import { readInvite } from './invites-store.mjs';
 import { readListing, readListingImageMap } from './prepared-store.mjs';
@@ -54,9 +54,9 @@ import { sendWelcomeMail } from './welcome-mail-send.mjs'; // sow-478: the claim
 import { validateHostedRequest, hostedBranchFor } from '../../membership/hosted-author.mjs';
 import { normalizeCouponCode, COUPON_CODE_RE } from '../../membership/coupons.mjs';
 import {
-  isListingId, listingState, LISTING_STATE, claimDecision, CLAIM_STATE, projectUrl,
+  isListingId, listingState, LISTING_STATE, claimDecision, CLAIM_STATE, listingPageUrl, listingNoun,
 } from '../../membership/prepared-listings.mjs';
-import { buildClaimFiles, listingHouseProblems, sanitizeClaimNote } from '../../membership/prepared-claim-files.mjs';
+import { buildClaimFiles, houseListsFor, listingHouseProblems, sanitizeClaimNote } from '../../membership/prepared-claim-files.mjs';
 import { rolesFromParsed, roleOf, bansFromParsed, isBanned } from '../../membership/overrides-core.mjs';
 
 export { finalizeIfMerged } from './prepared-claim-finalize.mjs';
@@ -237,7 +237,7 @@ export async function membershipClaimStatus(request, env, deps = {}) {
   const body = {
     ok: true,
     state: r.state,
-    projectUrl: r.state === CLAIM_STATE.claimed ? projectUrl(io.siteBase, r.slug) : null,
+    projectUrl: r.state === CLAIM_STATE.claimed ? listingPageUrl(io.siteBase, r.slug, r.listing?.type) : null,
     retryAfterSeconds: WAITING.has(r.state) ? RETRY_AFTER_SECONDS : null,
   };
   if (r.state === CLAIM_STATE.pending_grant || r.state === CLAIM_STATE.pending_folder) {
@@ -247,21 +247,19 @@ export async function membershipClaimStatus(request, env, deps = {}) {
   return { status: 200, body, notify: r.notify ?? null };
 }
 
-/** The category and licence re-check at the claim (amendment 11: loadHouseYaml + listingHouseProblems). */
+/** The category, licence and AI tool re-check at the claim (amendment 11: loadHouseYaml + listingHouseProblems). */
 async function houseRefusal(io, instToken, frontmatter) {
   const fm = isPlainObject(frontmatter) ? frontmatter : {};
-  const blank = (v) => v === undefined || v === null || v === '';
-  const needsTaxonomy = Array.isArray(fm.categories) && fm.categories.length > 0;
-  const needsLicenses = !blank(fm.license) || !blank(fm.licenseUrl);
-  if (!needsTaxonomy && !needsLicenses) return null;
+  const needs = houseListsFor(fm);
+  if (!needs.taxonomy && !needs.licenses && !needs.aiTools) return null;
   const load = async (path) => {
     try { const r = await io.loadHouse(io.fetchImpl, instToken, io.upstream, path); return r?.ok ? r.parsed : null; }
     catch { return null; }
   };
-  const [taxonomy, licenses] = await Promise.all([needsTaxonomy ? load(TAXONOMY_PATH) : null, needsLicenses ? load(LICENSES_PATH) : null]);
-  const issues = listingHouseProblems(fm, { taxonomy, licenses });
+  const [taxonomy, licenses, aiTools] = await Promise.all([needs.taxonomy ? load(TAXONOMY_PATH) : null, needs.licenses ? load(LICENSES_PATH) : null, needs.aiTools ? load(AI_TOOLS_PATH) : null]);
+  const issues = listingHouseProblems(fm, { taxonomy, licenses, aiTools });
   if (!issues.length) return null;
-  const unread = (needsTaxonomy && !taxonomy) || (needsLicenses && !licenses);
+  const unread = (needs.taxonomy && !taxonomy) || (needs.licenses && !licenses) || (needs.aiTools && !aiTools);
   return unread
     ? bad(503, 'house_unavailable', 'The site settings could not be read. Try again shortly.')
     : bad(409, 'listing_invalid', 'This listing needs a change before it can be published. Tell the person who sent it.');
@@ -271,7 +269,7 @@ async function houseRefusal(io, instToken, frontmatter) {
 function stateRefusal(r, io) {
   const state = r.state;
   const extra = { state };
-  if (state === CLAIM_STATE.claimed) extra.projectUrl = projectUrl(io.siteBase, r.slug);
+  if (state === CLAIM_STATE.claimed) extra.projectUrl = listingPageUrl(io.siteBase, r.slug, r.listing?.type);
   if (state === CLAIM_STATE.pending_grant || state === CLAIM_STATE.pending_folder) {
     return bad(409, 'claim_not_ready', STATE_MESSAGE[state], {
       ...extra, grantPending: r.grantPending === true, folderPending: r.folderPending === true, retryAfterSeconds: RETRY_AFTER_SECONDS,
@@ -312,7 +310,7 @@ export async function membershipClaimPost(request, env, deps = {}) {
   const notify = r.notify ?? null;
 
   const note = sanitizeClaimNote(typeof rawNote === 'string' ? rawNote : '');
-  if (!note) return { ...bad(400, 'note_required', 'Write a short note about the project in your own words.'), notify };
+  if (!note) return { ...bad(400, 'note_required', `Write a short note about the ${listingNoun(listing)} in your own words.`), notify };
 
   // The approval is re-checked against the site as it is NOW: the permalink (uncached tree), then the house lists.
   let tree;
@@ -338,7 +336,7 @@ export async function membershipClaimPost(request, env, deps = {}) {
   const profile = prof.text === null ? { displayName: user.name || user.login } : null;
 
   const imgs = await readListingImageMap(io.kv, listing.id, Array.isArray(listing.images) ? listing.images : []);
-  if (!imgs.ok) return { ...bad(503, 'images_unavailable', 'The project images could not be read. Try again shortly.'), notify };
+  if (!imgs.ok) return { ...bad(503, 'images_unavailable', 'The images could not be read. Try again shortly.'), notify };
   const built = buildClaimFiles({ listing, folder, note, profile, images: imgs.images, credits: imgs.credits, now: io.now });
   if (!built.ok) {
     if (built.error === 'note_required') return { ...bad(400, 'note_required', built.message), notify };

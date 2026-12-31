@@ -10,6 +10,7 @@
 // reads the hash on connect to open directly on that management tab. Returns a valid tab id, or null when the hash
 // carries no/unknown tab (the caller defaults to 'post'). Kept in lockstep with the TABS list in gbti-workspace.
 import { canonicalType } from './content-types.mjs';
+import { PREPARABLE_TYPES } from '../../membership/prepared-listings-shared.mjs';
 
 const WORKSPACE_TABS = new Set(['overview', 'post', 'prompt', 'project', 'share', 'profile', 'prs', 'saved', 'subs', 'earnings']); // SOW-085: 'drafts' retired (merged into the content tabs); sow-304: 'share' (the member's own shares); sow-346: 'profile'
 export function parseWorkspaceTab(hash) {
@@ -63,11 +64,11 @@ export function parseWorkspaceDraft(hash) {
 // sow-427: the prepared-listing deep links. `#new=project&prepare=1` opens a blank project already in prepared mode
 // (the invite manager's "Prepare a listing"); `#prepare=<listing id>` reopens one listing for editing (its Edit). A
 // listing id is 16 characters of the invite alphabet (membership/prepared-listings.mjs isListingId); anything else
-// is null, so the hash can never address a KV key of its own making. Only a project can be prepared (owner
-// decision 9), so `prepare=1` beside any other new type is null too.
+// is null, so the hash can never address a KV key of its own making. A project and a prompt item (a prompt or a skill)
+// can be prepared, so `prepare=1` beside any other new type is null too.
 const PREPARE_ID_RE = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{16}$/;
 
-// sow-510: `#new=project&prepare=1&submission=<id>` is the same blank prepared project, filled in from what a maker sent.
+// sow-510: `#new=<type>&prepare=1&submission=<id>` is the same prepared editor, filled in from what a maker sent.
 const SUBMISSION_ID_RE = /(?:^|&)submission=([0-9a-f]{24})(?:&|$)/;
 
 /** Parse the prepared-listing deep link: `{ id: null }` for a new one (with `submission` when it starts from one),
@@ -77,7 +78,7 @@ export function parseWorkspacePrepare(hash) {
   const m = /(?:^|&)prepare=([^&]*)(?:&|$)/.exec(h);
   if (!m) return null;
   if (m[1] === '1') {
-    if (parseWorkspaceNew(h) !== 'project') return null;
+    if (!PREPARABLE_TYPES.includes(parseWorkspaceNew(h))) return null;
     const sub = SUBMISSION_ID_RE.exec(h);
     return sub ? { id: null, submission: sub[1] } : { id: null };
   }

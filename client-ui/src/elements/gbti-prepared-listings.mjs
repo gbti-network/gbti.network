@@ -23,7 +23,7 @@
 
 import { GbtiElement, define, esc } from '../base.mjs';
 import {
-  PREPARED_ACTION, PREPARE_NEW_HREF, preparedActions, preparedLinkFor, preparedProjectHref, preparedEditHref,
+  PREPARED_ACTION, PREPARE_NEW_HREF, PREPARE_PROMPT_HREF, preparedActions, preparedLinkFor, preparedProjectHref, preparedEditHref,
   preparedRowMeta, preparedStateLabel, preparedRowState, preparedDeleteConfirm, preparedResendCampaigns,
   preparedApplyResult, preparedLoadPlan, preparedLanes, preparedLaneSummary, preparedWaited,
 } from '../prepared-listings-core.mjs';
@@ -77,6 +77,7 @@ const CSS = `
   .pl-more > summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .pl-more[open] > summary { background:var(--hover); }
   .pl-menu { display:flex; gap:7px; flex-wrap:wrap; margin-top:8px; }
+  .pl-news { display:inline-flex; flex-wrap:wrap; gap:8px; }
   .pl-new { display:inline-flex; align-items:center; border:1px solid var(--line-2); background:var(--panel); color:var(--fg); border-radius:8px; font-weight:600; font-size:13px; padding:6px 12px; text-decoration:none; }
   .pl-new:hover { background:var(--hover); border-color:var(--line-2); color:var(--fg); }
   .pl-new:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -118,7 +119,7 @@ class GbtiPreparedListings extends GbtiElement {
     if (!plan.available) { this.set(''); return; }
     if (plan.reset) { this._status = 'idle'; this._rows = null; this._confirmId = null; this._linkId = null; }
     if (plan.load) this.load();
-    const newLinkHtml = `<a class="pl-new" href="${esc(PREPARE_NEW_HREF)}">Prepare a new one</a>`;
+    const newLinkHtml = `<span class="pl-news"><a class="pl-new" href="${esc(PREPARE_NEW_HREF)}">Prepare a project</a><a class="pl-new" href="${esc(PREPARE_PROMPT_HREF)}">Prepare a prompt or a skill</a></span>`;
     const msg = this._msg ? `<p class="pl-msg${this._msgWarn ? ' warn' : ''}" role="status">${esc(this._msg)}</p>` : '';
     if (this._status !== 'ready') {
       const failed = this._status === 'failed';
@@ -132,7 +133,7 @@ class GbtiPreparedListings extends GbtiElement {
     const lanes = preparedLanes(this._rows);
     const head = `<div class="pl-head"><span class="pl-sum">${esc(preparedLaneSummary(lanes))}</span>${newLinkHtml}</div>`;
     if (!(this._rows || []).length) {
-      this.set(this.css(CSS) + head + msg + `<div class="pl-empty">No invitations yet. <a href="${esc(PREPARE_NEW_HREF)}">Prepare one</a> and it waits here until you send it.</div>`);
+      this.set(this.css(CSS) + head + msg + `<div class="pl-empty">No invitations yet. <a href="${esc(PREPARE_NEW_HREF)}">Prepare a project</a> or <a href="${esc(PREPARE_PROMPT_HREF)}">a prompt or a skill</a>, and it waits here until you send it.</div>`);
       return;
     }
     const laneHtml = (key, title, countClass, rows, empty) => `<section class="pl-lane" aria-label="${esc(title)}">
@@ -161,7 +162,7 @@ class GbtiPreparedListings extends GbtiElement {
     const st = preparedRowState(row);
     const acts = preparedActions(row);
     const has = (a) => acts.includes(a);
-    const title = row?.title || row?.slug || (id ? 'Listing ' + id : 'Untitled project'); // plain text, escaped where it is used
+    const title = row?.title || row?.slug || (id ? 'Listing ' + id : 'Untitled'); // plain text, escaped where it is used
     const pillClass = lane === 'ready' && st === 'prepared' ? 'ready' : lane === 'sent' ? 'sent' : st;
     const pill = lane === 'sent' ? 'Sent' : lane === 'ready' && st === 'prepared' ? 'Ready' : preparedStateLabel(row);
     const waited = preparedWaited(row);
@@ -172,7 +173,7 @@ class GbtiPreparedListings extends GbtiElement {
     const more = [];
     if (has(PREPARED_ACTION.copy)) shown.push(btn('copy', 'Copy link'));
     if (has(PREPARED_ACTION.markSent)) shown.push(btn('mark-sent', 'Mark sent', ' pl-go'));
-    if (has(PREPARED_ACTION.view)) shown.push(`<a class="pl-btn" href="${esc(preparedProjectHref(row))}" target="_blank" rel="noopener">View project</a>`);
+    if (has(PREPARED_ACTION.view)) shown.push(`<a class="pl-btn" href="${esc(preparedProjectHref(row))}" target="_blank" rel="noopener">View page</a>`);
     if (has(PREPARED_ACTION.resend)) {
       const camps = preparedResendCampaigns(this._couponList, row);
       const optsHtml = camps.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
