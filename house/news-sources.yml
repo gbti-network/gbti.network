@@ -684,3 +684,8 @@ sources:
     url: https://www.vidito.ai/blog/
     description: www.vidito.ai
     enabled: true
+  - id: andrey-ryan
+    name: Andrey Ryan
+    url: https://ajrwebdesign.com/feed
+    description: ajrwebdesign.com
+    enabled: true
