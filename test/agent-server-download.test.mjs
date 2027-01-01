@@ -68,9 +68,13 @@ async function loadGuide() {
 test('every way to connect an agent installs from the repository, and the file stays as the second way', async () => {
   const g = await loadGuide();
   assert.equal(g.MCP_DOWNLOAD, `/extension/${MCP_DOWNLOAD_NAME}`, 'the guide and the packager agree on the address');
-  assert.equal(g.claudeCodeAddCommand, 'claude mcp add --scope user gbti-network -- npx -y github:gbti-network/mcp');
-  assert.equal(g.codexAddCommand, 'codex mcp add gbti-network -- npx -y github:gbti-network/mcp');
-  assert.deepEqual(JSON.parse(g.agentConfigJson), { mcpServers: { 'gbti-network': { command: 'npx', args: ['-y', 'github:gbti-network/mcp'] } } });
+  assert.equal(g.claudeCodeAddCommand, 'claude mcp add --scope user gbti-network -- npx -y --allow-git=root github:gbti-network/mcp');
+  assert.equal(g.codexAddCommand, 'codex mcp add gbti-network -- npx -y --allow-git=root github:gbti-network/mcp');
+  assert.deepEqual(JSON.parse(g.agentConfigJson), { mcpServers: { 'gbti-network': { command: 'npx', args: ['-y', '--allow-git=root', 'github:gbti-network/mcp'] } } });
+  // npm 12 stops a Git install without the flag (EALLOWGIT), and the live command failed there for an afternoon.
+  for (const t of [...g.connectTabs, g.promptTab]) assert.match(t.code, /--allow-git=root/, `${t.label} works on npm 12`);
+  const live = read('members/gbtilabs/prompts/install-gbti-network-claude-code/index.md');
+  assert.ok(live.includes(g.claudeCodeAddCommand), 'the published install prompt gives the same command');
   assert.deepEqual(g.connectTabs.map((t) => [t.label, t.code]), [['Claude Code', g.claudeCodeAddCommand], ['Codex', g.codexAddCommand], ['Another agent', g.agentConfigJson]]);
   assert.match(g.fileAddCommand, /-- node <[^>]+>\/gbti-network-mcp\.mjs$/, 'the file route names the file and a path to fill in');
   for (const t of [...g.connectTabs, g.promptTab]) {

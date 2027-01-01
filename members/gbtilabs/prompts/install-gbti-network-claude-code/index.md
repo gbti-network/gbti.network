@@ -23,7 +23,7 @@ exampleOutput: >-
   Set up GBTI Network authoring access inside Claude Code: add the MCP
   server, sign in with GitHub, and edit or publish your pages with a preview you approve.
 publishedAt: 2026-06-06T00:00:00.000Z
-updatedAt: '2027-01-01T20:09:50.000Z'
+updatedAt: '2027-01-01T21:34:51.000Z'
 ---
 
 You are setting up GBTI Network authoring access inside Claude Code, so I can edit and publish my articles, projects and prompts on gbti.network through you.
@@ -33,7 +33,7 @@ Work through the steps below, and confirm each one with me before moving on.
 1. Check that Node 20 or newer and Git are installed. Then register the GBTI Network MCP server:
 
    ```bash
-   claude mcp add --scope user gbti-network -- npx -y github:gbti-network/mcp
+   claude mcp add --scope user gbti-network -- npx -y --allow-git=root github:gbti-network/mcp
    ```
 
    On Windows outside WSL, put `cmd /c` before `npx`. Tell me to start Claude Code again so it loads the server, and to paste this prompt again afterward. The server comes from https://github.com/gbti-network/mcp, which also covers other agents and installing from a file.

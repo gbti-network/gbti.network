@@ -17,7 +17,9 @@ export const MCP_DOWNLOAD_URL = `https://gbti.network${MCP_DOWNLOAD}`;
 /** sow-519: the server's own public repository. Installing from it needs no download and no extension, and `npx` picks up a
  *  new version each time the agent starts the server (both proved against the live repository on 2027-01-01). */
 export const MCP_REPO_URL = 'https://github.com/gbti-network/mcp';
-const NPX_ARGS = ['-y', 'github:gbti-network/mcp'];
+// npm 12 refuses to install from Git unless it is allowed (EALLOWGIT), so the flag is not optional. `root` allows this one
+// package and not a Git dependency inside it. Run on npm 9, 10, 11 and 12 on 2027-01-01; older versions ignore it.
+const NPX_ARGS = ['-y', '--allow-git=root', 'github:gbti-network/mcp'];
 
 /** The one-line registrations. Both were run in a clean setup before they were written here. */
 export const claudeCodeAddCommand = `claude mcp add --scope user gbti-network -- npx ${NPX_ARGS.join(' ')}`;
