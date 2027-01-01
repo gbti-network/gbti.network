@@ -32393,6 +32393,7 @@ ${BLOCKED_PILL_CSS}
 
   // client-ui/src/elements/workspace-view-rows.mjs
   init_base();
+  var EDIT_LABEL = "Edit with your agent";
   var VIEW_ROWS_CSS = `
   :host([view-only]) .tabs, :host([view-only]) .profile { display: none !important; }
   @container (min-width: 880px) { :host([view-only]) .wb { display: block; } }
@@ -32411,7 +32412,7 @@ ${BLOCKED_PILL_CSS}
     const acts = [
       preview ? `<a class="btn" href="${esc2(isExt ? site + preview : preview)}"${out}>Preview</a>` : "",
       live ? `<a class="btn" href="${esc2(isExt ? site + live : live)}"${out}>View live</a>` : "",
-      `<button class="btn" data-copy-prompt="${i}" type="button">Copy agent prompt</button>`,
+      `<button class="btn" data-agent-edit="${i}" type="button">${EDIT_LABEL}</button>`,
       state.key === "live" && !it2.isDraft ? `<button class="btn" data-status="${i}" data-to="draft" type="button">Unpublish</button>` : "",
       it2.isDraft && it2.store !== "repo" ? `<button class="btn" data-drow-discard="${i}" type="button">Discard</button>` : ""
     ].join("");
@@ -32420,20 +32421,22 @@ ${BLOCKED_PILL_CSS}
   function rowPrompt(it2, drafts = []) {
     return agentPromptFor(it2, contentState(it2, drafts));
   }
-  function wireCopyPrompts(buttons, view, drafts) {
+  function wireAgentEdits(buttons, view, drafts) {
     for (const b of buttons) {
       b.addEventListener("click", async () => {
-        const it2 = view()[Number(b.dataset.copyPrompt)];
+        const it2 = view()[Number(b.dataset.agentEdit)];
         if (!it2) return;
-        const text2 = rowPrompt(it2, drafts());
+        const words = rowPrompt(it2, drafts());
+        const ask = new CustomEvent("gbti:edit-with-agent", { detail: { words }, bubbles: true, composed: true, cancelable: true });
+        if (!b.dispatchEvent(ask)) return;
         try {
-          await navigator.clipboard.writeText(text2);
-          b.textContent = "Copied";
+          await navigator.clipboard.writeText(words);
+          b.textContent = "Copied. Paste it to your agent";
           setTimeout(() => {
-            b.textContent = "Copy agent prompt";
-          }, 2e3);
+            b.textContent = EDIT_LABEL;
+          }, 2500);
         } catch {
-          if (typeof prompt === "function") prompt("Copy this and paste it to your agent", text2);
+          if (typeof prompt === "function") prompt("Copy this and paste it to your agent", words);
         }
       });
     }
@@ -32921,7 +32924,7 @@ ${BLOCKED_PILL_CSS}
           const d = view()[Number(b.dataset.drowDiscard)];
           if (d) this._discardDraft(d, b);
         }));
-        wireCopyPrompts(this.$$("[data-copy-prompt]"), view, () => this._drafts || []);
+        wireAgentEdits(this.$$("[data-agent-edit]"), view, () => this._drafts || []);
         this.$$("[data-behind-discard]").forEach((b) => b.addEventListener("click", () => {
           const it2 = view()[Number(b.dataset.behindDiscard)];
           const d = it2 && (this._drafts || []).find((x) => x.path === it2.path);

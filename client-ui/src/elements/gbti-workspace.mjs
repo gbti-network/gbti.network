@@ -22,7 +22,7 @@ import { openPreparedInto, preparedChanged } from '../prepared-editor.mjs'; // s
 import { WORKSPACE_CSS as CSS } from './workspace-css.mjs'; // the stylesheet, split out at the 900-line limit
 import { withWorkspaceData } from './workspace-data.mjs'; // the loaders and caches, split out at the 900-line limit
 import { checkDraftBehind, staleDraftRowMessage, openPublishedInto, rowDraftParts, BEHIND_ROW_CSS } from '../draft-behind.mjs'; // sow-482: a draft the article moved past
-import { viewRowHtml, wireCopyPrompts, VIEW_ROWS_CSS, viewOnlyEditorState } from './workspace-view-rows.mjs'; // sow-508: the handbook's view-only rows
+import { viewRowHtml, wireAgentEdits, VIEW_ROWS_CSS, viewOnlyEditorState } from './workspace-view-rows.mjs'; // sow-508: the handbook's view-only rows
 
 const TABS = [
   { id: 'overview', label: 'Overview' }, // SOW-052: the WorkBench hub (tiles + counts; PRs needing attention for a superadmin, sow-404)
@@ -586,7 +586,7 @@ class GbtiWorkspace extends withWorkspaceData(GbtiElement) {
       this.$$('[data-drow-edit]').forEach((b) => b.addEventListener('click', () => { const d = view()[Number(b.dataset.drowEdit)]; if (d) this._openDraft(d); }));
       this.$$('[data-drow-publish]').forEach((b) => b.addEventListener('click', () => { const d = view()[Number(b.dataset.drowPublish)]; if (d) this._publishDraft(d, b); }));
       this.$$('[data-drow-discard]').forEach((b) => b.addEventListener('click', () => { const d = view()[Number(b.dataset.drowDiscard)]; if (d) this._discardDraft(d, b); }));
-      wireCopyPrompts(this.$$('[data-copy-prompt]'), view, () => this._drafts || []); // sow-508
+      wireAgentEdits(this.$$('[data-agent-edit]'), view, () => this._drafts || []); // sow-508
       this.$$('[data-behind-discard]').forEach((b) => b.addEventListener('click', () => { const it = view()[Number(b.dataset.behindDiscard)]; const d = it && (this._drafts || []).find((x) => x.path === it.path); if (d) this._discardDraft(d, b); })); // sow-482
       // SOW-085: the shared list controls. Sort persists (one device-local key); the status filter is session-only.
       this.$('[data-sort]')?.addEventListener('change', (e) => {

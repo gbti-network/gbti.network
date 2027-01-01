@@ -23,13 +23,15 @@ const { text, label = 'Copy', done = 'Copied', class: cls = 'btn btn-ghost', aut
     const label = btn.querySelector<HTMLElement>('[data-copy-label]');
     const idle = label?.textContent || '';
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const reset = () => { clearTimeout(timer); btn.classList.remove('is-copied'); if (label) label.textContent = idle; };
     btn.addEventListener('click', async () => {
       const text = btn.dataset.copy || '';
       try { await navigator.clipboard.writeText(text); } catch { prompt('Copy this', text); return; }
       btn.classList.add('is-copied');
       if (label) label.textContent = btn.dataset.copyDone || 'Copied';
       clearTimeout(timer);
-      timer = setTimeout(() => { btn.classList.remove('is-copied'); if (label) label.textContent = idle; }, 3000);
+      timer = setTimeout(reset, 3000);
     });
+    btn.addEventListener('gbti:copy-reset', reset);
   });
 </script>

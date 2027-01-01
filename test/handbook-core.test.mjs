@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contentState, previewHrefFor, agentPromptFor, STARTER_PROMPTS } from '../client-ui/src/handbook-core.mjs';
-import { viewRowHtml, rowPrompt } from '../client-ui/src/elements/workspace-view-rows.mjs';
+import { viewRowHtml, rowPrompt, wireAgentEdits } from '../client-ui/src/elements/workspace-view-rows.mjs';
 
 const LIVE = { type: 'project', title: 'Sprite Sheet Packer', slug: 'sprite-sheet-packer', path: 'members/priya/projects/sprite-sheet-packer/index.md', status: 'published' };
 
@@ -34,7 +34,7 @@ test('the agent prompt names the item by title and path, and says what to do for
   assert.match(agentPromptFor({ ...LIVE, title: 'A "quoted" name' }, { key: 'live' }), /"A 'quoted' name"/, 'a double quote in the title cannot break the sentence');
 });
 
-test('a view-only row has Preview, View live, Copy agent prompt and Unpublish, and never an editor', () => {
+test('a view-only row has Preview, View live, Edit with your agent and Unpublish, and never an editor', () => {
   const draftRow = viewRowHtml({ ...LIVE, isDraft: true, store: 'kv', status: 'published' }, 0, { drafts: [] });
   assert.match(draftRow, /Draft, not live/);
   assert.match(draftRow, /href="\/workbench\/preview\/\?type=project&amp;slug=sprite-sheet-packer&amp;title=Sprite\+Sheet\+Packer"/, 'sow-512: the title rides in the link');
@@ -42,7 +42,7 @@ test('a view-only row has Preview, View live, Copy agent prompt and Unpublish, a
   assert.doesNotMatch(draftRow, /View live|Unpublish/);
   const liveRow = viewRowHtml(LIVE, 3, { drafts: [], publicPath: '/projects/sprite-sheet-packer/' });
   assert.match(liveRow, /href="\/projects\/sprite-sheet-packer\/">View live/);
-  assert.match(liveRow, /data-copy-prompt="3"/);
+  assert.match(liveRow, /data-agent-edit="3" type="button">Edit with your agent</);
   assert.match(liveRow, /data-status="3" data-to="draft"[^>]*>Unpublish/);
   for (const row of [draftRow, liveRow]) {
     assert.doesNotMatch(row, /data-edit=|data-drow-edit=|data-drow-publish=|>Manage<|>Publish<|>Republish</, 'nothing edits or publishes from the page');
@@ -50,6 +50,31 @@ test('a view-only row has Preview, View live, Copy agent prompt and Unpublish, a
   const ext = viewRowHtml(LIVE, 0, { publicPath: '/projects/x/', isExt: true, site: 'https://gbti.network' });
   assert.match(ext, /href="https:\/\/gbti\.network\/projects\/x\/" target="_blank"/);
   assert.equal(rowPrompt(LIVE, []), agentPromptFor(LIVE, { key: 'live' }));
+});
+
+// sow-519: the page opens the edit window with the row's own sentence. Inside the extension there is no such window, so the
+// button copies the sentence itself.
+test('a row asks the page to open the edit window, and copies the sentence where there is none', async () => {
+  const draft = { ...LIVE, isDraft: true, store: 'kv' };
+  const button = (i) => Object.assign(new EventTarget(), { dataset: { agentEdit: String(i) }, textContent: 'Edit with your agent' });
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const copied = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (t) => { copied.push(t); } } } });
+  try {
+    const [onPage, inExtension] = [button(0), button(1)];
+    wireAgentEdits([onPage, inExtension], () => [draft, LIVE], () => []);
+    const asked = [];
+    onPage.addEventListener('gbti:edit-with-agent', (e) => { asked.push(e); e.preventDefault(); });
+    onPage.dispatchEvent(new Event('click'));
+    await new Promise((r) => setTimeout(r));
+    assert.equal(asked[0].detail.words, rowPrompt(draft, []), 'a draft row carries the draft sentence');
+    assert.ok(asked[0].bubbles && asked[0].composed, 'it leaves the shadow root, so the page hears it');
+    assert.deepEqual(copied, [], 'the window has the copy button');
+    inExtension.dispatchEvent(new Event('click'));
+    await new Promise((r) => setTimeout(r));
+    assert.deepEqual(copied, [rowPrompt(LIVE, [])]);
+    assert.equal(inExtension.textContent, 'Copied. Paste it to your agent');
+  } finally { if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator; }
 });
 
 test('the starter prompts are shippable copy', () => {

@@ -37,15 +37,33 @@ test('no page kept the old pill, and every pill is the shared one', () => {
 });
 
 test('the window says what to paste, how to connect, and what happens next', () => {
-  const s = read('src/components/OwnerEdit.astro');
-  assert.match(s, /data-owner-edit data-owner=\{author\} hidden/, 'the bar starts hidden');
-  assert.match(s, /\.oe-bar\[hidden\] \{ display: none; \}/, 'and a display rule cannot show it');
+  const s = read('src/components/EditWindow.astro');
   assert.match(s, /<CopyButton text=\{words\}/, 'what is copied is what is shown');
   assert.match(s, /<ConnectAgent tabs=\{connectTabs\}/, 'the same commands as the setup page');
   assert.match(s, /\{SIGN_IN_WORDS\}/);
   assert.match(s, /border-radius: 0/, 'dialog corners are square (owner, 2026-09-30)');
-  const text = s.slice(s.indexOf('{path && ('), s.indexOf('<style>')).replace(/<[^>]+>/g, ' ');
+  const text = s.slice(s.indexOf('<dialog'), s.indexOf('<style>')).replace(/<[^>]+>/g, ' ');
   assert.doesNotMatch(text, /[—–]|n't|'re|'ll|'ve/, 'the writing rules');
+  const bar = read('src/components/OwnerEdit.astro');
+  assert.match(bar, /data-owner-edit data-owner=\{author\} hidden/, 'the bar starts hidden');
+  assert.match(bar, /\.oe-bar\[hidden\] \{ display: none; \}/, 'and a display rule cannot show it');
+  assert.match(bar, /<EditWindow heading="Edit this page" words=\{words\}/);
+});
+
+test('the WorkBench opens the same window for a row, with that row\'s sentence', () => {
+  const wb = read('src/pages/workbench.astro');
+  assert.match(wb, /<EditWindow heading="Edit with your agent" outcome="It goes live about 3 minutes later\." \/>/);
+  assert.match(wb, /To change something, press Edit with your agent\./);
+  const s = read('src/components/EditWindow.astro');
+  assert.match(s, /addEventListener\('gbti:edit-with-agent'[\s\S]*?e\.preventDefault\(\);[\s\S]*?shown\.textContent = words;[\s\S]*?copy\.dataset\.copy = words;/, 'shown and copied from one sentence');
+  assert.match(s, /gbti:copy-reset/, 'never "Copied" for an item that was not');
+});
+
+// Browser editing ended on 2026-12-15. The extension page said otherwise until sow-519.
+test('the extension page does not offer browser editing', () => {
+  const s = read('src/pages/extension/index.astro');
+  assert.doesNotMatch(s, /Edit in the browser|you use in the browser|publish your work in place|start drafting and publishing|has the download/i);
+  assert.match(s, /through your own AI agent/);
 });
 
 test('someone signed out is told where the edit control is, except on GBTI pages', () => {

@@ -1,11 +1,14 @@
 // sow-508: the WorkBench content rows when the workspace is VIEW-ONLY (the handbook page sets view-only). Publishing an
-// article, project or prompt is through the member's agent, so a row carries Preview, View live, Copy agent prompt and,
+// article, project or prompt is through the member's agent, so a row carries Preview, View live, Edit with your agent and,
 // for an item that is live, Unpublish (taking your own work down is not editing it, and no agent tool does it). A draft
 // row keeps Discard. Nothing here opens an editor.
 import { esc } from '../base.mjs';
 import { glyphFor } from '../cat-glyph.mjs';
 import { contentState, previewHrefFor, agentPromptFor } from '../handbook-core.mjs';
 export { viewOnlyEditorState } from '../handbook-core.mjs'; // the workspace reads it through this module
+
+/** The row's edit button. Ali Khallad read "Copy agent prompt" as something other than editing (sow-519). */
+export const EDIT_LABEL = 'Edit with your agent';
 
 export const VIEW_ROWS_CSS = `
   :host([view-only]) .tabs, :host([view-only]) .profile { display: none !important; }
@@ -27,7 +30,7 @@ export function viewRowHtml(it, i, { drafts = [], publicPath = null, isExt = fal
   const acts = [
     preview ? `<a class="btn" href="${esc(isExt ? site + preview : preview)}"${out}>Preview</a>` : '',
     live ? `<a class="btn" href="${esc(isExt ? site + live : live)}"${out}>View live</a>` : '',
-    `<button class="btn" data-copy-prompt="${i}" type="button">Copy agent prompt</button>`,
+    `<button class="btn" data-agent-edit="${i}" type="button">${EDIT_LABEL}</button>`,
     state.key === 'live' && !it.isDraft ? `<button class="btn" data-status="${i}" data-to="draft" type="button">Unpublish</button>` : '',
     it.isDraft && it.store !== 'repo' ? `<button class="btn" data-drow-discard="${i}" type="button">Discard</button>` : '',
   ].join('');
@@ -36,24 +39,30 @@ export function viewRowHtml(it, i, { drafts = [], publicPath = null, isExt = fal
     + `<span class="right"><span class="pill ${esc(state.key)}">${esc(state.label)}</span>${acts}</span></li>`;
 }
 
-/** The sentence the Copy agent prompt button puts on the clipboard for a row. */
+/** The sentence a row's edit button gives the member for their agent. */
 export function rowPrompt(it, drafts = []) {
   return agentPromptFor(it, contentState(it, drafts));
 }
 
-/** Copy each row's agent sentence on click. A blocked clipboard shows the sentence to copy by hand. */
-export function wireCopyPrompts(buttons, view, drafts) {
+/**
+ * Wire each row's edit button. It asks the page to open the edit window (EditWindow.astro), which shows the sentence, how
+ * to connect an agent and what happens next. A host without that window leaves the event alone, and the button copies the
+ * sentence itself. A blocked clipboard shows the sentence to copy by hand.
+ */
+export function wireAgentEdits(buttons, view, drafts) {
   for (const b of buttons) {
     b.addEventListener('click', async () => {
-      const it = view()[Number(b.dataset.copyPrompt)];
+      const it = view()[Number(b.dataset.agentEdit)];
       if (!it) return;
-      const text = rowPrompt(it, drafts());
+      const words = rowPrompt(it, drafts());
+      const ask = new CustomEvent('gbti:edit-with-agent', { detail: { words }, bubbles: true, composed: true, cancelable: true });
+      if (!b.dispatchEvent(ask)) return;
       try {
-        await navigator.clipboard.writeText(text);
-        b.textContent = 'Copied';
-        setTimeout(() => { b.textContent = 'Copy agent prompt'; }, 2000);
+        await navigator.clipboard.writeText(words);
+        b.textContent = 'Copied. Paste it to your agent';
+        setTimeout(() => { b.textContent = EDIT_LABEL; }, 2500);
       } catch {
-        if (typeof prompt === 'function') prompt('Copy this and paste it to your agent', text);
+        if (typeof prompt === 'function') prompt('Copy this and paste it to your agent', words);
       }
     });
   }

@@ -1,13 +1,14 @@
 ---
 // sow-508 (owner, 2026-12-15): the WorkBench is a HANDBOOK. Publishing articles, projects and prompts is through the
 // member's AI agent (the GBTI MCP server) only, so this page explains how to connect one, shows the member's content
-// VIEW-ONLY (Preview, View live, Copy agent prompt), shows every component the agent can use, and lists every field
+// VIEW-ONLY (Preview, View live, Edit with your agent), shows every component the agent can use, and lists every field
 // each type takes. Shares and the profile stay editable here (owner). Saved, Following, Earnings and Pull requests are
 // the "Your library" group. Design: round 1 option C on the WorkBench canvas, without numbered circles.
 // The member list is the same <gbti-lock-gate><gbti-workspace> the page always mounted, in its view-only mode; the
 // left menu drives its tab through the #tab= hash it already follows. noindex: a private member page.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HomeShareModal from '../components/home/HomeShareModal.astro'; // sow-225: the shared share bar + modal
+import EditWindow from '../components/EditWindow.astro'; // sow-519: a row's Edit with your agent opens it
 import Prose from '../components/blog/Prose.astro';
 import { mcpPrompt } from '../lib/mcp-guide'; // 2026-12-15 (owner): the setup section is the prompt alone; the guide has the rest
 import { COMPONENTS } from '../../client/src/components-catalog.mjs';
@@ -67,7 +68,7 @@ const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']
 
         <section id="content" class="hb-sec">
           <h2 class="h2" data-wb-title>Your articles</h2>
-          <p class="hb-p" data-wb-note>To change something, copy its prompt and paste it to your agent. Preview shows a draft as its page will look, and that is where you accept it for publishing.</p>
+          <p class="hb-p" data-wb-note>To change something, press Edit with your agent. Preview shows a draft as its page will look, and that is where you accept it for publishing.</p>
           <div class="home-share-bar wb-share" data-wb-share hidden>
             <button type="button" class="hsb-open" data-share-open>
               <img class="hsb-av" alt="" width="34" height="34" decoding="async" />
@@ -82,6 +83,7 @@ const TYPES = [['post', 'Article'], ['project', 'Project'], ['prompt', 'Prompt']
           <div data-wb-loading class="wb-loading">Loading your WorkBench&hellip;</div>
           <div data-wb-error class="wb-loading" hidden>Cannot reach the server right now. Your session is still active. <button type="button" data-wb-retry class="wb-retry">Retry</button></div>
           <gbti-lock-gate><gbti-workspace view-only></gbti-workspace></gbti-lock-gate>
+          <EditWindow heading="Edit with your agent" outcome="It goes live about 3 minutes later." />
         </section>
 
         <section id="components" class="hb-sec">
