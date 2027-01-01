@@ -160,7 +160,7 @@ links:
       Added 2026-10-28 for Ali's share of this SurfacedBy article (members/bomsn/shares/20260928191738-...). The
       blog page loads the tracking script (measured 2026-10-28), so the atp parameter attributes here.
   - path: /outbound/opengeo
-    destination: https://github.com/surfacedby/OpenGEO
+    destination: https://github.com/surfacedby/AsCited
     partner: opengeo
     status: live
     note: >-
@@ -170,3 +170,5 @@ links:
       GitHub carries no referral parameter. The money is in the managed SurfacedBy API OpenGEO offers as one of
       its connections; a reader who goes on to surfacedby.com through /outbound/surfacedby is the one credited.
       Repoint this, keeping the path, if OpenGEO ever gets a page on surfacedby.com that loads the Affonso script.
+      Repointed 2027-01-01: OpenGEO was renamed AsCited on 2026-12-27 and its repository moved with it. The path keeps the
+      old name so links already sent keep working.

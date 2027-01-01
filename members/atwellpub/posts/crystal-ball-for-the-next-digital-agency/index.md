@@ -117,7 +117,7 @@ For narrative, we are imagining a scenario where WordPress is the underlying CMS
 
 ### 2.4 Generative Engine Optimization
 
-- OpenGEO and comparable GEO tooling.
+- AsCited (formerly OpenGEO) and comparable GEO tooling.
 - AI search visibility monitoring.
 - Brand mention and citation analysis.
 - Content recommendations for generative search.
