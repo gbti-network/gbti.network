@@ -120,6 +120,7 @@ export function contentRepoPath(type: 'post' | 'project' | 'prompt' | 'profile',
  * repeating the same few lines. `ownerAttr` names the data attribute the page stamped the item's owner into.
  * No-ops off the browser (this module is also imported server-side, e.g. EditHooks.astro's frontmatter).
  * sow-346: `allow` swaps the rule, for the profile page's owner-only link (isOwnProfile).
+ * sow-519: articles, projects and prompts left this helper; OwnerEdit.astro has their control. Shares and profiles use it.
  */
 export function wireEditAffordance(selector: string, ownerAttr: string, allow: (identity: MemberSignal | null, owner: string) => boolean = canEditItem): void {
   if (typeof document === 'undefined') return;
@@ -129,18 +130,4 @@ export function wireEditAffordance(selector: string, ownerAttr: string, allow: (
   const apply = (identity: MemberSignal | null) => { btn.hidden = !allow(identity, owner); };
   apply(currentIdentity(readMemberSignal()));
   onMemberSignal(apply);
-  // sow-508: the owner's button copies a sentence for their AI agent (articles, projects and prompts are changed through
-  // the agent now). A blocked clipboard shows the sentence to copy by hand; with no script the link opens the WorkBench.
-  const promptText = btn.getAttribute('data-agent-prompt');
-  if (!promptText) return;
-  btn.addEventListener('click', async (e) => {
-    e.preventDefault();
-    const label = btn.querySelector('[data-edit-label]');
-    try {
-      await navigator.clipboard.writeText(promptText);
-      if (label) { label.textContent = 'Copied. Paste it to your agent'; setTimeout(() => { label.textContent = 'Copy agent prompt'; }, 2500); }
-    } catch {
-      window.prompt('Copy this and paste it to your AI agent', promptText);
-    }
-  });
 }

@@ -6,6 +6,7 @@
 // <Content />) and "closing" (the shared components every layout composes, unchanged, per [slug].astro's own
 // header comment); a THIRD slot, "rail", is Journal-only -- [slug].astro reslots FavoritedBy into it instead
 // of "closing" for this layout, matching the design mock's "Favorited by" placement inside the rail.
+import EditPill from '../EditPill.astro'; // sow-519: a superadmin's control on somebody else's page
 import { Image } from 'astro:assets';
 import Prose from './Prose.astro';
 import FootnotesLast from '../FootnotesLast.astro';
@@ -20,7 +21,6 @@ import { aliasSlugsOf } from '../../lib/content-index.mjs';
 import { breadcrumb, leafKey, leafLabel } from '../../lib/taxonomy';
 import { ART_OVERVIEW_ID, coverDimensions } from '../../lib/article-page.mjs';
 import { contentRepoPath } from '../../lib/content';
-import { agentPromptFor } from '../../../client-ui/src/handbook-core.mjs'; // sow-508: changes go through the member's agent
 
 interface Props {
   d: any; // CollectionEntry<'post'>['data']
@@ -36,24 +36,15 @@ const dims = coverDimensions('journal');
 // sow-183: the owner/superadmin Edit affordance, matching the project page's hero pill. The href is public
 // build-time data; only visibility is a runtime decision (this component's own script block, below).
 const editPath = contentRepoPath('post', d.author, d.slug);
-// sow-508 (owner, 2026-12-15): an owner changes this through their AI agent. The button copies a sentence naming it;
-// without script it opens their list in the WorkBench.
-const editHref = editPath ? '/workbench/#tab=post' : null;
-const editPrompt = editPath ? agentPromptFor({ type: 'post', title: d.title, path: editPath }, { key: 'live' }) : '';
 // sow-458: the row holds the Edit control only (the sow-323 Approve button retired with editorial review).
-const hasTools = Boolean(editHref);
+const hasTools = Boolean(editPath);
 ---
 <section class="art-shell band">
   <div class="art-j-grid art-wrap">
     <div class="art-j-col">
       {hasTools && (
         <div class="art-j-edit-row">
-          {editHref && (
-            <a href={editHref} data-agent-prompt={editPrompt} title="Copy a sentence to paste to your AI agent" class="detail-edit" data-detail-edit data-detail-owner={d.author} hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              <span data-edit-label>Copy agent prompt</span>
-            </a>
-          )}
+          {editPath && <EditPill class="detail-edit" />}
         </div>
       )}
       <h1 data-gbti-region="title" class="art-j-title">{d.title}</h1>
@@ -144,8 +135,4 @@ const hasTools = Boolean(editHref);
   import { initToc, fitStickyRail } from '../../lib/pd-enhance.mjs';
   initToc(document, 'art');
   fitStickyRail(document.querySelector('.art-j-rail')); // a rail taller than the window scrolls with the article until its end shows, then sticks
-
-  // sow-183: the owner/superadmin Edit pill. See projects/[slug].astro / src/lib/content.ts for the shared pattern.
-  import { wireEditAffordance } from '../../lib/content';
-  wireEditAffordance('[data-detail-edit]', 'data-detail-owner');
 </script>

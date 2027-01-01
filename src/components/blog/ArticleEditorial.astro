@@ -5,6 +5,7 @@
 // layout: d (the post's frontmatter data), isStub (already-resolved SOW-016 Mode B boolean), a "body" slot
 // carrying the rendered <Content />, and a "closing" slot carrying the shared + article-only components
 // ([slug].astro composes and slots both in, this component never re-implements them).
+import EditPill from '../EditPill.astro'; // sow-519: a superadmin's control on somebody else's page
 import { Image } from 'astro:assets';
 import Prose from './Prose.astro';
 import FootnotesLast from '../FootnotesLast.astro';
@@ -19,7 +20,6 @@ import { breadcrumb, leafKey } from '../../lib/taxonomy';
 import CategoryCrumbs from '../CategoryCrumbs.astro'; // sow-174: the inert full breadcrumb becomes linked crumbs
 import { ART_OVERVIEW_ID, coverDimensions } from '../../lib/article-page.mjs';
 import { contentRepoPath } from '../../lib/content';
-import { agentPromptFor } from '../../../client-ui/src/handbook-core.mjs'; // sow-508: changes go through the member's agent
 
 interface Props {
   d: any; // CollectionEntry<'post'>['data']
@@ -39,10 +39,6 @@ const dims = coverDimensions('editorial');
 // sow-183: the owner/superadmin Edit affordance, matching the project page's hero pill. The href is public
 // build-time data; only visibility is a runtime decision (this component's own script block, below).
 const editPath = contentRepoPath('post', d.author, d.slug);
-// sow-508 (owner, 2026-12-15): an owner changes this through their AI agent. The button copies a sentence naming it;
-// without script it opens their list in the WorkBench.
-const editHref = editPath ? '/workbench/#tab=post' : null;
-const editPrompt = editPath ? agentPromptFor({ type: 'post', title: d.title, path: editPath }, { key: 'live' }) : '';
 ---
 <section class="art-shell band">
   {hasHero ? (
@@ -51,12 +47,7 @@ const editPrompt = editPath ? agentPromptFor({ type: 'post', title: d.title, pat
       {/* sow-323 follow-up: see projects/[slug].astro. The FLAT header below keeps its normal-flow row, where
           the pill was never covered. */}
       <div class="pd-hero-tools">
-        {editHref && (
-          <a href={editHref} data-agent-prompt={editPrompt} title="Copy a sentence to paste to your AI agent" class="pd-hero-edit" data-detail-edit data-detail-owner={d.author} hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            <span data-edit-label>Copy agent prompt</span>
-          </a>
-        )}
+        {editPath && <EditPill class="pd-hero-edit" />}
       </div>
       <div class="art-e-hero-in">
         <div class="art-e-cats"><CategoryCrumbs categories={d.categories} class="art-e-cat" /></div>
@@ -66,12 +57,7 @@ const editPrompt = editPath ? agentPromptFor({ type: 'post', title: d.title, pat
     </div>
   ) : (
     <div class="art-e-header-flat">
-      {editHref && (
-        <a href={editHref} data-agent-prompt={editPrompt} title="Copy a sentence to paste to your AI agent" class="detail-edit" data-detail-edit data-detail-owner={d.author} hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          <span data-edit-label>Copy agent prompt</span>
-        </a>
-      )}
+      {editPath && <EditPill class="detail-edit" />}
       <div class="art-e-cats"><CategoryCrumbs categories={d.categories} class="art-e-cat" /></div>
       <h1 data-gbti-region="title" class="art-e-title">{d.title}</h1>
       <ContentMeta author={d.author} publishedAt={d.publishedAt} stack={stack} />
@@ -130,9 +116,4 @@ const editPrompt = editPath ? agentPromptFor({ type: 'post', title: d.title, pat
   import { initToc, fitStickyRail } from '../../lib/pd-enhance.mjs';
   initToc(document, 'art');
   fitStickyRail(document.querySelector('.art-e-aside')); // a rail taller than the window scrolls with the article until its end shows, then sticks
-
-  // sow-183: the owner/superadmin Edit pill (either the hero or the flat-header variant -- exactly one
-  // renders, never both). See projects/[slug].astro / src/lib/content.ts for the shared pattern.
-  import { wireEditAffordance } from '../../lib/content';
-  wireEditAffordance('[data-detail-edit]', 'data-detail-owner');
 </script>

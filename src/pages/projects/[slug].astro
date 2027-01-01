@@ -1,4 +1,5 @@
 ---
+import EditPill from '../../components/EditPill.astro'; // sow-519: a superadmin's control on somebody else's page
 import InlineCode from '../../components/InlineCode.astro'; // sow-449: `backticks` in a short description show as code
 import { plainInline } from '../../lib/inline-code.mjs';
 // sow-172: the project detail page, rebuilt on the "Doc Shell" layout (design direction 1b).
@@ -27,12 +28,12 @@ import { buildAvatarIndex, avatarStack } from '../../lib/avatars';
 import ContentActions from '../../components/ContentActions.astro';
 import ContentFooter from '../../components/ContentFooter.astro';
 import DeployStatusNotice from '../../components/DeployStatusNotice.astro';
+import OwnerEdit from '../../components/OwnerEdit.astro'; // sow-519: the author's Edit this page bar and window
 import TouchSignal from '../../components/TouchSignal.astro';
 import { refCodeForAuthor } from '../../lib/referral';
 import { defaultFeatureImage } from '../../lib/feature-image';
 import LockedBody from '../../components/LockedBody.astro';
 import { hasPublicPage, isStub, contentRepoPath } from '../../lib/content';
-import { agentPromptFor } from '../../../client-ui/src/handbook-core.mjs'; // sow-508: changes go through the member's agent
 import CategoryCrumbs from '../../components/CategoryCrumbs.astro'; // sow-174: linked hero crumbs
 import { favoriteCount, favoritedBy } from '../../lib/favorites';
 import FavoritedBy from '../../components/FavoritedBy.astro'; // SOW-114: the opt-in favoriter list
@@ -111,10 +112,6 @@ const favs = favoriteCount('project', d.slug, aliasSlugsOf(d));
 // exposes); only VISIBILITY is a runtime decision, toggled client-side from the member signal once resolved,
 // so an anonymous or non-owning visitor never sees the button flash before script runs.
 const editPath = contentRepoPath('project', d.author, d.slug);
-// sow-508 (owner, 2026-12-15): an owner changes this through their AI agent. The button copies a sentence naming it;
-// without script it opens their list in the WorkBench.
-const editHref = editPath ? '/workbench/#tab=project' : null;
-const editPrompt = editPath ? agentPromptFor({ type: 'project', title: d.title, path: editPath }, { key: 'live' }) : '';
 
 const shots = stub ? [] : normalizeGallery(d.gallery);
 const galleryStyle = resolveGalleryStyle(d.galleryStyle, shots.length);
@@ -195,6 +192,7 @@ const lockedHint = (l: { encrypted?: boolean }) =>
     : 'Members only. Open in the GBTI client to unlock.';
 ---
 <BaseLayout title={d.title} description={plainInline(d.shortDescription)} ogImage={(d.featuredImage ?? d.banner ?? d.icon)?.src ?? defaultFeatureImage('project')} ogImageSize={imageFieldSize(d.featuredImage ?? d.banner ?? d.icon)} noindex={stub ? 'noindex' : false}>
+  <OwnerEdit type="project" slug={d.slug} title={d.title} author={d.author} wrap="pd-wrap" />
   <DeployStatusNotice type="project" slug={d.slug} updatedAt={d.updatedAt} />
   <div class="pd-shell">
     <!-- Hero: the banner, scrimmed, with the project mark and the one-line pitch sitting on it. -->
@@ -204,12 +202,7 @@ const lockedHint = (l: { encrypted?: boolean }) =>
       {/* sow-323 follow-up: one positioned row for both superadmin controls. Apart, the Approve pill fell into
           the hero's flow and was painted over by the cover image. */}
       <div class="pd-hero-tools">
-        {editHref && (
-          <a href={editHref} data-agent-prompt={editPrompt} title="Copy a sentence to paste to your AI agent" class="pd-hero-edit" data-pd-hero-edit data-pd-owner={d.author} hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            <span data-edit-label>Copy agent prompt</span>
-          </a>
-        )}
+        {editPath && <EditPill class="pd-hero-edit" />}
       </div>
       <div class="pd-wrap pd-hero-in">
         <Image src={markImage} alt={`${d.title} icon`} width={124} height={124} class="pd-mark" />
@@ -457,7 +450,7 @@ const lockedHint = (l: { encrypted?: boolean }) =>
       </div>
     </div>
   </div>
-  {/* sow-508: no in-page editor; an owner changes this through their AI agent (the Copy agent prompt button). */}
+  {/* sow-508: no in-page editor; an owner changes this through their AI agent (the Edit this page bar, OwnerEdit). */}
   <TouchSignal type="project" ownerId={refCodeForAuthor(d.author)} slug={d.slug} />
 </BaseLayout>
 
@@ -467,11 +460,4 @@ const lockedHint = (l: { encrypted?: boolean }) =>
   import { initToc, initCarousel } from '../../lib/pd-enhance.mjs';
   initToc();
   initCarousel();
-
-  // sow-175/183: the hero Edit button. The href is already baked in server-side; only visibility is decided
-  // here, from the site-wide member signal BaseLayout already hydrates. Presentation only, matching every
-  // other use of this signal: the SOW-005 gate / the Worker's authorizeSuperadmin are the real boundary if a
-  // non-owner ever reached the editor directly. Shared with every other content-detail page's Edit pill.
-  import { wireEditAffordance } from '../../lib/content';
-  wireEditAffordance('[data-pd-hero-edit]', 'data-pd-owner');
 </script>

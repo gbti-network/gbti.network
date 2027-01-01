@@ -1,0 +1,35 @@
+---
+// sow-519: one Copy button. It puts `text` on the clipboard and says so for a few seconds. A blocked clipboard shows the
+// text to copy by hand, the WorkBench's fallback.
+interface Props { text: string; label?: string; done?: string; class?: string; autofocus?: boolean }
+const { text, label = 'Copy', done = 'Copied', class: cls = 'btn btn-ghost', autofocus = false } = Astro.props;
+---
+<button type="button" class={`${cls} cpb`} data-copy={text} data-copy-done={done} autofocus={autofocus || undefined}>
+  <svg class="cpb-idle" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h8" /></svg>
+  <svg class="cpb-done" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+  <span data-copy-label aria-live="polite">{label}</span>
+</button>
+
+<style>
+  .cpb { gap: 8px; }
+  .cpb svg { flex: none; }
+  .cpb-done { display: none; }
+  .cpb.is-copied .cpb-idle { display: none; }
+  .cpb.is-copied .cpb-done { display: block; }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+    const label = btn.querySelector<HTMLElement>('[data-copy-label]');
+    const idle = label?.textContent || '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    btn.addEventListener('click', async () => {
+      const text = btn.dataset.copy || '';
+      try { await navigator.clipboard.writeText(text); } catch { prompt('Copy this', text); return; }
+      btn.classList.add('is-copied');
+      if (label) label.textContent = btn.dataset.copyDone || 'Copied';
+      clearTimeout(timer);
+      timer = setTimeout(() => { btn.classList.remove('is-copied'); if (label) label.textContent = idle; }, 3000);
+    });
+  });
+</script>

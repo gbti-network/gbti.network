@@ -2,7 +2,8 @@
 // claim here was performed on 2026-09-09 against the bundled server (extension/mcp/gbti-network-mcp.mjs): it
 // answered the initialize handshake as gbti-network 0.1.0 on protocol 2024-11-05 and listed its tools. The
 // server ships INSIDE the extension package under mcp/ (extension/package.mjs) and, since 2026-12-15, as its own
-// one-file download beside it (MCP_DOWNLOAD); there is no npm package.
+// one-file download beside it (MCP_DOWNLOAD). Since 2027-01-01 it also has its own repository (MCP_REPO_URL), which is what
+// the guide gives first; there is no npm package.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -13,25 +14,33 @@ export const MCP_FILE_IN_PACKAGE = 'mcp/gbti-network-mcp.mjs';
 export const MCP_DOWNLOAD = '/extension/gbti-network-mcp.mjs';
 export const MCP_DOWNLOAD_URL = `https://gbti.network${MCP_DOWNLOAD}`;
 
-/** Where the member saved that file: the path they fill in. */
-const SERVER_PATH = '<the-folder-you-saved-it-in>/gbti-network-mcp.mjs';
+/** sow-519: the server's own public repository. Installing from it needs no download and no extension, and `npx` picks up a
+ *  new version each time the agent starts the server (both proved against the live repository on 2027-01-01). */
+export const MCP_REPO_URL = 'https://github.com/gbti-network/mcp';
+const NPX_ARGS = ['-y', 'github:gbti-network/mcp'];
 
-/** The one-line Claude Code registration, with the path a member fills in. */
-export const claudeCodeAddCommand = `claude mcp add gbti-network -- node ${SERVER_PATH}`;
+/** The one-line registrations. Both were run in a clean setup before they were written here. */
+export const claudeCodeAddCommand = `claude mcp add --scope user gbti-network -- npx ${NPX_ARGS.join(' ')}`;
+export const codexAddCommand = `codex mcp add gbti-network -- npx ${NPX_ARGS.join(' ')}`;
 
 /** The generic agent config (Claude Desktop, Cursor, and the rest read this shape). */
-export const agentConfigJson = JSON.stringify({ mcpServers: { 'gbti-network': { command: 'node', args: [SERVER_PATH] } } }, null, 2);
+export const agentConfigJson = JSON.stringify({ mcpServers: { 'gbti-network': { command: 'npx', args: NPX_ARGS } } }, null, 2);
 
-/** The prompt a member pastes into Claude Code. A line array so the placeholders read cleanly. */
+/** For a computer without Git: the one-file download, with the path the member fills in. */
+export const fileAddCommand = 'claude mcp add --scope user gbti-network -- node <the-folder-you-saved-it-in>/gbti-network-mcp.mjs';
+
+/** What a member says to a connected agent to sign in. */
+export const SIGN_IN_WORDS = 'Sign me in to GBTI Network.';
+
+/** The prompt a member pastes into their agent. A line array so the placeholders read cleanly. */
 export const mcpPrompt = [
-  'Set up the GBTI Network MCP server in Claude Code so you can publish and maintain my GBTI content.',
+  'Set up the GBTI Network MCP server so you can edit and publish my GBTI content.',
   '',
-  // 2026-12-15 (owner, chain #5): the WorkBench offers only this prompt, with no download step before it, so the
-  // agent finds the file the member saved, or fetches it itself.
-  `1. Find the agent server file, gbti-network-mcp.mjs. If I saved it already, ask me which folder it is in. If not, download it from ${MCP_DOWNLOAD_URL} into this project folder. It runs with Node 20 or newer, without the Chrome extension. Then register it as an MCP server:`,
+  '1. Register the server. It needs Node 20 or newer and Git, and works without the Chrome extension. In Claude Code, run:',
   `     ${claudeCodeAddCommand}`,
+  `   For another agent, the command or the settings entry is at ${MCP_REPO_URL}. If Git is missing, download ${MCP_DOWNLOAD_URL} into a folder I will keep, and register it with "node" and its path. Then ask me to start you again, so the server loads.`,
   '',
-  '2. Sign me in: call the login tool, give me the GitHub device URL and code, and after I authorize, call login_confirm. Confirm with whoami.',
+  '2. Sign me in: call the login tool, give me the GitHub address and the code, and after I approve, call login_confirm. Confirm with whoami.',
   '',
   '3. Show what I can work on with list_my_content. Before writing, call list_fields and list_components so you use real field names and blocks. Send any images in the images argument of add_post, add_product or add_prompt, then save a draft and give me its preview link before publishing.',
   '',
@@ -39,9 +48,19 @@ export const mcpPrompt = [
   // collapsed into one on 2026-09-12, so the rule an agent needs is the membership, plus what happens after it
   // publishes. Editorial review was retired on 2026-10-16: an item is live once its pull request merges and
   // the site rebuilds, so the agent is told to wait for both rather than to wait for an approval.
-  'Important: publishing needs an active paid GBTI membership. publish_content only works when my GitHub account holds one, and without it the gate declines the pull request, so check whoami first.',
-  'What I publish goes live once the pull request merges and the site rebuilds, which takes about 2 to 3 minutes. Check pr_status before you tell me an item is live.',
+  'Important: publishing is for members of GBTI Network. Check whoami first: without an active membership the gate declines what you send.',
+  'What I publish goes live once the pull request merges and the site rebuilds, which takes about 3 minutes. Check pr_status before you tell me an item is live.',
 ].join('\n');
+
+export interface ConnectTab { key: string; label: string; text: string; code: string }
+/** How to connect an agent, one tab each. The edit window and the setup page both draw these. */
+export const connectTabs: ConnectTab[] = [
+  { key: 'claude', label: 'Claude Code', text: 'Run this once in a terminal, then start Claude Code again.', code: claudeCodeAddCommand },
+  { key: 'codex', label: 'Codex', text: 'Run this once in a terminal, then start Codex again.', code: codexAddCommand },
+  { key: 'other', label: 'Another agent', text: 'Add this to the MCP settings file of your agent, then start it again.', code: agentConfigJson },
+];
+/** The setup page adds this one: the agent does the steps itself. */
+export const promptTab: ConnectTab = { key: 'prompt', label: 'Let your agent do it', text: 'Paste this into Claude Code, or any agent that can run commands. It adds the server and signs you in. You approve the sign-in.', code: mcpPrompt };
 
 /**
  * The tool names, read from the server's own definitions at build time so the guide can never list a tool the

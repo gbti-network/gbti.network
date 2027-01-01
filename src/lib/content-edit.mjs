@@ -24,3 +24,14 @@ export function isOwnProfile(identity, username) {
   const login = identity?.username || identity?.login;
   return !!login && !!username && String(login).toLowerCase() === String(username).toLowerCase();
 }
+
+/**
+ * sow-519: which edit control an article, project or prompt page shows. The author gets the bar ("This is your page").
+ * A superadmin on somebody else's page gets the small pill, because the bar's sentence would be false there. Everyone
+ * else gets nothing.
+ * @returns {'bar'|'pill'|'none'}
+ */
+export function editControlFor(identity, owner) {
+  if (!canEditItem(identity, owner)) return 'none';
+  return isOwnProfile(identity, owner) ? 'bar' : 'pill';
+}

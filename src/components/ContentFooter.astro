@@ -13,6 +13,7 @@ import AuthorNote from './blog/AuthorNote.astro';
 import FollowNetwork from './FollowNetwork.astro';
 import DigestSubscribe from './mail/DigestSubscribe.astro';
 import { hasAuthorNote } from '../lib/comments';
+import { isNetworkAuthor } from '../lib/network-authors.mjs';
 import type { ShareType } from '../lib/share';
 
 interface Props {
@@ -51,7 +52,17 @@ const skipAuthorBox = hideAuthor || hasAuthorNote(await getCollection('comment')
     guard keeps the two instances from loading Turnstile twice. */}
 <DigestSubscribe variant="inline" quietTurnstile />
 <Comments targetType={type} targetSlug={slug} author={author} wide={wide} aliases={aliases} note={!noteFirst} />
+{/* sow-519: an author who is signed out sees no edit control at all, so the page says where it is. Gone once anybody is
+    signed in; GBTI's own pages skip it. */}
+{!isNetworkAuthor(author) && <p class:list={['own-line', !wide && 'mx-auto']} style={wide ? undefined : 'max-width:800px'}>Is this your page? <button type="button" class="own-in" data-signin>Sign in to edit it</button></p>}
 {/* The social-follow block CLOSES the page, under the discussion (owner request, 2026-08-28; it used to
     sit above the comments, where the digest is now). Was hand-copied, and stale, inside individual
     article markdown; now one shared mount bound to SOCIAL_LINKS. */}
 <FollowNetwork />
+
+<style>
+  .own-line { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; color: var(--fg-soft); }
+  .own-in { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--green-700); text-decoration: underline; cursor: pointer; }
+  .own-in:hover { color: var(--fg); }
+  :global(html.is-gbti-member) .own-line { display: none; }
+</style>

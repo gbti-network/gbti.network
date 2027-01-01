@@ -18,8 +18,14 @@ GBTI's own GitHub App (membership decides whether it merges).
 
 ## Install
 
+To connect an AI agent, install the agent server from its own repository: https://github.com/gbti-network/mcp.
+It needs no clone and no extension.
+
+This package is not on npm. To run the rest of it, work from a clone of this repository:
+
 ```
-npm i -g gbti-network      # or: npx gbti-network
+npm install
+alias gbti="node $PWD/client/src/cli.mjs"
 ```
 
 ## First run

@@ -2,7 +2,8 @@
 // `gbti-network-mcp` (SOW-006): the stdio MCP server for spawn-style agent clients (Claude Code / Desktop).
 // stdio is a trusted spawned child, so it is exempt from the HTTP server's localhost+token hardening. It
 // speaks newline-delimited JSON-RPC and serves the same managed-abstraction tools as the HTTP transport
-// (mcp-tools.dispatch), wired to the same context. Configure an agent to run: `npx gbti-network-mcp`.
+// (mcp-tools.dispatch), wired to the same context. Members install it from
+// github.com/gbti-network/mcp (`npx -y github:gbti-network/mcp`); there is no npm package.
 
 import { createStore } from './store.mjs';
 import { buildContext } from './context.mjs';

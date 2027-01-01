@@ -63,29 +63,32 @@ async function loadGuide() {
   return import(pathToFileURL(out).href);
 }
 
-test('the setup command, the agent config and the prompt all name the standalone file', async () => {
+// sow-519 (owner, 2027-01-01): the server installs from its own repository, independent of the extension. Every route a
+// member is shown carries the same package, and the one file stays as the way in without Git.
+test('every way to connect an agent installs from the repository, and the file stays as the second way', async () => {
   const g = await loadGuide();
   assert.equal(g.MCP_DOWNLOAD, `/extension/${MCP_DOWNLOAD_NAME}`, 'the guide and the packager agree on the address');
-  for (const [name, text] of [['command', g.claudeCodeAddCommand], ['config', g.agentConfigJson], ['prompt', g.mcpPrompt]]) {
-    assert.match(text, /gbti-network-mcp\.mjs/, name);
-    assert.doesNotMatch(text, /unzipped|extension package|mcp\/gbti-network-mcp/, `${name} no longer sends the member into a package`);
+  assert.equal(g.claudeCodeAddCommand, 'claude mcp add --scope user gbti-network -- npx -y github:gbti-network/mcp');
+  assert.equal(g.codexAddCommand, 'codex mcp add gbti-network -- npx -y github:gbti-network/mcp');
+  assert.deepEqual(JSON.parse(g.agentConfigJson), { mcpServers: { 'gbti-network': { command: 'npx', args: ['-y', 'github:gbti-network/mcp'] } } });
+  assert.deepEqual(g.connectTabs.map((t) => [t.label, t.code]), [['Claude Code', g.claudeCodeAddCommand], ['Codex', g.codexAddCommand], ['Another agent', g.agentConfigJson]]);
+  assert.match(g.fileAddCommand, /-- node <[^>]+>\/gbti-network-mcp\.mjs$/, 'the file route names the file and a path to fill in');
+  for (const t of [...g.connectTabs, g.promptTab]) {
+    assert.doesNotMatch(t.code, /npm install|npx (-y )?gbti-network/, `${t.label}: there is no npm package, and anybody could register the name`);
+    assert.doesNotMatch(t.text, /[—–]|n't|'re|'ll|'ve/, `${t.label}: the writing rules`);
   }
-  assert.ok(g.mcpPrompt.includes(g.MCP_DOWNLOAD_URL), 'the prompt gives the agent the download address');
-  assert.match(g.mcpPrompt, /without the Chrome extension/);
 });
 
-// 2026-12-15 (owner, chain #5): the WorkBench shows only this prompt, so a member may or may not have saved the file
-// already. The agent asks where a saved copy is before it downloads another.
-test('the prompt uses the saved file, or downloads it', async () => {
-  const { mcpPrompt, MCP_DOWNLOAD_URL } = await loadGuide();
-  const step1 = mcpPrompt.split('\n').find((l) => l.startsWith('1. '));
-  assert.match(step1, /If I saved it already, ask me which folder it is in/, 'the saved file first');
-  assert.ok(step1.indexOf('If not, download it from ' + MCP_DOWNLOAD_URL) > step1.indexOf('If I saved it already'), 'the download only when there is no saved copy');
-  assert.match(step1, /Then register it as an MCP server:$/);
+test('the setup prompt registers from the repository first, and falls back to the file', async () => {
+  const { mcpPrompt, MCP_DOWNLOAD_URL, MCP_REPO_URL, claudeCodeAddCommand } = await loadGuide();
+  assert.ok(mcpPrompt.indexOf(claudeCodeAddCommand) > 0 && mcpPrompt.indexOf(MCP_DOWNLOAD_URL) > mcpPrompt.indexOf(claudeCodeAddCommand), 'the command, then the file');
+  assert.ok(mcpPrompt.includes(MCP_REPO_URL), 'other agents are sent to the repository');
+  assert.match(mcpPrompt, /If Git is missing, download/);
+  assert.match(mcpPrompt, /without the Chrome extension/);
   assert.doesNotMatch(mcpPrompt, /[—–]|n't|'re|'ll|'ve/, 'the writing rules');
 });
 
-test('the MCP guide offers the agent server download first, and the package line opens the extension page', () => {
+test('the MCP guide offers the agent server download, and the package line opens the extension page', () => {
   const guide = read('src/pages/workbench/mcp/index.astro');
   const primary = guide.indexOf('href={MCP_DOWNLOAD} download>');
   const pkg = guide.indexOf('href="/extension/" target="_blank" rel="noopener">It also ships in the extension package');

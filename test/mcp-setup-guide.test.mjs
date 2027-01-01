@@ -1,12 +1,14 @@
-// 2026-12-15 (owner, chain #5): the MCP setup guide as picked in the design round "MCP setup guide, round 1",
-// option A. Large plain step numbers in a margin column, never a circle; step 2 shows the setup prompt first and
-// the manual install on a second tab; a way back to the WorkBench above the title and at the end. Source-level
-// guards over the page; the rendered behaviour (tabs by click and keyboard, Copy, new tabs) is checked in a browser.
+// The MCP setup guide. Large plain step numbers in a margin column, never a circle, and a way back to the WorkBench above
+// the title and at the end (owner, 2026-12-15). sow-519 (owner, 2027-01-01): step 1 is one command per agent, with the
+// setup prompt as the last tab and the file download folded under it. Source-level guards over the page and the parts it
+// shares with the Edit this page window; the rendered behaviour is checked in a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const src = fs.readFileSync(new URL('../src/pages/workbench/mcp/index.astro', import.meta.url), 'utf8');
+const connect = fs.readFileSync(new URL('../src/components/ConnectAgent.astro', import.meta.url), 'utf8');
+const copyButton = fs.readFileSync(new URL('../src/components/CopyButton.astro', import.meta.url), 'utf8');
 const markup = src.slice(src.indexOf('<BaseLayout'), src.indexOf('<script>'));
 const style = src.slice(src.indexOf('<style>'), src.indexOf('</style>'));
 const between = (from, to) => markup.slice(markup.indexOf(from), markup.indexOf(to, markup.indexOf(from)));
@@ -18,31 +20,29 @@ test('the steps are large plain numbers, never circles', () => {
   assert.match(num, /font-size: 120px/, 'an oversized number');
   assert.doesNotMatch(num, /(^|;)\s*(border[a-z-]*|background[a-z-]*|width|height|outline|box-shadow)\s*:/, 'no ring, disc or box around it');
   const nums = [...markup.matchAll(/<span class="mcp-num" aria-hidden="true">(\d)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(nums, ['1', '2'], 'two steps, the number decorative beside its heading');
+  assert.deepEqual(nums, ['1', '2', '3'], 'three steps, the number decorative beside its heading');
   assert.ok(markup.includes('<li class="mcp-step" id="get-package">'), 'the old #get-package address still lands on step 1');
 });
 
-test('step 2 shows the setup prompt first, with the manual install on a second tab', () => {
-  const tabs = [...markup.matchAll(/<button type="button" class="mcp-tab" role="tab"[^>]*>([^<]+)<\/button>/g)];
-  assert.deepEqual(tabs.map((m) => m[1]), ['Copy the setup prompt', 'Install by hand']);
-  assert.match(tabs[0][0], /aria-selected="true" tabindex="0"/, 'the prompt tab is selected and in the tab order');
-  assert.match(tabs[1][0], /aria-selected="false" tabindex="-1"/, 'the manual tab is not shown first');
-  assert.match(markup, /id="panel-prompt" aria-labelledby="tab-prompt" tabindex="0">/, 'the prompt panel is visible');
-  assert.match(markup, /id="panel-manual" aria-labelledby="tab-manual" tabindex="0" hidden>/, 'the manual panel starts hidden');
-  assert.match(style, /\.mcp-wrap \[hidden\] \{ display: none !important; \}/, 'a display rule can never override hidden');
-  const prompt = between('id="panel-prompt"', 'id="panel-manual"');
-  assert.ok(prompt.includes('<code>{mcpPrompt}</code>') && prompt.includes('data-copy-text={mcpPrompt}'), 'the prompt, shown and copied from one source');
-  const manual = between('id="panel-manual"', '</li>');
-  for (const want of ['{claudeCodeAddCommand}', '{agentConfigJson}', '>login<', '>login_confirm<', '>whoami<']) assert.ok(manual.includes(want), `the manual tab has ${want}`);
-  assert.doesNotMatch(markup, /<h3>Sign in through the agent|Or paste this prompt/, 'the old steps 3 and 4 folded into the tabs');
+test('step 1 gives one command per agent, then the setup prompt, then the file', () => {
+  const step = between('id="get-package"', 'id="set-up"');
+  assert.ok(step.includes('<ConnectAgent tabs={[...connectTabs, promptTab]} idBase="setup" primary />'), 'the commands come from the guide, the prompt last');
+  assert.ok(step.includes('href={MCP_REPO_URL}'), 'the repository is linked');
+  const file = between('<details class="mcp-file">', '</details>');
+  assert.ok(file.includes('{fileAddCommand}') && file.includes('href={MCP_DOWNLOAD} download'), 'the file route, with its own command');
+  assert.ok(between('id="set-up"', 'id="first-change"').includes('<CopyButton text={SIGN_IN_WORDS} />'), 'step 2 is the sentence to sign in with');
+  assert.ok(between('id="first-change"', '</ol>').includes('<b>Edit this page</b>'), 'step 3 names the button a page shows');
 });
 
 test('the tabs answer the keyboard and the copy button confirms', () => {
-  const script = src.slice(src.indexOf('<script>'), src.indexOf('</script>'));
-  for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) assert.ok(script.includes(`'${key}'`), `${key} moves between the tabs`);
-  assert.match(script, /panel\.hidden = !on/, 'one panel at a time, by the hidden attribute');
-  assert.match(script, /navigator\.clipboard\.writeText\(text\)[\s\S]*?prompt\('Copy this', text\)/, 'a blocked clipboard shows the text to copy by hand');
-  assert.ok(markup.includes('data-copy-done hidden>') && markup.includes('data-copy-hint hidden>Paste it into your agent.'), 'Copied and the paste hint wait until a copy');
+  assert.match(connect, /aria-selected=\{i === 0 \? 'true' : 'false'\} tabindex=\{i === 0 \? 0 : -1\}/, 'the first tab is selected and alone in the tab order');
+  assert.match(connect, /role="tabpanel"[^>]*hidden=\{i !== 0\}/, 'the other panels start hidden');
+  assert.match(connect, /\.ca \[hidden\] \{ display: none !important; \}/, 'a display rule can never override hidden');
+  for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) assert.ok(connect.includes(`'${key}'`), `${key} moves between the tabs`);
+  assert.match(connect, /panel\.hidden = !on/, 'one panel at a time, by the hidden attribute');
+  assert.match(connect, /<CopyButton text=\{t\.code\}/, 'what is copied is what is shown');
+  assert.match(copyButton, /navigator\.clipboard\.writeText\(text\)[\s\S]*?prompt\('Copy this', text\)/, 'a blocked clipboard shows the text to copy by hand');
+  assert.match(copyButton, /data-copy-label aria-live="polite"/, 'Copied is announced');
 });
 
 test('there is a way back to the WorkBench above the title, in the gate, and at the end', () => {

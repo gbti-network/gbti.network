@@ -4,21 +4,20 @@
 // tier meets `member` (presentational, like the account page's share card), and everyone else sees the gate.
 // Every step was performed against the bundled server before it was written (see src/lib/mcp-guide.ts).
 //
-// 2026-12-15 (owner, chain #5, design round "MCP setup guide, round 1", option A): two steps under large plain
-// numbers in a margin column, never a circle. Step 1 is the one-file download; its package line opens the
-// extension page in a new tab rather than downloading the zip. Step 2 shows the setup prompt first, and the
-// manual install (register command, config entry, sign-in) on a second tab. A way back to the WorkBench sits
-// above the title and again at the end.
+// sow-519 (2027-01-01, design round "Editing your page through an agent"): three steps. Step 1 is one command per agent,
+// now that the server has its own repository; the setup prompt is the last tab, and the one-file download sits folded under
+// it for a computer without Git. Large plain numbers in a margin column, never a circle (owner, 2026-12-15). A way back to
+// the WorkBench sits above the title and again at the end.
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import { MCP_DOWNLOAD, claudeCodeAddCommand, agentConfigJson, mcpPrompt, mcpToolNames, mcpToolGroups } from '../../../lib/mcp-guide';
+import ConnectAgent from '../../../components/ConnectAgent.astro';
+import CopyButton from '../../../components/CopyButton.astro';
+import { MCP_DOWNLOAD, MCP_REPO_URL, SIGN_IN_WORDS, connectTabs, promptTab, fileAddCommand, mcpToolNames, mcpToolGroups } from '../../../lib/mcp-guide';
 const groups = mcpToolGroups(mcpToolNames());
 const toolCount = groups.reduce((n, g) => n + g.tools.length, 0);
 const icon = {
   back: '<path d="M15 6l-6 6 6 6"/>',
   down: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
   ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>',
-  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[name]}</svg>`;
@@ -30,7 +29,7 @@ const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="
         <a class="mcp-back-top" href="/workbench/" data-mcp-back><Fragment set:html={svg('back', 16)} />Back to the WorkBench</a>
         <p class="eyebrow">WorkBench · MCP server</p>
         <h1 class="h1">Connect your AI agent</h1>
-        <p class="lead">The GBTI agent server lets an AI agent such as Claude Code draft, check and publish your articles, projects and prompts. It is one file that runs with Node 20 or newer, without the Chrome extension.</p>
+        <p class="lead">Draft, edit and publish your articles, projects and prompts from your own AI agent. It needs Node 20 or newer and Git, and works without the Chrome extension.</p>
       </div>
 
       <div class="mcp-gate" data-mcp-gate>
@@ -44,37 +43,33 @@ const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="
         <li class="mcp-step" id="get-package">
           <span class="mcp-num" aria-hidden="true">1</span>
           <div class="mcp-body">
-            <h2 class="mcp-h2">Download the agent server</h2>
-            <p>One file. Save it in a folder you will keep, such as the project folder you open with your agent.</p>
-            <div class="mcp-acts">
-              <a class="btn btn-primary" href={MCP_DOWNLOAD} download><Fragment set:html={svg('down')} />Download the agent server</a>
-              <a class="link mcp-pkg" href="/extension/" target="_blank" rel="noopener">It also ships in the extension package<Fragment set:html={svg('ext', 15)} /></a>
-            </div>
+            <h2 class="mcp-h2">Add the server</h2>
+            <ConnectAgent tabs={[...connectTabs, promptTab]} idBase="setup" primary />
+            <p><a class="link mcp-pkg" href={MCP_REPO_URL} target="_blank" rel="noopener">See it on GitHub<Fragment set:html={svg('ext', 15)} /></a></p>
+            <details class="mcp-file">
+              <summary>Install from a file instead</summary>
+              <p>For a computer without Git. Save the file in a folder you will keep, then register it with the path to it:</p>
+              <pre class="codeblock"><code>{fileAddCommand}</code></pre>
+              <div class="mcp-acts">
+                <a class="btn btn-ghost" href={MCP_DOWNLOAD} download><Fragment set:html={svg('down')} />Download the agent server</a>
+                <a class="link mcp-pkg" href="/extension/" target="_blank" rel="noopener">It also ships in the extension package<Fragment set:html={svg('ext', 15)} /></a>
+              </div>
+            </details>
           </div>
         </li>
         <li class="mcp-step" id="set-up">
           <span class="mcp-num" aria-hidden="true">2</span>
           <div class="mcp-body">
-            <h2 class="mcp-h2">Set it up with your agent</h2>
-            <div class="mcp-tabs" role="tablist" aria-label="How to set it up">
-              <button type="button" class="mcp-tab" role="tab" id="tab-prompt" aria-controls="panel-prompt" aria-selected="true" tabindex="0" data-setup-tab>Copy the setup prompt</button>
-              <button type="button" class="mcp-tab" role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" tabindex="-1" data-setup-tab>Install by hand</button>
-            </div>
-            <div class="mcp-panel" role="tabpanel" id="panel-prompt" aria-labelledby="tab-prompt" tabindex="0">
-              <p>Paste this into Claude Code, or any agent that runs MCP servers. It registers the server, signs you in and checks your membership. You approve the sign-in.</p>
-              <pre class="codeblock mcp-prompt"><code>{mcpPrompt}</code></pre>
-              <div class="mcp-acts">
-                <button type="button" class="btn btn-primary" data-copy-prompt data-copy-text={mcpPrompt}><span class="mcp-btn-in" data-copy-idle><Fragment set:html={svg('copy')} />Copy the setup prompt</span><span class="mcp-btn-in" data-copy-done hidden><Fragment set:html={svg('check')} />Copied</span></button>
-                <span class="mcp-hint" data-copy-hint hidden>Paste it into your agent.</span>
-              </div>
-            </div>
-            <div class="mcp-panel" role="tabpanel" id="panel-manual" aria-labelledby="tab-manual" tabindex="0" hidden>
-              <p>In Claude Code, run this in your project folder, with the path to the file you saved:</p>
-              <pre class="codeblock"><code>{claudeCodeAddCommand}</code></pre>
-              <p>For an agent that reads a configuration file (Claude Desktop, Cursor and others), add this entry:</p>
-              <pre class="codeblock"><code>{agentConfigJson}</code></pre>
-              <p>Then sign in: ask your agent to call <span class="kbd">login</span>, open the GitHub address it gives you, enter the code and approve. It calls <span class="kbd">login_confirm</span>, and <span class="kbd">whoami</span> confirms your membership.</p>
-            </div>
+            <h2 class="mcp-h2">Sign in</h2>
+            <p>Say this to your agent. It gives you a GitHub address and a code. Open the address, enter the code and approve.</p>
+            <div class="mcp-say"><pre class="codeblock"><code>{SIGN_IN_WORDS}</code></pre><CopyButton text={SIGN_IN_WORDS} /></div>
+          </div>
+        </li>
+        <li class="mcp-step" id="first-change">
+          <span class="mcp-num" aria-hidden="true">3</span>
+          <div class="mcp-body">
+            <h2 class="mcp-h2">Ask for a change</h2>
+            <p>Open any page of yours and press <b>Edit this page</b>, or ask your agent to list your content. Your agent saves a draft and sends you a preview link. Press Accept there, and your agent can publish it.</p>
           </div>
         </li>
       </ol>
@@ -111,45 +106,6 @@ const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="
     }
     render(currentIdentity(readMemberSignal()));
     onMemberSignal(render);
-
-    // Step 2's tabs, the WAI-ARIA tabs pattern: click, or the arrow keys, Home and End on a focused tab. Only the
-    // selected tab is in the tab order; each panel uses the hidden attribute, which the page CSS makes win.
-    const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-setup-tab]')];
-    function select(tab: HTMLButtonElement, focus = false) {
-      for (const t of tabs) {
-        const on = t === tab;
-        t.setAttribute('aria-selected', String(on));
-        t.tabIndex = on ? 0 : -1;
-        const panel = document.getElementById(t.getAttribute('aria-controls') || '');
-        if (panel) panel.hidden = !on;
-      }
-      if (focus) tab.focus();
-    }
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => select(t));
-      t.addEventListener('keydown', (e) => {
-        const n = tabs.length;
-        const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
-        if (j >= 0) { e.preventDefault(); select(tabs[j], true); }
-      });
-    });
-
-    // Copy the setup prompt. "Copied" and the paste hint show for a few seconds; a blocked clipboard shows the text
-    // to copy by hand, the WorkBench's fallback.
-    const copyBtn = document.querySelector<HTMLButtonElement>('[data-copy-prompt]');
-    let resetTimer: ReturnType<typeof setTimeout> | undefined;
-    function copied(on: boolean) {
-      copyBtn?.querySelector<HTMLElement>('[data-copy-idle]')?.toggleAttribute('hidden', on);
-      copyBtn?.querySelector<HTMLElement>('[data-copy-done]')?.toggleAttribute('hidden', !on);
-      document.querySelector<HTMLElement>('[data-copy-hint]')?.toggleAttribute('hidden', !on);
-    }
-    copyBtn?.addEventListener('click', async () => {
-      const text = copyBtn.dataset.copyText || '';
-      try { await navigator.clipboard.writeText(text); } catch { prompt('Copy this', text); return; }
-      copied(true);
-      clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => copied(false), 3000);
-    });
   </script>
 
   <style>
@@ -176,17 +132,13 @@ const svg = (name: keyof typeof icon, size = 18) => `<svg class="mcp-ic" width="
     .mcp-body { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
     .mcp-body p, .mcp-tools > p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--fg-soft); }
     .mcp-pkg { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
-    .mcp-tabs { display: flex; flex-wrap: wrap; gap: 0 28px; border-bottom: 1px solid var(--line); margin-top: 2px; }
-    .mcp-tab { min-height: 44px; padding: 10px 0; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; cursor: pointer; font: 600 15px var(--f-sans); color: var(--fg-soft); }
-    .mcp-tab:hover { color: var(--fg); }
-    .mcp-tab[aria-selected='true'] { border-bottom-color: var(--green); color: var(--fg); font-weight: 700; }
-    .mcp-tab:focus-visible, .mcp-panel:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 4px; }
-    .mcp-panel { display: flex; flex-direction: column; gap: 14px; }
-    .mcp-btn-in { display: inline-flex; align-items: center; gap: 8px; }
-    .mcp-hint { font-size: 14px; color: var(--fg-soft); }
-    .kbd { font-family: var(--f-mono); font-size: 13px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+    .mcp-body b { color: var(--fg); }
+    .mcp-say { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+    .mcp-say .codeblock { flex: 1 1 320px; }
+    .mcp-file summary { cursor: pointer; font-weight: 600; font-size: 14.5px; color: var(--green-700); min-height: 32px; display: list-item; }
+    .mcp-file[open] { display: flex; flex-direction: column; gap: 12px; }
+    .mcp-file > * + * { margin-top: 12px; }
     .codeblock { margin: 0; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper-2); font-family: var(--f-mono); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; }
-    .mcp-prompt { max-height: 300px; overflow-y: auto; }
     .mcp-tools { margin-top: 40px; display: flex; flex-direction: column; gap: 14px; }
     .mcp-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
     .mcp-group { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; background: var(--paper); }
