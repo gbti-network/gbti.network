@@ -10,7 +10,7 @@ import {
   listingImageUrl, pollDelayMs, greetingLine, preparedByLine, messageParagraphs, messageToNodes, membershipLine, safeHref,
   isImageName, listingImageName, safeImagePayload, imageDataUrl, listingImageNames, bodyImageSrc, bodyLinkHref,
   relayFrameSrc, bodyFrameSrc, listingModel, statusFromResponse, postOutcome, postErrorMessage, welcomeHref,
-  claimView, WELCOME_REDIRECT_MS,
+  claimView,
 } from '../src/lib/claim-core.mjs';
 import { signinLanding } from '../workers/signup/signin-landing.mjs';
 import { safeReturnTo } from '../workers/signup/index.mjs';
@@ -354,7 +354,7 @@ test('every state has words, and an unknown state is the failed-read view, never
   for (const s of ALL_STATES) {
     const v = claimView(s);
     assert.ok(v.title.length > 5, `${s} has a title`);
-    assert.ok(v.surface === 'dialog' || v.surface === 'panel');
+    assert.ok(['dialog', 'panel', 'published'].includes(v.surface), s);
   }
   const odd = claimView('grant_everything');
   assert.equal(odd.state, 'error');
@@ -374,15 +374,17 @@ test('only ready and claim_failed offer the note; only signed-out and redeem off
   assert.equal(claimView('redeem').signin.label, 'Accept the invitation');
 });
 
-test('nothing of the listing is on the inactive, claimed or failed-read pages', () => {
-  for (const s of ['inactive', 'claimed', 'error', 'rate_limited', 'loading']) assert.equal(claimView(s).surface, 'panel', s);
-  for (const s of ['ready', 'redeem', 'signin', 'publishing', 'pending_grant', 'wrong_account', 'preview_only', 'year_unavailable']) {
+test('nothing of the listing is on the inactive or failed-read pages', () => {
+  for (const s of ['inactive', 'error', 'rate_limited', 'loading']) assert.equal(claimView(s).surface, 'panel', s);
+  // sow-518: from Publish to a page that opens, one surface of its own (claim-live-core.mjs has its words).
+  for (const s of ['publishing', 'claimed']) assert.equal(claimView(s).surface, 'published', s);
+  for (const s of ['ready', 'redeem', 'signin', 'pending_grant', 'wrong_account', 'preview_only', 'year_unavailable']) {
     assert.equal(claimView(s).surface, 'dialog', s);
   }
 });
 
 test('a long wait says the link keeps working, and a tab left open stops asking and offers a button', () => {
-  for (const s of ['pending_grant', 'pending_folder', 'publishing']) {
+  for (const s of ['pending_grant', 'pending_folder']) {
     const early = claimView(s, { waitedMs: 60 * 1000 });
     const late = claimView(s, { waitedMs: SETUP_PATIENCE_MS });
     assert.notEqual(early.text, late.text, s);
@@ -393,13 +395,14 @@ test('a long wait says the link keeps working, and a tab left open stops asking 
     assert.deepEqual(done.actions.map((a) => a.kind), ['recheck']);
   }
   assert.match(claimView('pending_folder', { waitedMs: SETUP_PATIENCE_MS }).text, /Your link keeps working/);
+  assert.equal(claimView('publishing', { gaveUp: true }).poll, false, 'the merge is no longer asked for either');
 });
 
 test('a new account (welcome=1) is handed on to the welcome steps from every state that ends the visit, and only those', () => {
   for (const s of ALL_STATES) {
     const v = claimView(s, { welcome: true, projectUrl: 'https://gbti.network/projects/widget/' });
     const hands = v.actions.filter((a) => a.label === 'Continue to the welcome steps');
-    if (TERMINAL_STATES.includes(s)) {
+    if (TERMINAL_STATES.includes(s) && s !== 'claimed') {
       assert.equal(hands.length, 1, s);
       assert.equal(v.actions[0], hands[0], `${s}: the hand-off comes first`);
       assert.equal(v.actions.filter((a) => a.primary).length, 1, `${s}: one primary action`);
@@ -408,22 +411,16 @@ test('a new account (welcome=1) is handed on to the welcome steps from every sta
     }
     assert.equal(claimView(s).actions.filter((a) => a.label === 'Continue to the welcome steps').length, 0, `${s} without welcome`);
   }
-  const claimed = claimView('claimed', { welcome: true, projectUrl: 'https://gbti.network/projects/widget/' });
-  // sow-454: the automatic redirect carries NO onward target. It used to pass next=/projects/<slug>/, and the
-  // project page does not exist until the site rebuilds, so skipping onboarding landed a brand new member on a
-  // 404 looking at their own work. The project is still offered as an action they choose to press.
-  assert.equal(claimed.redirect, '/welcome/');
-  assert.ok(claimed.actions.some((a) => a.href === 'https://gbti.network/projects/widget/'), 'the project stays reachable by choice');
-  assert.ok(WELCOME_REDIRECT_MS >= 3000, 'long enough to read the success first');
-  assert.equal(claimView('claimed', { welcome: false }).redirect, null);
-  assert.equal(claimView('inactive', { welcome: true }).redirect, null, 'only a claim sends the page on by itself');
+  // sow-518: after a claim the page stays put. It sent a new member to the welcome steps after six seconds, so they never
+  // saw what they had published; their steps are rows on the page now (claim-live-core waitRows).
+  for (const welcome of [true, false]) {
+    const v = claimView('claimed', { welcome, projectUrl: 'https://gbti.network/projects/widget/' });
+    assert.deepEqual(v.actions, [], 'no link before the page answers: the published panel offers it');
+    assert.equal('redirect' in v, false);
+  }
 });
 
-test('the success view links the project only through safeHref, and the welcome carries it only as a same-site path', () => {
-  const ok = claimView('claimed', { projectUrl: 'https://gbti.network/projects/widget/' });
-  assert.deepEqual(ok.actions.map((a) => [a.label, a.href]), [['View your project', 'https://gbti.network/projects/widget/'], ['Open your WorkBench', '/workbench/']]);
-  const bad = claimView('claimed', { projectUrl: 'javascript:alert(1)' });
-  assert.deepEqual(bad.actions.map((a) => a.href), ['/workbench/']);
+test('the welcome hand-off never carries an onward address', () => {
   // sow-454: the welcome hand-off no longer forwards to the project page, whatever it is, because that page
   // takes two to three minutes to build and a new member was being sent to a 404 on their own listing. There
   // is deliberately nothing to sanitise here any more: every input yields the same safe destination.

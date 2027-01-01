@@ -19,7 +19,7 @@ import { ITEM_ROUTES, welcomeMail, welcomeRecordFromListing } from '../membershi
 import { preparedEditingFrom, buildPreparedPayload, canOfferPrepare, openSubmissionInto } from '../client-ui/src/prepared-editor.mjs';
 import { preparedActions, preparedProjectHref, preparedRowMeta } from '../client-ui/src/prepared-listings-core.mjs';
 import { prepareListingOp } from '../client/src/operations-admin.mjs';
-import { claimView } from '../src/lib/claim-core.mjs';
+import { livePath, publishedView } from '../src/lib/claim-live-core.mjs'; // sow-518
 import { NOW, CLAIMANT, LISTING_ID, CODE, TAXONOMY, LICENSES, as, claimDeps, env, fakeKv, getReq, ghFake, postReq, pull, seed } from './prepared-claim-fixtures.mjs';
 
 const AI_TOOLS = yaml.load(readFileSync(new URL('../house/ai-tools.yml', import.meta.url), 'utf8'));
@@ -187,7 +187,8 @@ test('a claimed skill is linked at /prompts/ everywhere, by name, and its file d
   assert.match(listingClaimedNotice(listingClaimedRecord({ ...kept, type: 'project', kind: undefined })).text, /Project page:\s+https:\/\/gbti\.network\/projects\/changelog\//);
   const st = await membershipClaimStatus(getReq(), env(), claimDeps({ kv, fetchImpl: ghFake([]), resolve: as(CLAIMANT) }));
   assert.equal(st.body.projectUrl, URL_, 'and the claim page shows the same address after a reload');
-  assert.equal(claimView('claimed', { projectUrl: URL_, noun: 'skill' }).actions[0].label, 'View your skill');
+  // sow-518: the page asks this address and calls the thing a skill, from Publish until it opens.
+  assert.deepEqual([livePath(URL_), publishedView({ noun: 'skill' }).title], ['/prompts/changelog/', 'Your skill is on its way']);
   const row = { id: LISTING_ID, state: 'claimed', slug: 'changelog', type: 'prompt', kind: 'skill' };
   assert.equal(preparedProjectHref(row), URL_);
   assert.ok(preparedActions(row).includes('view'));

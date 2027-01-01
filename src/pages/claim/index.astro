@@ -26,6 +26,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ClaimDialog from '../../components/claim/ClaimDialog.astro';
 import ClaimListing from '../../components/claim/ClaimListing.astro';
+import ClaimPublished from '../../components/claim/ClaimPublished.astro';
 import { SIGNUP_BASE } from '../../lib/membership';
 import { CATEGORY_LABELS } from '../../lib/taxonomy';
 import { REF_COOKIE, REF_VIA_COOKIE } from '../../lib/referral';
@@ -76,6 +77,7 @@ const LICENSES = (() => {
       </noscript>
     </section>
 
+    <ClaimPublished />
     <ClaimListing />
     <ClaimDialog />
   </div>

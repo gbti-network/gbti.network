@@ -32,6 +32,8 @@ test('claim: one pull request with the project, the note and a basic profile, in
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body, { ok: true, state: 'publishing', number: 77, retryAfterSeconds: 10 });
   assert.equal(r.notify, null, 'nothing is announced until the pull request MERGES');
+  // sow-518: whoever opens the address before the site has built it reads that it is on its way.
+  assert.deepEqual(kv.json('just-published:/projects/surfacedby/'), { at: NOW.toISOString() });
 
   const prs = rec.filter((c) => /\/pulls$/.test(c.url));
   assert.equal(prs.length, 1, 'exactly ONE pull request');
@@ -259,6 +261,7 @@ test('claim: a failed commit releases the lock and the pending claim, so the per
   assert.equal(listingState(l), LISTING_STATE.prepared);
   assert.ok(!('claimPendingFolder' in l) && !('claimPendingLogin' in l), 'the lock-time details go with the lock');
   assert.equal(inviteState(inviteOf(kv), NOW), INVITE_STATE.issued);
+  assert.equal([...kv.store.keys()].some((k) => k.startsWith('just-published:')), false, 'sow-518: a refused publish promises no page');
   const retry = await membershipClaimPost(postReq({ code: CODE, note: NOTE }), env(), claimDeps({ kv, fetchImpl: ghFake([]) }));
   assert.equal(retry.status, 200);
 });

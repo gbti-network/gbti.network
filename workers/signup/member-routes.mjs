@@ -44,6 +44,7 @@ import { listSharesFeed, listMyShares } from './membership-shares.mjs';
 import { listNetworkContent, listNetworkShares, listOwnContent } from './membership-network.mjs'; // sow-317: every member's content, superadmin-only // sow-158 Part 3: tier-gated community Shares feed; sow-304: the caller's own shares
 import { membershipAuthor, membershipAuthorTargets } from './membership-author.mjs'; // SOW-156 spike: hosted authoring (flagged); sow-183: superadmin reassignment targets
 import { COMMUNITY_ROUTES, handleCommunity, imageHeaders } from './membership-community.mjs'; // sow-494: Community
+import { publishingRead } from './just-published.mjs'; // sow-518
 import { corsHeaders } from './cors.mjs'; // sow-158 Phase 1b: credentialed reflected-origin CORS for cookie routes
 import { json, clientsFromEnv, MEMBERSHIP_CORS } from './route-helpers.mjs';
 
@@ -158,6 +159,14 @@ export async function handleMemberRoutes(request, env, ctx, { pathname, method }
     }
   }
 
+  // sow-518: the site's 404 page asks whether an address was published a moment ago and is still being built.
+  if (pathname === '/publishing') {
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: MEMBERSHIP_CORS });
+    if (method === 'GET') {
+      const r = await publishingRead(request, env);
+      return json(r.body, r.status, { ...MEMBERSHIP_CORS, 'Cache-Control': 'no-store' });
+    }
+  }
   // sow-427: the SIGNED-OUT read of a prepared listing by the code in its link, for the claim page. Anonymous,
   // IP rate limited, and one identical 404 for every inactive case. The code is a bearer secret and the body is
   // about a person, so never cached, and varied on the bearer like the membership oracle.

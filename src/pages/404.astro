@@ -4,6 +4,7 @@
 // no public page (Mode A) is reached here too, so the copy offers sign-in without implying the page was
 // deleted.
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { SIGNUP_BASE } from '../lib/membership';
 
 const links = [
   { href: '/', label: 'Home' },
@@ -16,7 +17,7 @@ const links = [
   title="Page not found"
   description="That page could not be found. It may have moved, or it may be members-only content."
 >
-  <section class="band dark tcenter">
+  <section class="band dark tcenter" data-nf data-signup-base={SIGNUP_BASE}>
     <div class="wrap">
       <div class="chip" style="display:inline-flex"><span class="chip-dot"></span> 404</div>
       <h1 class="h1 mt20" style="color:#fff">We could not find that page.</h1>
@@ -34,4 +35,56 @@ const links = [
       </p>
     </div>
   </section>
+  {/* sow-518: shown in place of the above when this address was published a moment ago and the site is still building it. */}
+  <section class="band dark tcenter" data-early hidden>
+    <div class="wrap" role="status">
+      <div class="chip" style="display:inline-flex"><span class="chip-dot"></span> Publishing</div>
+      <h1 class="h1 mt20" style="color:#fff;text-wrap:balance">This page is on its way.</h1>
+      <p class="lead" style="max-width:600px;margin:18px auto 0">
+        It was published a moment ago and is being added to the site. It opens here on its own, usually within 3 minutes.
+      </p>
+      <div class="nf-track" aria-hidden="true"><div class="nf-fill" data-early-fill></div></div>
+      <nav class="hero-c-cta" aria-label="Meanwhile" style="justify-content:center">
+        <a href="/projects/" class="btn btn-ghost">Browse projects</a>
+      </nav>
+      <p class="body-sm mt16" style="color:rgba(245,244,242,.72);text-wrap:balance">Still here after 10 minutes? Check the address for a typo.</p>
+    </div>
+  </section>
 </BaseLayout>
+
+<script>
+  import { itemPath } from '../../membership/item-path.mjs';
+  import { progressPct, LIVE_CHECK_MS, LIVE_GIVE_UP_MS } from '../lib/claim-live-core.mjs';
+  const plain = document.querySelector<HTMLElement>('[data-nf]');
+  const early = document.querySelector<HTMLElement>('[data-early]');
+  const path = itemPath(location.pathname);
+  if (plain && early && path) {
+    // The plain words wait for the answer, so nobody reads "not found" and then the opposite. Never for long.
+    plain.style.visibility = 'hidden';
+    const settle = () => { plain.style.visibility = ''; };
+    fetch(`${plain.dataset.signupBase}/publishing?path=${encodeURIComponent(path)}`, { cache: 'no-store', signal: AbortSignal.timeout(2000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j?.publishing) { settle(); return; }
+        const since = Date.parse(j.at) || Date.now();
+        const fill = early.querySelector<HTMLElement>('[data-early-fill]');
+        const draw = () => { if (fill) fill.style.width = `${progressPct(Date.now() - since)}%`; };
+        plain.hidden = true;
+        early.hidden = false;
+        draw();
+        const timer = window.setInterval(async () => {
+          draw();
+          if (Date.now() - since > LIVE_GIVE_UP_MS) { window.clearInterval(timer); return; }
+          try { if ((await fetch(path, { method: 'HEAD', cache: 'no-store' })).ok) { window.clearInterval(timer); location.replace(path); } } catch { /* ask again */ }
+        }, LIVE_CHECK_MS);
+      })
+      .catch(settle);
+  }
+</script>
+
+<style>
+  [data-early][hidden], [data-nf][hidden] { display: none; }
+  .nf-track { width: min(320px, 100%); height: 4px; margin: 28px auto; background: rgba(255, 255, 255, .18); }
+  .nf-fill { height: 4px; width: 0; background: var(--green-mint); transition: width .6s linear; }
+  @media (prefers-reduced-motion: reduce) { .nf-fill { transition: none; } }
+</style>

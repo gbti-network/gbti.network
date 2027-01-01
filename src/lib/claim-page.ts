@@ -24,10 +24,11 @@ import {
   parseClaimQuery, buildClaimSigninUrl, claimStatusUrl, listingReadUrl, listingImageUrl, pollDelayMs, greetingLine,
   preparedByLine, messageToNodes, membershipLine, safeHref, safeImagePayload, imageDataUrl, listingImageNames, bodyImageSrc,
   bodyLinkHref, bodyFrameSrc, relayFrameSrc, listingModel, statusFromResponse, postOutcome, postErrorMessage, claimView,
-  exampleProfileHref, bylineIdentity, noteCardName, noteCardView, POLLING_STATES, POLL_GIVE_UP_MS, WELCOME_REDIRECT_MS, NOTE_MAX,
+  exampleProfileHref, bylineIdentity, noteCardName, noteCardView, POLLING_STATES, POLL_GIVE_UP_MS, NOTE_MAX,
 } from './claim-core.mjs';
 import { hasWebSessionCookie, signOutWeb, readMemberSignal, currentIdentity, onMemberSignal } from './member-signal';
 import { renderCrumbs, renderGallery, renderToc, fillByline, renderNoteCard } from './claim-render';
+import { createPublishedPanel } from './claim-published'; // sow-518: from Publish to a page that opens
 import { applyPreviewShell, shellHasToc } from './preview-shells.mjs';
 import { wirePromptPage } from './prompt-page.mjs';
 import { listingNoun } from '../../membership/prepared-listings-shared.mjs';
@@ -86,9 +87,10 @@ export function startClaimPage(doc: Document): void {
   let pollAttempt = 0;
   let pollTimer = 0;
   let gaveUp = false;
-  let redirectTimer = 0;
+  let cardTitle = '';
+  let cardIcon = '';
   let dialogOpenedOnce = false;
-  let onPanel = true; // the page alone (inactive, claimed, a failed read): no listing, so nothing to reopen
+  let onPanel = true; // the page alone (inactive, published, a failed read): no listing, so nothing to reopen
   let lastFocus: Element | null = null;
   let downOnBackdrop = false;
 
@@ -262,6 +264,11 @@ export function startClaimPage(doc: Document): void {
     holder.replaceChildren(...actions.map(actionNode));
   };
 
+  const published = createPublishedPanel(doc, {
+    signupBase: base, welcome,
+    onRecheck: () => { gaveUp = false; waitStart = Date.now(); pollAttempt = 0; void checkStatus(false); },
+  });
+
   // ---- rendering a state --------------------------------------------------------------------------------------
   const setText = (el: Element | null, text: string) => { if (el) el.textContent = text; };
   const show = (el: HTMLElement | null, on: boolean) => { if (el) el.hidden = !on; };
@@ -271,8 +278,18 @@ export function startClaimPage(doc: Document): void {
     state = next;
     const v = claimView(next, { welcome, waitedMs: waitStart ? Date.now() - waitStart : 0, projectUrl, gaveUp, reservedFor: listing?.githubLogin, noun: listingNoun(listing) });
     onPanel = v.surface === 'panel' || !listing;
-    window.clearTimeout(redirectTimer);
 
+    if (v.surface === 'published') {
+      onPanel = true;
+      closeDialog();
+      for (const el of [listingEl, openBtn, strip, panel]) show(el, false);
+      published.show({
+        accepted: next === 'claimed', projectUrl, title: cardTitle, icon: cardIcon, byline: listing ? who().name : '',
+        noun: listing ? listingNoun(listing) : /\/prompts\//.test(projectUrl ?? '') ? 'prompt' : 'project', stopped: gaveUp,
+      });
+      return;
+    }
+    published.hide();
     if (onPanel) {
       closeDialog();
       show(listingEl, false);
@@ -310,10 +327,6 @@ export function startClaimPage(doc: Document): void {
       if (!dialogOpenedOnce) openDialog();
       else if (changed && next !== 'checking' && !POLLING_STATES.includes(next)) openDialog();
       if (!dialog.open && openBtn) openBtn.hidden = false;
-    }
-    if (v.redirect) {
-      const to = v.redirect;
-      redirectTimer = window.setTimeout(() => { window.location.assign(to); }, WELCOME_REDIRECT_MS);
     }
   }
 
@@ -513,6 +526,7 @@ export function startClaimPage(doc: Document): void {
     const images = await loadImages(l);
     const m = listingModel(l, { labels, images, licenses, now: new Date() });
     const type = typeof l?.type === 'string' && l.type ? l.type : 'project';
+    cardTitle = m.title; cardIcon = m.mark || m.barMark || '';
 
     const hero = $('[data-cl-hero]');
     if (hero) { if (m.hero.preset) hero.setAttribute('data-preset', m.hero.preset); else hero.removeAttribute('data-preset'); }

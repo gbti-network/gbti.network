@@ -63,9 +63,8 @@ const isServerState = (s) => typeof s === 'string' && SERVER_STATES.includes(s);
 
 /**
  * @typedef {{ kind: 'link'|'signout'|'retry'|'recheck', label: string, href?: string, primary: boolean }} ClaimAction
- * @typedef {{ state: string, surface: 'dialog'|'panel', title: string, text: string, tier: boolean,
- *   signin: { label: string } | null, note: boolean, poll: boolean, busy: boolean, actions: ClaimAction[],
- *   redirect: string|null }} ClaimView
+ * @typedef {{ state: string, surface: 'dialog'|'panel'|'published', title: string, text: string, tier: boolean,
+ *   signin: { label: string } | null, note: boolean, poll: boolean, busy: boolean, actions: ClaimAction[] }} ClaimView
  * @typedef {{ label: string, url: string, locked: boolean, icon: string|null, hint: string }} ViewLink
  * @typedef {{ title: string, description: string, crumbs: { key: string, label: string }[],
  *   hero: { image: string, preset: string|null }, mark: string, barMark: string, version: string, pricing: string,
@@ -610,20 +609,10 @@ export function postErrorMessage(error) {
  */
 /** @param {string|null|undefined} projectUrl @returns {string} */
 export function welcomeHref(_projectUrl) {
-  // sow-454 (defect 3, reported by a member 2026-10-13): this used to carry `next=/projects/<slug>/`, and the
-  // success panel follows it automatically after WELCOME_REDIRECT_MS. The project page does not exist for
-  // another two to three minutes, because the site has to rebuild, so skipping onboarding landed a brand new
-  // member on "We could not find that page" looking at their own work. The page was never missing; we sent
-  // them there too early.
-  //
-  // The hand-off to the welcome steps stays, without the onward target. The project link is still offered as
-  // an action the member chooses to press, under this state's own sentence saying the page takes a few
-  // minutes to build, so a deliberate click is informed where the automatic redirect was not.
+  // sow-454: this used to carry `next=/projects/<slug>/`, which sent a new member to their own page before the site had
+  // built it, so they met a 404. No onward target, for any input.
   return '/welcome/';
 }
-
-/** A new account is sent on to the welcome steps this long after the success panel appears. */
-export const WELCOME_REDIRECT_MS = 6000;
 
 const HOME = { kind: 'link', label: 'Visit GBTI Network', href: '/', primary: false };
 
@@ -652,7 +641,7 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
   /** @type {ClaimView} */
   const v = {
     state: s, surface: 'dialog', title: '', text: '', tier: false, signin: null, note: false, poll: false, busy: false,
-    actions: [], redirect: null,
+    actions: [],
   };
   switch (s) {
     case 'loading':
@@ -691,14 +680,10 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
         note: true,
       });
       break;
+    // sow-518: from the press of Publish until the page opens, ClaimPublished.astro has the whole page. Its words are
+    // claim-live-core.mjs; the two states differ only in whether there is an address to ask yet.
     case 'publishing':
-      Object.assign(v, {
-        title: 'Publishing your listing',
-        text: patient
-          ? 'This is taking longer than usual. You can close this page: the listing keeps publishing, and opening your link again shows the result.'
-          : 'Your listing is on its way to the network. This usually takes a minute or two, and this page updates on its own.',
-        busy: true, poll: true,
-      });
+      Object.assign(v, { surface: 'published', title: 'Publishing your listing', poll: true });
       break;
     case 'pending_grant':
     case 'pending_folder':
@@ -711,16 +696,7 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
       });
       break;
     case 'claimed':
-      Object.assign(v, {
-        surface: 'panel',
-        title: 'Your listing is published',
-        text: 'It is live under your name. The page can take a few minutes to appear on the site while it builds.',
-      });
-      {
-        const url = safeHref(projectUrl);
-        if (url) v.actions.push({ kind: 'link', label: `View your ${noun}`, href: url, primary: !welcome });
-        v.actions.push({ kind: 'link', label: 'Open your WorkBench', href: '/workbench/', primary: false });
-      }
+      Object.assign(v, { surface: 'published', title: 'Your listing is published' });
       break;
     case 'wrong_account':
       Object.assign(v, {
@@ -782,9 +758,9 @@ export function claimView(state, { welcome = false, waitedMs = 0, projectUrl = n
     v.poll = false;
     v.actions.push({ kind: 'recheck', label: 'Check again', primary: true });
   }
-  if (welcome && TERMINAL_STATES.includes(s)) {
+  // sow-518: after a claim, the steps this person has left are listed on the page itself (claim-live-core waitRows).
+  if (welcome && s !== 'claimed' && TERMINAL_STATES.includes(s)) {
     v.actions.unshift({ kind: 'link', label: 'Continue to the welcome steps', href: welcomeHref(projectUrl), primary: true });
-    if (s === 'claimed') v.redirect = welcomeHref(projectUrl);
   }
   return v;
 }

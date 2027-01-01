@@ -34,6 +34,7 @@
 // No logging anywhere in this module: the invitation code is a bearer secret, and the title, the greeting name, the
 // message and the claimant's note are about a person.
 
+import { markJustPublished } from './just-published.mjs'; // sow-518
 import { resolveEffective, OVERRIDES_KV_KEY, MAX_OVERRIDES_AGE_MS } from './membership-content.mjs';
 import { rateLimit } from './abuse.mjs';
 import { kickDispatch } from './checkout.mjs';
@@ -392,6 +393,8 @@ export async function membershipClaimPost(request, env, deps = {}) {
   if (number !== null) {
     await recordOpenedPr(io.kv, { listingId: listing.id, code: listing.code, githubId, prNumber: number, details, now: io.now });
   }
+  // sow-518: now, not at the merge, because nobody may be watching for the merge once this tab is closed.
+  await markJustPublished(io.kv, { type: listing.type, slug: listing.slug, visibility: listing.frontmatter?.visibility, now: io.now });
   return { status: 200, body: { ok: true, state: CLAIM_STATE.publishing, number, retryAfterSeconds: RETRY_AFTER_SECONDS }, notify };
 }
 

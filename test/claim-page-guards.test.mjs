@@ -23,10 +23,13 @@ const LISTING = 'src/components/claim/ClaimListing.astro';
 const CORE = 'src/lib/claim-core.mjs';
 const SCRIPT = 'src/lib/claim-page.ts';
 const RENDER = 'src/lib/claim-render.ts'; // sow-434: the preview's DOM builders, under the page script's rules
-const ASTRO = [PAGE, DIALOG, LISTING];
+const PUBLISHED = 'src/components/claim/ClaimPublished.astro'; // sow-518: from Publish to a page that opens
+const LIVE_SCRIPT = 'src/lib/claim-published.ts';
+const LIVE_CORE = 'src/lib/claim-live-core.mjs';
+const ASTRO = [PAGE, DIALOG, LISTING, PUBLISHED];
 const SCRIPTS = [SCRIPT, RENDER];
 const NEW_FILES = [
-  ...ASTRO, CORE, ...SCRIPTS, 'test/claim-core.test.mjs', 'test/claim-page-guards.test.mjs',
+  ...ASTRO, CORE, ...SCRIPTS, LIVE_SCRIPT, LIVE_CORE, 'test/claim-live-core.test.mjs', 'test/claim-core.test.mjs', 'test/claim-page-guards.test.mjs',
   'test/claim-render.test.mjs', 'test/claim-preview-core.test.mjs',
 ];
 
@@ -306,4 +309,26 @@ test('an unedited suggested note cannot be published under the member\'s name', 
   // Compared against the listing's own suggestion, trimmed, so whitespace alone does not count as an edit.
   assert.match(handler, /note\.trim\(\) === suggested\.trim\(\)/);
   assert.match(handler, /listing\?\.suggestedNote/);
+});
+
+test('sow-518: the link to the page is set only on the live view, from a checked address, and the address is asked without a session', () => {
+  const src = read(LIVE_SCRIPT);
+  const sets = [...src.matchAll(/(\w+)\.href = ([^;]+);|setAttribute\('href'/g)].map((m) => m[0]).sort();
+  assert.deepEqual(sets, ['a.href = r.href;', 'open.href = href;']);
+  assert.match(src, /const href = safeHref\(s\.projectUrl\);\n[\s\S]{0,120}if \(open && v\.live && href\) open\.href = href;/);
+  assert.match(src, /show\(\$\('\[data-clp-acts\]'\), v\.live && Boolean\(href\)\);/);
+  assert.match(src, /if \(ok\) \{ live = true;/, 'an answer from the page is the only thing that makes it live');
+  assert.equal((src.match(/live = true/g) || []).length, 1);
+  const fetches = [...src.matchAll(/fetch\(([^;]*?)\)/gs)].map((m) => m[1]);
+  assert.equal(fetches.length, 2, 'the check, and the title for someone who returns');
+  for (const f of fetches) { assert.match(f, /^path, /); assert.doesNotMatch(f, /credentials/); }
+  assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|DOMParser|document\.title|console\./);
+  assert.doesNotMatch(read(LIVE_CORE), /console\./);
+});
+
+test('sow-518: the published page follows the writing rules', () => {
+  for (const words of [astroWords(read(PUBLISHED)), literals(read(LIVE_CORE)), literals(read(LIVE_SCRIPT))]) {
+    assert.doesNotMatch(words, /[\u2013\u2014]/);
+    assert.doesNotMatch(words, CONTRACTION);
+  }
 });
